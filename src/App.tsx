@@ -54,6 +54,7 @@ const App = () => (
             <Route path="/kit-agenda-crista" element={<ProtectedRoute><KitAgendaCrista /></ProtectedRoute>} />
             <Route path="/kit-mini-biblia" element={<ProtectedRoute><KitMiniBiblia /></ProtectedRoute>} />
             <Route path="/colecao-florescer" element={<ProtectedRoute><ColecaoFlorescer /></ProtectedRoute>} />
+            <Route path="/colecao-cerejeira" element={<ProtectedRoute><ColecaoCerejeira /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
