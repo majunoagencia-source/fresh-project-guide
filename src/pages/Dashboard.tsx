@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
   LogOut, BookOpen, Sparkles, Lock, Play, Menu, Home, User,
-  GraduationCap, Award, CreditCard, ChevronRight, Heart, Trophy,
+  GraduationCap, Award, CreditCard, ChevronRight, Heart, Trophy, MessageCircle,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
