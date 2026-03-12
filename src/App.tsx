@@ -18,6 +18,7 @@ import Certificates from "./pages/Certificates";
 import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
 import KitAgendaCrista from "./pages/KitAgendaCrista";
+import KitMiniBiblia from "./pages/KitMiniBiblia";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
