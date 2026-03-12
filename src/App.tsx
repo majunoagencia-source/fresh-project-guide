@@ -46,6 +46,14 @@ const App = () => (
               }
             />
             <Route
+              path="/course/:courseId"
+              element={
+                <ProtectedRoute>
+                  <CoursePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <ProtectedRoute requireAdmin>
