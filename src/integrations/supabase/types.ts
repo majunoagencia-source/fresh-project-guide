@@ -1316,6 +1316,7 @@ export type Database = {
           name: string
           plan_type: string
           sex: string | null
+          status: string
         }
         Insert: {
           active?: boolean
@@ -1333,6 +1334,7 @@ export type Database = {
           name?: string
           plan_type?: string
           sex?: string | null
+          status?: string
         }
         Update: {
           active?: boolean
@@ -1350,6 +1352,7 @@ export type Database = {
           name?: string
           plan_type?: string
           sex?: string | null
+          status?: string
         }
         Relationships: []
       }
