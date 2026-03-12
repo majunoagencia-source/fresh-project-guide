@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
   LogOut, BookOpen, Sparkles, Lock, Play, Menu, Home, User,
-  GraduationCap, Award, CreditCard, ChevronRight, Heart, Trophy,
+  GraduationCap, Award, CreditCard, ChevronRight, Heart, Trophy, MessageCircle,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -120,6 +120,7 @@ const Dashboard = () => {
     { icon: GraduationCap, label: "Meus Cursos", href: "#cursos" },
     { icon: Award, label: "Certificados", href: "/certificates" },
     { icon: Trophy, label: "Conquistas", href: "/achievements" },
+    { icon: MessageCircle, label: "Comunidade", href: "/community" },
     { icon: CreditCard, label: "Assinatura", href: "#" },
   ];
 
