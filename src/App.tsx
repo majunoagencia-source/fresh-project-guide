@@ -69,6 +69,7 @@ const App = () => (
                 <ProtectedRoute>
                   <Achievements />
                 </ProtectedRoute>
+              }
             />
             <Route
               path="/admin"
