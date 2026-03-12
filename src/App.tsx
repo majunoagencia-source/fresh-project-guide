@@ -13,6 +13,8 @@ import Pending from "./pages/Pending";
 import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
 import CoursePage from "./pages/CoursePage";
+import Certificates from "./pages/Certificates";
+import Achievements from "./pages/Achievements";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -50,6 +52,22 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <CoursePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/certificates"
+              element={
+                <ProtectedRoute>
+                  <Certificates />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/achievements"
+              element={
+                <ProtectedRoute>
+                  <Achievements />
                 </ProtectedRoute>
               }
             />

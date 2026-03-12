@@ -182,8 +182,22 @@ const CoursePage = () => {
     }, { onConflict: "lesson_id,user_id" });
 
     if (!error) {
-      setCompletedLessons((prev) => new Set(prev).add(currentLesson.id));
+      const newCompleted = new Set(completedLessons).add(currentLesson.id);
+      setCompletedLessons(newCompleted);
       toast.success("Aula concluída com sucesso! 🎉");
+
+      // Check if course is fully complete
+      if (lessons.length > 0 && lessons.every((l) => newCompleted.has(l.id))) {
+        setTimeout(() => {
+          toast.success("🏆 Parabéns! Você concluiu este curso! Seu certificado está disponível.", {
+            duration: 6000,
+            action: {
+              label: "Ver Certificados",
+              onClick: () => navigate("/certificates"),
+            },
+          });
+        }, 1000);
+      }
     }
   };
 
