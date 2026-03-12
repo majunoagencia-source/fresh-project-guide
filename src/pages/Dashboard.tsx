@@ -236,7 +236,7 @@ const Dashboard = () => {
         </div>
       </section>
 
-      <main className="px-4 py-8 max-w-6xl mx-auto space-y-10">
+      <main className="px-4 py-8 pb-24 lg:pb-8 max-w-6xl mx-auto space-y-10">
         {/* Continuar Assistindo */}
         {continueWatching.length > 0 && (
           <section>
