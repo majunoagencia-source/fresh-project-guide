@@ -17,6 +17,7 @@ import CoursePage from "./pages/CoursePage";
 import Certificates from "./pages/Certificates";
 import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
+import KitAgendaCrista from "./pages/KitAgendaCrista";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
