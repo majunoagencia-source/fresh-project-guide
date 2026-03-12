@@ -12,6 +12,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Pending from "./pages/Pending";
 import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
+import CoursePage from "./pages/CoursePage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
