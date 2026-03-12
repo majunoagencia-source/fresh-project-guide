@@ -120,6 +120,7 @@ const Dashboard = () => {
     { icon: GraduationCap, label: "Meus Cursos", href: "#cursos" },
     { icon: Award, label: "Certificados", href: "/certificates" },
     { icon: Trophy, label: "Conquistas", href: "/achievements" },
+    { icon: MessageCircle, label: "Comunidade", href: "/community" },
     { icon: CreditCard, label: "Assinatura", href: "#" },
   ];
 
