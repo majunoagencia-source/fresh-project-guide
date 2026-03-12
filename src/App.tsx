@@ -56,6 +56,21 @@ const App = () => (
               }
             />
             <Route
+              path="/certificates"
+              element={
+                <ProtectedRoute>
+                  <Certificates />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/achievements"
+              element={
+                <ProtectedRoute>
+                  <Achievements />
+                </ProtectedRoute>
+              }
+            <Route
               path="/admin"
               element={
                 <ProtectedRoute requireAdmin>
