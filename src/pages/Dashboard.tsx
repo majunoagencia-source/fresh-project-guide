@@ -258,6 +258,7 @@ const CourseCarousel = ({
   locked: boolean;
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   return (
     <div
