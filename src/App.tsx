@@ -17,6 +17,7 @@ import CoursePage from "./pages/CoursePage";
 import Certificates from "./pages/Certificates";
 import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
+import KitAgendaCrista from "./pages/KitAgendaCrista";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -47,6 +48,7 @@ const App = () => (
             <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
+            <Route path="/kit-agenda-crista" element={<ProtectedRoute><KitAgendaCrista /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
