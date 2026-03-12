@@ -351,6 +351,7 @@ const CourseCarousel = ({
                 <Button
                   size="sm"
                   className="w-full text-xs h-9 gap-1.5"
+                  onClick={() => navigate(`/course/${course.id}`)}
                 >
                   <Play className="h-3 w-3" />
                   Assistir
