@@ -1,0 +1,583 @@
+import { useEffect, useState, useCallback } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Circle,
+  Play,
+  Download,
+  Heart,
+  Star,
+  Send,
+  ArrowLeft,
+  Clock,
+  FileText,
+  ChevronDown,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+
+interface Lesson {
+  id: string;
+  title: string;
+  description: string | null;
+  video_url: string;
+  video_provider: string;
+  duration_minutes: number | null;
+  position: number;
+  module_id: string | null;
+  course_id: string;
+}
+
+interface Module {
+  id: string;
+  title: string;
+  sort_order: number;
+}
+
+interface Material {
+  id: string;
+  file_name: string;
+  file_url: string;
+  file_size: number | null;
+}
+
+interface Comment {
+  id: string;
+  comment_text: string;
+  created_at: string;
+  user_id: string;
+  profile_name?: string;
+}
+
+const CoursePage = () => {
+  const { courseId } = useParams<{ courseId: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [courseTitle, setCourseTitle] = useState("");
+  const [modules, setModules] = useState<Module[]>([]);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [currentLesson, setCurrentLesson] = useState<Lesson | null>(null);
+  const [completedLessons, setCompletedLessons] = useState<Set<string>>(new Set());
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [newComment, setNewComment] = useState("");
+  const [userRating, setUserRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [openModules, setOpenModules] = useState<Set<string>>(new Set());
+  const [submittingComment, setSubmittingComment] = useState(false);
+
+  const progressPercent = lessons.length > 0
+    ? Math.round((completedLessons.size / lessons.length) * 100)
+    : 0;
+
+  const currentIndex = lessons.findIndex((l) => l.id === currentLesson?.id);
+  const prevLesson = currentIndex > 0 ? lessons[currentIndex - 1] : null;
+  const nextLesson = currentIndex < lessons.length - 1 ? lessons[currentIndex + 1] : null;
+
+  // Fetch course data
+  useEffect(() => {
+    if (!courseId || !user) return;
+
+    const load = async () => {
+      setLoading(true);
+
+      const [courseRes, modulesRes, lessonsRes, progressRes] = await Promise.all([
+        supabase.from("courses").select("title").eq("id", courseId).single(),
+        supabase.from("course_modules").select("id, title, sort_order").eq("course_id", courseId).order("sort_order"),
+        supabase.from("lessons").select("id, title, description, video_url, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
+        supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
+      ]);
+
+      setCourseTitle(courseRes.data?.title || "");
+      setModules(modulesRes.data || []);
+      const allLessons = lessonsRes.data || [];
+      setLessons(allLessons);
+
+      const completed = new Set((progressRes.data || []).map((p) => p.lesson_id));
+      setCompletedLessons(completed);
+
+      // Open all modules by default
+      const mIds = new Set((modulesRes.data || []).map((m) => m.id));
+      mIds.add("no-module");
+      setOpenModules(mIds);
+
+      if (allLessons.length > 0) {
+        // Start with first uncompleted lesson or first lesson
+        const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
+        setCurrentLesson(firstUncompleted || allLessons[0]);
+      }
+
+      setLoading(false);
+    };
+
+    load();
+  }, [courseId, user]);
+
+  // Fetch lesson-specific data when current lesson changes
+  useEffect(() => {
+    if (!currentLesson || !user) return;
+
+    const loadLessonData = async () => {
+      const [materialsRes, commentsRes, ratingRes] = await Promise.all([
+        supabase.from("lesson_materials").select("id, file_name, file_url, file_size").eq("lesson_id", currentLesson.id),
+        supabase.from("lesson_comments").select("id, comment_text, created_at, user_id").eq("lesson_id", currentLesson.id).order("created_at", { ascending: false }),
+        supabase.from("lesson_ratings").select("rating").eq("lesson_id", currentLesson.id).eq("user_id", user.id).maybeSingle(),
+      ]);
+
+      setMaterials(materialsRes.data || []);
+      setComments(commentsRes.data || []);
+      setUserRating(ratingRes.data?.rating || 0);
+    };
+
+    loadLessonData();
+  }, [currentLesson, user]);
+
+  const getVideoEmbed = (url: string, provider: string) => {
+    if (provider === "youtube") {
+      const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&?\s]+)/);
+      const videoId = match?.[1] || url;
+      return `https://www.youtube.com/embed/${videoId}?rel=0`;
+    }
+    if (provider === "vimeo") {
+      const match = url.match(/vimeo\.com\/(\d+)/);
+      const videoId = match?.[1] || url;
+      return `https://player.vimeo.com/video/${videoId}`;
+    }
+    return url;
+  };
+
+  const markComplete = async () => {
+    if (!currentLesson || !user) return;
+
+    if (completedLessons.has(currentLesson.id)) {
+      // Unmark
+      await supabase.from("lesson_progress").delete().eq("lesson_id", currentLesson.id).eq("user_id", user.id);
+      setCompletedLessons((prev) => {
+        const next = new Set(prev);
+        next.delete(currentLesson.id);
+        return next;
+      });
+      return;
+    }
+
+    const { error } = await supabase.from("lesson_progress").upsert({
+      lesson_id: currentLesson.id,
+      user_id: user.id,
+      completed: true,
+      completed_at: new Date().toISOString(),
+    }, { onConflict: "lesson_id,user_id" });
+
+    if (!error) {
+      setCompletedLessons((prev) => new Set(prev).add(currentLesson.id));
+      toast.success("Aula concluída com sucesso! 🎉");
+    }
+  };
+
+  const submitComment = async () => {
+    if (!newComment.trim() || !currentLesson || !user) return;
+    setSubmittingComment(true);
+
+    const { data, error } = await supabase.from("lesson_comments").insert({
+      lesson_id: currentLesson.id,
+      user_id: user.id,
+      comment_text: newComment.trim(),
+    }).select("id, comment_text, created_at, user_id").single();
+
+    if (!error && data) {
+      setComments((prev) => [data, ...prev]);
+      setNewComment("");
+      toast.success("Comentário enviado!");
+    }
+    setSubmittingComment(false);
+  };
+
+  const submitRating = async (rating: number) => {
+    if (!currentLesson || !user) return;
+    setUserRating(rating);
+
+    await supabase.from("lesson_ratings").upsert({
+      lesson_id: currentLesson.id,
+      user_id: user.id,
+      rating,
+    }, { onConflict: "lesson_id,user_id" });
+
+    toast.success("Avaliação salva!");
+  };
+
+  const toggleModule = (moduleId: string) => {
+    setOpenModules((prev) => {
+      const next = new Set(prev);
+      next.has(moduleId) ? next.delete(moduleId) : next.add(moduleId);
+      return next;
+    });
+  };
+
+  const getLessonsByModule = (moduleId: string | null) =>
+    lessons.filter((l) => l.module_id === moduleId);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="animate-pulse flex flex-col items-center gap-3">
+          <Sparkles className="h-8 w-8 text-primary animate-spin" />
+          <p className="text-muted-foreground text-sm">Carregando curso...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentLesson) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+        <p className="text-muted-foreground">Nenhuma aula encontrada neste curso.</p>
+        <Button onClick={() => navigate("/")} variant="outline">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Voltar
+        </Button>
+      </div>
+    );
+  }
+
+  const isCompleted = completedLessons.has(currentLesson.id);
+
+  // Group lessons by module
+  const noModuleLessons = getLessonsByModule(null);
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
+        <div className="flex items-center gap-3 px-4 py-3 max-w-7xl mx-auto">
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => navigate("/")}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div className="min-w-0">
+            <h1 className="text-sm font-semibold text-foreground truncate">{courseTitle}</h1>
+            <p className="text-xs text-muted-foreground">
+              {progressPercent}% concluído · {completedLessons.size}/{lessons.length} aulas
+            </p>
+          </div>
+        </div>
+        <Progress value={progressPercent} className="h-1 rounded-none" />
+      </header>
+
+      <div className="max-w-7xl mx-auto lg:flex">
+        {/* Main content */}
+        <div className="flex-1 lg:max-w-[calc(100%-340px)]">
+          {/* Video Player */}
+          <div className="aspect-video bg-black">
+            <iframe
+              src={getVideoEmbed(currentLesson.video_url, currentLesson.video_provider)}
+              className="w-full h-full"
+              allowFullScreen
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              title={currentLesson.title}
+            />
+          </div>
+
+          {/* Lesson Info */}
+          <div className="px-4 py-5 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-foreground">{currentLesson.title}</h2>
+              {currentLesson.duration_minutes && (
+                <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5" />
+                  {currentLesson.duration_minutes} min
+                </div>
+              )}
+              {currentLesson.description && (
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+                  {currentLesson.description}
+                </p>
+              )}
+            </div>
+
+            {/* Navigation + Complete */}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={markComplete}
+                variant={isCompleted ? "secondary" : "default"}
+                className="flex-1 min-w-[200px] h-11 gap-2"
+              >
+                {isCompleted ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    Aula concluída
+                  </>
+                ) : (
+                  <>
+                    <Circle className="h-4 w-4" />
+                    Marcar como concluída
+                  </>
+                )}
+              </Button>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={!prevLesson}
+                onClick={() => prevLesson && setCurrentLesson(prevLesson)}
+                className="flex-1 h-11 gap-2"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Anterior
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!nextLesson}
+                onClick={() => nextLesson && setCurrentLesson(nextLesson)}
+                className="flex-1 h-11 gap-2"
+              >
+                Próxima
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+
+            {/* Next lesson suggestion */}
+            {isCompleted && nextLesson && (
+              <div className="bg-card border border-primary/20 rounded-xl p-4 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs text-primary font-medium">Próxima aula recomendada</p>
+                  <p className="text-sm text-foreground font-semibold mt-0.5">{nextLesson.title}</p>
+                </div>
+                <Button size="sm" onClick={() => setCurrentLesson(nextLesson)} className="shrink-0 gap-1.5">
+                  <Play className="h-3.5 w-3.5" />
+                  Assistir
+                </Button>
+              </div>
+            )}
+
+            {/* Materials */}
+            {materials.length > 0 && (
+              <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" />
+                  Materiais da Aula
+                </h3>
+                <div className="space-y-2">
+                  {materials.map((mat) => (
+                    <a
+                      key={mat.id}
+                      href={mat.file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors group"
+                    >
+                      <Download className="h-4 w-4 text-primary shrink-0" />
+                      <span className="text-sm text-foreground truncate">{mat.file_name}</span>
+                      {mat.file_size && (
+                        <span className="text-xs text-muted-foreground ml-auto shrink-0">
+                          {(mat.file_size / 1024 / 1024).toFixed(1)} MB
+                        </span>
+                      )}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Rating */}
+            <div className="bg-card border border-border rounded-xl p-4">
+              <h3 className="text-sm font-semibold text-foreground mb-3">Avalie esta aula</h3>
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    onClick={() => submitRating(star)}
+                    onMouseEnter={() => setHoverRating(star)}
+                    onMouseLeave={() => setHoverRating(0)}
+                    className="p-1 transition-transform hover:scale-110"
+                  >
+                    <Star
+                      className={`h-7 w-7 transition-colors ${
+                        star <= (hoverRating || userRating)
+                          ? "fill-primary text-primary"
+                          : "text-muted-foreground/30"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Comments */}
+            <div className="bg-card border border-border rounded-xl p-4 space-y-4">
+              <h3 className="text-sm font-semibold text-foreground">Comentários</h3>
+              <div className="flex gap-2">
+                <Textarea
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  placeholder="Escreva seu comentário..."
+                  className="min-h-[60px] text-sm bg-muted/30 border-border"
+                />
+                <Button
+                  size="icon"
+                  onClick={submitComment}
+                  disabled={!newComment.trim() || submittingComment}
+                  className="shrink-0 h-[60px] w-11"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {comments.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  Nenhum comentário ainda. Seja o primeiro!
+                </p>
+              ) : (
+                <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                  {comments.map((comment) => (
+                    <div key={comment.id} className="p-3 rounded-lg bg-muted/20 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-foreground">Aluno</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {new Date(comment.created_at).toLocaleDateString("pt-BR")}
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{comment.comment_text}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar – Modules/Lessons (desktop: right side, mobile: below) */}
+        <aside className="lg:w-[340px] lg:border-l border-border lg:sticky lg:top-[53px] lg:h-[calc(100vh-53px)] lg:overflow-y-auto">
+          <div className="p-4 border-t border-border lg:border-t-0">
+            <h3 className="text-sm font-bold text-foreground mb-3">Conteúdo do Curso</h3>
+
+            <div className="space-y-1">
+              {/* Modules */}
+              {modules.map((mod) => {
+                const modLessons = getLessonsByModule(mod.id);
+                if (modLessons.length === 0) return null;
+                const completedInModule = modLessons.filter((l) => completedLessons.has(l.id)).length;
+
+                return (
+                  <Collapsible
+                    key={mod.id}
+                    open={openModules.has(mod.id)}
+                    onOpenChange={() => toggleModule(mod.id)}
+                  >
+                    <CollapsibleTrigger className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left">
+                      <div>
+                        <p className="text-xs font-semibold text-foreground">{mod.title}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                          {completedInModule}/{modLessons.length} aulas
+                        </p>
+                      </div>
+                      <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${openModules.has(mod.id) ? "rotate-180" : ""}`} />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="ml-2 border-l border-border pl-2 mt-1 space-y-0.5">
+                        {modLessons.map((lesson) => (
+                          <LessonItem
+                            key={lesson.id}
+                            lesson={lesson}
+                            isCurrent={currentLesson?.id === lesson.id}
+                            isCompleted={completedLessons.has(lesson.id)}
+                            onClick={() => setCurrentLesson(lesson)}
+                          />
+                        ))}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                );
+              })}
+
+              {/* Lessons without module */}
+              {noModuleLessons.length > 0 && modules.length > 0 && (
+                <Collapsible open={openModules.has("no-module")} onOpenChange={() => toggleModule("no-module")}>
+                  <CollapsibleTrigger className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left">
+                    <p className="text-xs font-semibold text-foreground">Aulas Avulsas</p>
+                    <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${openModules.has("no-module") ? "rotate-180" : ""}`} />
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <div className="ml-2 border-l border-border pl-2 mt-1 space-y-0.5">
+                      {noModuleLessons.map((lesson) => (
+                        <LessonItem
+                          key={lesson.id}
+                          lesson={lesson}
+                          isCurrent={currentLesson?.id === lesson.id}
+                          isCompleted={completedLessons.has(lesson.id)}
+                          onClick={() => setCurrentLesson(lesson)}
+                        />
+                      ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+
+              {/* If no modules, just list lessons */}
+              {modules.length === 0 && noModuleLessons.map((lesson) => (
+                <LessonItem
+                  key={lesson.id}
+                  lesson={lesson}
+                  isCurrent={currentLesson?.id === lesson.id}
+                  isCompleted={completedLessons.has(lesson.id)}
+                  onClick={() => setCurrentLesson(lesson)}
+                />
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};
+
+const LessonItem = ({
+  lesson,
+  isCurrent,
+  isCompleted,
+  onClick,
+}: {
+  lesson: Lesson;
+  isCurrent: boolean;
+  isCompleted: boolean;
+  onClick: () => void;
+}) => (
+  <button
+    onClick={onClick}
+    className={`w-full flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-colors ${
+      isCurrent
+        ? "bg-primary/10 border border-primary/30"
+        : "hover:bg-muted/40"
+    }`}
+  >
+    {isCompleted ? (
+      <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+    ) : isCurrent ? (
+      <Play className="h-4 w-4 text-primary shrink-0" />
+    ) : (
+      <Circle className="h-4 w-4 text-muted-foreground/40 shrink-0" />
+    )}
+    <div className="min-w-0">
+      <p className={`text-xs truncate ${isCurrent ? "text-primary font-semibold" : "text-foreground"}`}>
+        {lesson.title}
+      </p>
+      {lesson.duration_minutes && (
+        <p className="text-[10px] text-muted-foreground">{lesson.duration_minutes} min</p>
+      )}
+    </div>
+  </button>
+);
+
+export default CoursePage;

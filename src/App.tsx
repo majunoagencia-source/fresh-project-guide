@@ -12,6 +12,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Pending from "./pages/Pending";
 import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
+import CoursePage from "./pages/CoursePage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -41,6 +42,14 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/course/:courseId"
+              element={
+                <ProtectedRoute>
+                  <CoursePage />
                 </ProtectedRoute>
               }
             />

@@ -16,7 +16,7 @@ import {
   CreditCard,
   ChevronRight,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Sheet,
   SheetContent,
@@ -258,6 +258,7 @@ const CourseCarousel = ({
   locked: boolean;
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   return (
     <div
@@ -350,6 +351,7 @@ const CourseCarousel = ({
                 <Button
                   size="sm"
                   className="w-full text-xs h-9 gap-1.5"
+                  onClick={() => navigate(`/course/${course.id}`)}
                 >
                   <Play className="h-3 w-3" />
                   Assistir
