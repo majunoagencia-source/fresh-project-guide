@@ -1,10 +1,26 @@
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Clock, LogOut } from "lucide-react";
 
 const Pending = () => {
-  const { signOut, profile } = useAuth();
+  const { user, signOut, profile, isAdmin, loading } = useAuth();
+  const navigate = useNavigate();
   const isBlocked = profile?.status === "bloqueado";
+
+  useEffect(() => {
+    if (loading) return;
+
+    if (!user) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    if (isAdmin || profile?.status === "aprovado") {
+      navigate("/", { replace: true });
+    }
+  }, [loading, user, isAdmin, profile?.status, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
