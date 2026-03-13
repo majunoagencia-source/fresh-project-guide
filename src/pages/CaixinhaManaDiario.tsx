@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Check, Sparkles, Package, Heart, ExternalLink } from "lucide-react";
+import { ArrowLeft, Download, Check, Sparkles, Package, Heart, ExternalLink, Play } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import coverImage from "@/assets/caixinha-mana-diario.webp";
