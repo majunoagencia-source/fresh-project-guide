@@ -31,7 +31,7 @@ const Login = () => {
         <img src={bgInicio} alt="" className="w-full h-full object-cover blur-sm" />
         <div className="absolute inset-0 bg-background/80" />
       </div>
-      <div className="w-full max-w-sm animate-fade-in">
+      <div className="w-full max-w-sm animate-fade-in relative z-10">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-2">
             <Sparkles className="h-8 w-8 text-primary" />
