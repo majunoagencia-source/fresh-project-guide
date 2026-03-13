@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import bannerImage from "@/assets/banner-hero.jpg";
+import bgInicio from "@/assets/bg-inicio.webp";
 
 interface Course {
   id: string;
