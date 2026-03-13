@@ -292,16 +292,23 @@ const CoursePage = () => {
       <div className="max-w-7xl mx-auto lg:flex">
         {/* Main content */}
         <div className="flex-1 lg:max-w-[calc(100%-340px)]">
-          {/* Video Player */}
-          <div className="aspect-video bg-black">
-            <iframe
-              src={getVideoEmbed(currentLesson.video_url, currentLesson.video_provider)}
-              className="w-full h-full"
-              allowFullScreen
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              title={currentLesson.title}
-            />
-          </div>
+          {/* Video Player or Placeholder */}
+          {currentLesson.video_url ? (
+            <div className="aspect-video bg-black">
+              <iframe
+                src={getVideoEmbed(currentLesson.video_url, currentLesson.video_provider)}
+                className="w-full h-full"
+                allowFullScreen
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                title={currentLesson.title}
+              />
+            </div>
+          ) : (
+            <div className="aspect-video bg-gradient-to-br from-primary/20 to-primary/5 flex flex-col items-center justify-center gap-3">
+              <FileText className="h-12 w-12 text-primary/50" />
+              <p className="text-sm text-muted-foreground">Esta aula possui apenas materiais para download</p>
+            </div>
+          )}
 
           {/* Lesson Info */}
           <div className="px-4 py-5 space-y-4">
