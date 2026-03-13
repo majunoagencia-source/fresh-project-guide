@@ -24,6 +24,7 @@ import ColecaoCerejeira from "./pages/ColecaoCerejeira";
 import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
 import CaixinhaFloralAzul from "./pages/CaixinhaFloralAzul";
 import CaixinhaRosasVermelhas from "./pages/CaixinhaRosasVermelhas";
+import ConselhosPapai from "./pages/ConselhosPapai";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -61,6 +62,7 @@ const App = () => (
             <Route path="/caixinha-mana-diario" element={<ProtectedRoute><CaixinhaManaDiario /></ProtectedRoute>} />
             <Route path="/caixinha-floral-azul" element={<ProtectedRoute><CaixinhaFloralAzul /></ProtectedRoute>} />
             <Route path="/caixinha-rosas-vermelhas" element={<ProtectedRoute><CaixinhaRosasVermelhas /></ProtectedRoute>} />
+            <Route path="/conselhos-papai" element={<ProtectedRoute><ConselhosPapai /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
