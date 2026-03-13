@@ -82,13 +82,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-        checkAdmin(session.user.id);
+      if (!session) {
+        setLoading(false);
+        return;
       }
-      setLoading(false);
+      setSession(session);
+      setUser(session.user);
+      Promise.all([
+        fetchProfile(session.user.id),
+        checkAdmin(session.user.id),
+      ]).then(() => setLoading(false));
     });
 
     return () => subscription.unsubscribe();
