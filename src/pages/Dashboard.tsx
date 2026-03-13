@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
-  BookOpen, Sparkles, Lock, Play, Heart, Award,
+  BookOpen, Sparkles, Lock, Play, Heart, Award, ChevronLeft, ChevronRight, Menu,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
 import bannerImage from "@/assets/banner-hero.webp";
+import useEmblaCarousel from "embla-carousel-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Course {
   id: string;
@@ -31,6 +33,7 @@ interface CourseWithProgress extends Course {
 const Dashboard = () => {
   const { user, profile, isAdmin } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [lockedCourses, setLockedCourses] = useState<Course[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -107,7 +110,7 @@ const Dashboard = () => {
   const favoriteCourses = enrolledCourses.filter((c) => c.isFavorite);
 
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={!isMobile}>
       <div className="min-h-screen flex w-full bg-background">
         <AppSidebar />
 
@@ -128,16 +131,22 @@ const Dashboard = () => {
             </div>
           </header>
 
-          {/* Banner - full image with gradient */}
-          <section className="relative w-full">
+          {/* Banner with gradient overlay */}
+          <section className="relative w-full overflow-hidden">
+            {/* Gradient background behind */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#F8BBD0] via-[#E91E63] to-[#ff9a9e] opacity-30" />
             <img
               src={bannerImage}
               alt="Comunidade Artesãs do Reino - Criarte com Propósito"
-              className="w-full h-auto block"
+              className="w-full h-auto block relative z-10"
               loading="eager"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-background/30 via-transparent to-background/30" />
+            {/* Bottom gradient fade into background */}
+            <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-background via-background/80 to-transparent z-20" />
+            {/* Side fades */}
+            <div className="absolute inset-0 bg-gradient-to-r from-background/40 via-transparent to-background/40 z-20" />
+            {/* Subtle shadow below */}
+            <div className="absolute -bottom-2 left-0 right-0 h-4 bg-gradient-to-b from-background/50 to-transparent z-20" />
           </section>
 
           <main className="px-4 py-6 pb-24 lg:pb-8 space-y-8">
@@ -150,7 +159,7 @@ const Dashboard = () => {
             {continueWatching.length > 0 && (
               <section>
                 <h2 className="text-lg font-bold text-foreground mb-4">Continuar Assistindo</h2>
-                <CourseGrid courses={continueWatching} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
+                <CourseCarousel courses={continueWatching} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
               </section>
             )}
 
@@ -158,9 +167,9 @@ const Dashboard = () => {
             <section id="cursos">
               <h2 className="text-lg font-bold text-foreground mb-4">Meus Cursos</h2>
               {loading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="aspect-[3/4] rounded-xl bg-card animate-pulse" />
+                <div className="flex gap-4 overflow-hidden">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="shrink-0 w-[326px] h-[693px] rounded-2xl bg-card animate-pulse" />
                   ))}
                 </div>
               ) : enrolledCourses.length === 0 ? (
@@ -170,7 +179,7 @@ const Dashboard = () => {
                   <p className="text-xs text-muted-foreground mt-1">O administrador irá liberar seus cursos em breve.</p>
                 </div>
               ) : (
-                <CourseGrid courses={enrolledCourses} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
+                <CourseCarousel courses={enrolledCourses} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
               )}
             </section>
 
@@ -181,7 +190,7 @@ const Dashboard = () => {
                   <Heart className="h-5 w-5 text-primary fill-primary" />
                   Favoritos
                 </h2>
-                <CourseGrid courses={favoriteCourses} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
+                <CourseCarousel courses={favoriteCourses} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
               </section>
             )}
 
@@ -189,7 +198,7 @@ const Dashboard = () => {
             {lockedCourses.length > 0 && (
               <section>
                 <h2 className="text-lg font-bold text-foreground mb-4">Outros Cursos</h2>
-                <CourseGrid courses={lockedCourses} locked favorites={favorites} onToggleFavorite={toggleFavorite} />
+                <CourseCarousel courses={lockedCourses} locked favorites={favorites} onToggleFavorite={toggleFavorite} />
               </section>
             )}
           </main>
@@ -199,7 +208,9 @@ const Dashboard = () => {
   );
 };
 
-const CourseGrid = ({
+/* ───────── Netflix-style Carousel ───────── */
+
+const CourseCarousel = ({
   courses,
   locked,
   showProgress,
@@ -212,112 +223,161 @@ const CourseGrid = ({
   favorites: Set<string>;
   onToggleFavorite: (id: string) => void;
 }) => {
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: "start",
+    containScroll: "trimSnaps",
+    dragFree: true,
+  });
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(false);
+
+  const onSelect = useCallback(() => {
+    if (!emblaApi) return;
+    setCanScrollPrev(emblaApi.canScrollPrev());
+    setCanScrollNext(emblaApi.canScrollNext());
+  }, [emblaApi]);
+
+  useEffect(() => {
+    if (!emblaApi) return;
+    onSelect();
+    emblaApi.on("select", onSelect);
+    emblaApi.on("reInit", onSelect);
+  }, [emblaApi, onSelect]);
+
   const navigate = useNavigate();
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-      {courses.map((course) => {
-        const cwp = "progress" in course ? (course as CourseWithProgress) : null;
-        const isFav = favorites.has(course.id);
+    <div className="relative group/carousel">
+      <div className="overflow-hidden" ref={emblaRef}>
+        <div className="flex gap-4">
+          {courses.map((course) => {
+            const cwp = "progress" in course ? (course as CourseWithProgress) : null;
+            const isFav = favorites.has(course.id);
 
-        return (
-          <div
-            key={course.id}
-            onClick={() => !locked && navigate(`/course/${course.id}`)}
-            className={`
-              rounded-xl overflow-hidden bg-card border border-border
-              transition-all duration-300 ease-out
-              hover:scale-[1.02] hover:shadow-lg hover:shadow-primary/10
-              hover:border-primary/30 group cursor-pointer
-            `}
-          >
-            {/* Image container - shows full image without cropping */}
-            <div className="relative w-full overflow-hidden">
-              {course.cover_image ? (
-                <img
-                  src={course.cover_image}
-                  alt={course.title}
-                  className={`w-full h-auto object-contain transition-transform duration-500 group-hover:scale-105 ${locked ? "grayscale blur-[1px]" : ""}`}
-                  loading="lazy"
-                />
-              ) : (
-                <div className={`w-full aspect-[3/4] flex items-center justify-center ${locked ? "bg-muted" : "bg-gradient-to-br from-primary/20 to-primary/5"}`}>
-                  <BookOpen className={`h-10 w-10 ${locked ? "text-muted-foreground/50" : "text-primary/50"}`} />
-                </div>
-              )}
+            return (
+              <div
+                key={course.id}
+                className="shrink-0 first:ml-0"
+                style={{ width: "min(326px, 75vw)" }}
+              >
+                <div
+                  onClick={() => !locked && navigate(`/course/${course.id}`)}
+                  className={`
+                    rounded-2xl overflow-hidden bg-card border border-border
+                    transition-all duration-200 ease-out cursor-pointer
+                    hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15
+                    hover:border-primary/30
+                  `}
+                  style={{ height: "auto" }}
+                >
+                  {/* Image */}
+                  <div className="relative w-full overflow-hidden">
+                    {course.cover_image ? (
+                      <img
+                        src={course.cover_image}
+                        alt={course.title}
+                        className={`w-full h-auto object-contain transition-transform duration-300 ${locked ? "grayscale blur-[1px]" : ""}`}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className={`w-full aspect-[326/693] flex items-center justify-center ${locked ? "bg-muted" : "bg-gradient-to-br from-primary/20 to-primary/5"}`}>
+                        <BookOpen className={`h-12 w-12 ${locked ? "text-muted-foreground/50" : "text-primary/50"}`} />
+                      </div>
+                    )}
 
-              {locked && (
-                <div className="absolute inset-0 bg-background/60 flex flex-col items-center justify-center gap-2">
-                  <div className="h-10 w-10 rounded-full bg-background/80 flex items-center justify-center">
-                    <Lock className="h-5 w-5 text-muted-foreground" />
+                    {locked && (
+                      <div className="absolute inset-0 bg-background/60 flex flex-col items-center justify-center gap-2">
+                        <div className="h-10 w-10 rounded-full bg-background/80 flex items-center justify-center">
+                          <Lock className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                        <span className="text-xs text-muted-foreground font-medium">Curso bloqueado</span>
+                      </div>
+                    )}
+
+                    {!locked && (
+                      <>
+                        <div className="absolute inset-0 bg-background/0 hover:bg-background/20 transition-colors flex items-center justify-center opacity-0 hover:opacity-100">
+                          <div className="h-14 w-14 rounded-full bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
+                            <Play className="h-6 w-6 text-primary-foreground ml-0.5" />
+                          </div>
+                        </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onToggleFavorite(course.id); }}
+                          className="absolute top-3 right-3 h-9 w-9 rounded-full bg-background/70 flex items-center justify-center transition-colors hover:bg-background/90 z-10"
+                        >
+                          <Heart className={`h-4 w-4 transition-colors ${isFav ? "fill-primary text-primary" : "text-foreground/70"}`} />
+                        </button>
+                      </>
+                    )}
+
+                    {course.category && !locked && (
+                      <span className="absolute top-3 left-3 text-[10px] font-medium bg-primary/90 text-primary-foreground px-3 py-1 rounded-full">
+                        {course.category}
+                      </span>
+                    )}
                   </div>
-                  <span className="text-xs text-muted-foreground font-medium">Curso bloqueado</span>
-                </div>
-              )}
 
-              {!locked && (
-                <>
-                  <div className="absolute inset-0 bg-background/0 group-hover:bg-background/30 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <div className="h-12 w-12 rounded-full bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
-                      <Play className="h-5 w-5 text-primary-foreground ml-0.5" />
+                  <div className="p-4">
+                    <h3 className="font-semibold text-foreground text-sm line-clamp-2">{course.title}</h3>
+
+                    {showProgress && cwp && cwp.totalLessons > 0 && (
+                      <div className="mt-3">
+                        <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1.5">
+                          <span>{cwp.completedLessons}/{cwp.totalLessons} aulas</span>
+                          <span>{cwp.progress}%</span>
+                        </div>
+                        <Progress value={cwp.progress} className="h-1.5" />
+                      </div>
+                    )}
+
+                    <div className="mt-3">
+                      {locked ? (
+                        <Button size="sm" variant="outline" className="w-full text-xs h-9 gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+                          <Lock className="h-3 w-3" />
+                          Comprar acesso
+                        </Button>
+                      ) : cwp && cwp.progress > 0 && cwp.progress < 100 ? (
+                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                          <Play className="h-3 w-3" />
+                          Continuar
+                        </Button>
+                      ) : cwp && cwp.progress === 100 ? (
+                        <Button size="sm" variant="secondary" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                          <Award className="h-3 w-3" />
+                          Concluído
+                        </Button>
+                      ) : (
+                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                          <Play className="h-3 w-3" />
+                          Assistir
+                        </Button>
+                      )}
                     </div>
                   </div>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onToggleFavorite(course.id); }}
-                    className="absolute top-2 right-2 h-8 w-8 rounded-full bg-background/70 flex items-center justify-center transition-colors hover:bg-background/90 z-10"
-                  >
-                    <Heart className={`h-4 w-4 transition-colors ${isFav ? "fill-primary text-primary" : "text-foreground/70"}`} />
-                  </button>
-                </>
-              )}
-
-              {course.category && !locked && (
-                <span className="absolute top-2 left-2 text-[10px] font-medium bg-primary/90 text-primary-foreground px-2.5 py-0.5 rounded-full">
-                  {course.category}
-                </span>
-              )}
-            </div>
-
-            <div className="p-3">
-              <h3 className="font-semibold text-foreground text-sm line-clamp-2">{course.title}</h3>
-
-              {showProgress && cwp && cwp.totalLessons > 0 && (
-                <div className="mt-2">
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
-                    <span>{cwp.completedLessons}/{cwp.totalLessons} aulas</span>
-                    <span>{cwp.progress}%</span>
-                  </div>
-                  <Progress value={cwp.progress} className="h-1.5" />
                 </div>
-              )}
-
-              <div className="mt-2">
-                {locked ? (
-                  <Button size="sm" variant="outline" className="w-full text-xs h-8 gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
-                    <Lock className="h-3 w-3" />
-                    Comprar acesso
-                  </Button>
-                ) : cwp && cwp.progress > 0 && cwp.progress < 100 ? (
-                  <Button size="sm" className="w-full text-xs h-8 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
-                    <Play className="h-3 w-3" />
-                    Continuar
-                  </Button>
-                ) : cwp && cwp.progress === 100 ? (
-                  <Button size="sm" variant="secondary" className="w-full text-xs h-8 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
-                    <Award className="h-3 w-3" />
-                    Concluído
-                  </Button>
-                ) : (
-                  <Button size="sm" className="w-full text-xs h-8 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
-                    <Play className="h-3 w-3" />
-                    Assistir
-                  </Button>
-                )}
               </div>
-            </div>
-          </div>
-        );
-      })}
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Desktop arrows */}
+      {canScrollPrev && (
+        <button
+          onClick={() => emblaApi?.scrollPrev()}
+          className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-2 z-10 h-12 w-12 rounded-full bg-card/90 border border-border shadow-lg flex items-center justify-center text-foreground hover:bg-card transition-colors hidden lg:flex"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      )}
+      {canScrollNext && (
+        <button
+          onClick={() => emblaApi?.scrollNext()}
+          className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-2 z-10 h-12 w-12 rounded-full bg-card/90 border border-border shadow-lg flex items-center justify-center text-foreground hover:bg-card transition-colors hidden lg:flex"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      )}
     </div>
   );
 };
