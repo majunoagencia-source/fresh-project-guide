@@ -4,14 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
-  LogOut, BookOpen, Sparkles, Lock, Play, Menu, Home, User,
-  GraduationCap, Award, CreditCard, ChevronRight, Heart, Trophy, MessageCircle,
+  BookOpen, Sparkles, Lock, Play, Heart, Award,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
-} from "@/components/ui/sheet";
 import { toast } from "sonner";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import AppSidebar from "@/components/AppSidebar";
 import bannerImage from "@/assets/banner-hero.webp";
 
 interface Course {
@@ -31,13 +29,12 @@ interface CourseWithProgress extends Course {
 }
 
 const Dashboard = () => {
-  const { user, profile, signOut, isAdmin } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [lockedCourses, setLockedCourses] = useState<Course[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -76,13 +73,10 @@ const Dashboard = () => {
       };
 
       if (isAdmin) {
-        // Admin sees ALL courses as enrolled/unlocked
-        const allWithProgress = all.map(buildCourseWithProgress);
-        setEnrolledCourses(allWithProgress);
+        setEnrolledCourses(all.map(buildCourseWithProgress));
         setLockedCourses([]);
       } else {
-        const enrolled = all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress);
-        setEnrolledCourses(enrolled);
+        setEnrolledCourses(all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress));
         setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
       }
 
@@ -109,197 +103,99 @@ const Dashboard = () => {
     );
   };
 
-  const continueWatching = enrolledCourses.filter(
-    (c) => c.progress > 0 && c.progress < 100
-  );
+  const continueWatching = enrolledCourses.filter((c) => c.progress > 0 && c.progress < 100);
   const favoriteCourses = enrolledCourses.filter((c) => c.isFavorite);
 
-  const menuItems = [
-    { icon: Home, label: "Home", href: "/" },
-    { icon: User, label: "Minha Conta", href: "#" },
-    { icon: GraduationCap, label: "Meus Cursos", href: "#cursos" },
-    { icon: Award, label: "Certificados", href: "/certificates" },
-    { icon: Trophy, label: "Conquistas", href: "/achievements" },
-    { icon: MessageCircle, label: "Comunidade", href: "/community" },
-    { icon: CreditCard, label: "Assinatura", href: "#" },
-  ];
-
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
-        <div className="flex items-center justify-between px-4 py-3 max-w-6xl mx-auto">
-          <div className="flex items-center gap-3">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9 lg:hidden">
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72 bg-card border-border p-0">
-                <SheetHeader className="p-6 pb-2">
-                  <SheetTitle className="flex items-center gap-2 text-foreground">
-                    <Sparkles className="h-5 w-5 text-primary" />
-                    Criarte com Propósito
-                  </SheetTitle>
-                </SheetHeader>
-                <div className="px-3 py-4">
-                  <div className="mb-6 px-3">
-                    <p className="text-sm text-foreground font-medium">{profile?.name || "Visitante"}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Membro</p>
-                  </div>
-                  <nav className="space-y-1">
-                    {menuItems.map((item) =>
-                      item.href.startsWith("/") ? (
-                        <Link
-                          key={item.label}
-                          to={item.href}
-                          onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                        >
-                          <item.icon className="h-4 w-4" />
-                          {item.label}
-                        </Link>
-                      ) : (
-                        <a
-                          key={item.label}
-                          href={item.href}
-                          onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-                        >
-                          <item.icon className="h-4 w-4" />
-                          {item.label}
-                        </a>
-                      )
-                    )}
-                    {isAdmin && (
-                      <Link to="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-primary hover:bg-muted/50 transition-colors">
-                        <Sparkles className="h-4 w-4" />
-                        Painel Admin
-                      </Link>
-                    )}
-                  </nav>
-                  <div className="border-t border-border mt-6 pt-4 px-3">
-                    <button onClick={() => { setMenuOpen(false); signOut(); }} className="flex items-center gap-3 text-sm text-muted-foreground hover:text-destructive transition-colors">
-                      <LogOut className="h-4 w-4" />
-                      Sair
-                    </button>
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <span className="font-semibold text-foreground text-sm">Criarte</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <nav className="hidden lg:flex items-center gap-1 mr-2">
-              {menuItems.map((item) =>
-                item.href.startsWith("/") ? (
-                  <Link key={item.label} to={item.href} className="px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors">
-                    {item.label}
-                  </Link>
-                ) : (
-                  <a key={item.label} href={item.href} className="px-3 py-2 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors">
-                    {item.label}
-                  </a>
-                )
+    <SidebarProvider>
+      <div className="min-h-screen flex w-full bg-background">
+        <AppSidebar />
+
+        <div className="flex-1 flex flex-col min-w-0">
+          {/* Header */}
+          <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
+            <div className="flex items-center gap-3 px-4 py-3">
+              <SidebarTrigger className="h-9 w-9" />
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                <span className="font-semibold text-foreground text-sm">Criarte</span>
+              </div>
+              {isAdmin && (
+                <Link to="/admin" className="ml-auto">
+                  <Button variant="ghost" size="sm" className="text-xs text-primary">Admin</Button>
+                </Link>
               )}
-            </nav>
-            {isAdmin && (
-              <Link to="/admin" className="hidden lg:block">
-                <Button variant="ghost" size="sm" className="text-xs">Admin</Button>
-              </Link>
+            </div>
+          </header>
+
+          {/* Banner - full image with gradient */}
+          <section className="relative w-full">
+            <img
+              src={bannerImage}
+              alt="Comunidade Artesãs do Reino - Criarte com Propósito"
+              className="w-full h-auto block"
+              loading="eager"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-background/30 via-transparent to-background/30" />
+          </section>
+
+          <main className="px-4 py-6 pb-24 lg:pb-8 space-y-8">
+            {/* Greeting */}
+            <p className="text-sm text-muted-foreground">
+              Olá, <span className="text-foreground font-medium">{profile?.name || "Visitante"}</span> 👋
+            </p>
+
+            {/* Continuar Assistindo */}
+            {continueWatching.length > 0 && (
+              <section>
+                <h2 className="text-lg font-bold text-foreground mb-4">Continuar Assistindo</h2>
+                <CourseGrid courses={continueWatching} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
+              </section>
             )}
-            <Button variant="ghost" size="icon" onClick={signOut} className="h-9 w-9">
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
+
+            {/* Meus Cursos */}
+            <section id="cursos">
+              <h2 className="text-lg font-bold text-foreground mb-4">Meus Cursos</h2>
+              {loading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="aspect-[3/4] rounded-xl bg-card animate-pulse" />
+                  ))}
+                </div>
+              ) : enrolledCourses.length === 0 ? (
+                <div className="text-center py-12 bg-card rounded-xl border border-border">
+                  <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                  <p className="text-muted-foreground text-sm">Nenhum curso disponível ainda.</p>
+                  <p className="text-xs text-muted-foreground mt-1">O administrador irá liberar seus cursos em breve.</p>
+                </div>
+              ) : (
+                <CourseGrid courses={enrolledCourses} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
+              )}
+            </section>
+
+            {/* Favoritos */}
+            {favoriteCourses.length > 0 && (
+              <section>
+                <h2 className="text-lg font-bold text-foreground flex items-center gap-2 mb-4">
+                  <Heart className="h-5 w-5 text-primary fill-primary" />
+                  Favoritos
+                </h2>
+                <CourseGrid courses={favoriteCourses} locked={false} showProgress favorites={favorites} onToggleFavorite={toggleFavorite} />
+              </section>
+            )}
+
+            {/* Outros Cursos */}
+            {lockedCourses.length > 0 && (
+              <section>
+                <h2 className="text-lg font-bold text-foreground mb-4">Outros Cursos</h2>
+                <CourseGrid courses={lockedCourses} locked favorites={favorites} onToggleFavorite={toggleFavorite} />
+              </section>
+            )}
+          </main>
         </div>
-      </header>
-
-      {/* Banner */}
-      <section className="relative overflow-hidden">
-        <div className="w-full">
-          <img src={bannerImage} alt="Comunidade Artesãs do Reino - Criarte com Propósito" className="w-full h-auto object-cover" loading="eager" />
-        </div>
-      </section>
-
-      <main className="px-4 py-8 pb-24 lg:pb-8 max-w-6xl mx-auto space-y-10">
-        {/* Greeting */}
-        <div>
-          <p className="text-sm text-muted-foreground">
-            Olá, <span className="text-foreground font-medium">{profile?.name || "Visitante"}</span> 👋
-          </p>
-        </div>
-
-        {/* Continuar Assistindo */}
-        {continueWatching.length > 0 && (
-          <section>
-            <h2 className="text-lg font-bold text-foreground mb-4">Continuar Assistindo</h2>
-            <CourseGrid
-              courses={continueWatching}
-              locked={false}
-              showProgress
-              favorites={favorites}
-              onToggleFavorite={toggleFavorite}
-            />
-          </section>
-        )}
-
-        {/* Meus Cursos */}
-        <section id="cursos">
-          <h2 className="text-lg font-bold text-foreground mb-4">Meus Cursos</h2>
-          {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-64 rounded-xl bg-card animate-pulse" />
-              ))}
-            </div>
-          ) : enrolledCourses.length === 0 ? (
-            <div className="text-center py-12 bg-card rounded-xl border border-border">
-              <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground text-sm">Nenhum curso disponível ainda.</p>
-              <p className="text-xs text-muted-foreground mt-1">O administrador irá liberar seus cursos em breve.</p>
-            </div>
-          ) : (
-            <CourseGrid
-              courses={enrolledCourses}
-              locked={false}
-              showProgress
-              favorites={favorites}
-              onToggleFavorite={toggleFavorite}
-            />
-          )}
-        </section>
-
-        {/* Favoritos */}
-        {favoriteCourses.length > 0 && (
-          <section>
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 mb-4">
-              <Heart className="h-5 w-5 text-primary fill-primary" />
-              Favoritos
-            </h2>
-            <CourseGrid
-              courses={favoriteCourses}
-              locked={false}
-              showProgress
-              favorites={favorites}
-              onToggleFavorite={toggleFavorite}
-            />
-          </section>
-        )}
-
-        {/* Outros Cursos */}
-        {lockedCourses.length > 0 && (
-          <section>
-            <h2 className="text-lg font-bold text-foreground mb-4">Outros Cursos</h2>
-            <CourseGrid courses={lockedCourses} locked favorites={favorites} onToggleFavorite={toggleFavorite} />
-          </section>
-        )}
-      </main>
-    </div>
+      </div>
+    </SidebarProvider>
   );
 };
 
@@ -331,20 +227,21 @@ const CourseGrid = ({
             className={`
               rounded-xl overflow-hidden bg-card border border-border
               transition-all duration-300 ease-out
-              hover:scale-[1.03] hover:shadow-lg hover:shadow-primary/10
+              hover:scale-[1.02] hover:shadow-lg hover:shadow-primary/10
               hover:border-primary/30 group cursor-pointer
             `}
           >
-            <div className="relative aspect-[3/4] overflow-hidden">
+            {/* Image container - shows full image without cropping */}
+            <div className="relative w-full overflow-hidden">
               {course.cover_image ? (
                 <img
                   src={course.cover_image}
                   alt={course.title}
-                  className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 ${locked ? "grayscale blur-[1px]" : ""}`}
+                  className={`w-full h-auto object-contain transition-transform duration-500 group-hover:scale-105 ${locked ? "grayscale blur-[1px]" : ""}`}
                   loading="lazy"
                 />
               ) : (
-                <div className={`w-full h-full flex items-center justify-center ${locked ? "bg-muted" : "bg-gradient-to-br from-primary/20 to-primary/5"}`}>
+                <div className={`w-full aspect-[3/4] flex items-center justify-center ${locked ? "bg-muted" : "bg-gradient-to-br from-primary/20 to-primary/5"}`}>
                   <BookOpen className={`h-10 w-10 ${locked ? "text-muted-foreground/50" : "text-primary/50"}`} />
                 </div>
               )}
