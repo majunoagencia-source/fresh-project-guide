@@ -17,14 +17,6 @@ import CoursePage from "./pages/CoursePage";
 import Certificates from "./pages/Certificates";
 import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
-import KitAgendaCrista from "./pages/KitAgendaCrista";
-import KitMiniBiblia from "./pages/KitMiniBiblia";
-import ColecaoFlorescer from "./pages/ColecaoFlorescer";
-import ColecaoCerejeira from "./pages/ColecaoCerejeira";
-import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
-import CaixinhaFloralAzul from "./pages/CaixinhaFloralAzul";
-import CaixinhaRosasVermelhas from "./pages/CaixinhaRosasVermelhas";
-import ConselhosPapai from "./pages/ConselhosPapai";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -35,6 +27,8 @@ const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
   if (user) return <Navigate to="/" replace />;
   return <>{children}</>;
 };
+
+const COURSE_ARQUIVOS_ID = "a1000000-0000-0000-0000-000000000001";
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -55,14 +49,15 @@ const App = () => (
             <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
-            <Route path="/kit-agenda-crista" element={<ProtectedRoute><KitAgendaCrista /></ProtectedRoute>} />
-            <Route path="/kit-mini-biblia" element={<ProtectedRoute><KitMiniBiblia /></ProtectedRoute>} />
-            <Route path="/colecao-florescer" element={<ProtectedRoute><ColecaoFlorescer /></ProtectedRoute>} />
-            <Route path="/colecao-cerejeira" element={<ProtectedRoute><ColecaoCerejeira /></ProtectedRoute>} />
-            <Route path="/caixinha-mana-diario" element={<ProtectedRoute><CaixinhaManaDiario /></ProtectedRoute>} />
-            <Route path="/caixinha-floral-azul" element={<ProtectedRoute><CaixinhaFloralAzul /></ProtectedRoute>} />
-            <Route path="/caixinha-rosas-vermelhas" element={<ProtectedRoute><CaixinhaRosasVermelhas /></ProtectedRoute>} />
-            <Route path="/conselhos-papai" element={<ProtectedRoute><ConselhosPapai /></ProtectedRoute>} />
+            {/* Redirect old individual pages to course */}
+            <Route path="/kit-agenda-crista" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/kit-mini-biblia" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/colecao-florescer" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/colecao-cerejeira" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/caixinha-mana-diario" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/caixinha-floral-azul" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/caixinha-rosas-vermelhas" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/conselhos-papai" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
