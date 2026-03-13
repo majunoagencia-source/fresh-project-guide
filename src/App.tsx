@@ -22,6 +22,7 @@ import KitMiniBiblia from "./pages/KitMiniBiblia";
 import ColecaoFlorescer from "./pages/ColecaoFlorescer";
 import ColecaoCerejeira from "./pages/ColecaoCerejeira";
 import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
+import CaixinhaFloralAzul from "./pages/CaixinhaFloralAzul";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
