@@ -78,8 +78,6 @@ const Community = () => {
     const { data: postsData } = await supabase
       .from("community_posts")
       .select("*")
-      .eq("status", "published")
-      .order("pinned", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(50);
 
