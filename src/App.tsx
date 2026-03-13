@@ -23,6 +23,7 @@ import ColecaoFlorescer from "./pages/ColecaoFlorescer";
 import ColecaoCerejeira from "./pages/ColecaoCerejeira";
 import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
 import CaixinhaFloralAzul from "./pages/CaixinhaFloralAzul";
+import CaixinhaRosasVermelhas from "./pages/CaixinhaRosasVermelhas";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
