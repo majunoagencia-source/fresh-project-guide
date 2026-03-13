@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Sparkles } from "lucide-react";
+import bgInicio from "@/assets/bg-inicio.webp";
 
 const Login = () => {
   const [email, setEmail] = useState("");
