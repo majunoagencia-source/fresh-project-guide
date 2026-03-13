@@ -24,6 +24,7 @@ import ColecaoCerejeira from "./pages/ColecaoCerejeira";
 import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
 import CaixinhaFloralAzul from "./pages/CaixinhaFloralAzul";
 import CaixinhaRosasVermelhas from "./pages/CaixinhaRosasVermelhas";
+import ConselhosPapai from "./pages/ConselhosPapai";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
