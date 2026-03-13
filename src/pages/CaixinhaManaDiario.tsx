@@ -1,11 +1,20 @@
-import { ArrowLeft, Download, Check, Sparkles, Package, Heart, ExternalLink } from "lucide-react";
+import { ArrowLeft, Download, Check, Sparkles, Package, Heart, ExternalLink, Play } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import coverImage from "@/assets/caixinha-mana-diario.webp";
 
+const getYouTubeEmbedUrl = (url: string) => {
+  const match = url.match(/(?:youtu\.be\/|youtube\.com\/watch\?v=)([^&]+)/);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : url;
+};
+
 const CaixinhaManaDiario = () => {
   const cardItems = ["Frase inspiradora", "Versículo bíblico"];
   const useItems = ["Kits devocionais", "Caixinhas presenteáveis", "Brindes personalizados com propósito"];
+  const aulas = [
+    { title: "Passo a passo da caixinha", url: "https://youtu.be/xCbMFdeBf-Y" },
+    { title: "Montagem dos cartões", url: "https://youtu.be/kyGL2E413B0" },
+  ];
 
   return (
     <div className="min-h-screen bg-background pb-24 lg:pb-8">
@@ -84,6 +93,17 @@ const CaixinhaManaDiario = () => {
           </a>
           <p className="text-xs text-muted-foreground">Mesmo que você não tenha Canva Pro, será possível acessar e personalizar o material.</p>
         </div>
+
+        {/* Vídeo Aulas */}
+        {aulas.map((aula, i) => (
+          <div key={i} className="bg-card rounded-xl border border-border p-5 space-y-4">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2"><Play className="h-4 w-4 text-primary" />Aula {i + 1}</h2>
+            <p className="text-sm font-medium text-foreground">{aula.title}</p>
+            <div className="relative w-full aspect-video rounded-lg overflow-hidden border border-border">
+              <iframe src={getYouTubeEmbedUrl(aula.url)} title={aula.title} className="absolute inset-0 w-full h-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+            </div>
+          </div>
+        ))}
       </main>
     </div>
   );
