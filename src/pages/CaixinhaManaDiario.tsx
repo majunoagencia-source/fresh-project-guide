@@ -93,6 +93,17 @@ const CaixinhaManaDiario = () => {
           </a>
           <p className="text-xs text-muted-foreground">Mesmo que você não tenha Canva Pro, será possível acessar e personalizar o material.</p>
         </div>
+
+        {/* Vídeo Aulas */}
+        {aulas.map((aula, i) => (
+          <div key={i} className="bg-card rounded-xl border border-border p-5 space-y-4">
+            <h2 className="text-sm font-bold text-foreground flex items-center gap-2"><Play className="h-4 w-4 text-primary" />Aula {i + 1}</h2>
+            <p className="text-sm font-medium text-foreground">{aula.title}</p>
+            <div className="relative w-full aspect-video rounded-lg overflow-hidden border border-border">
+              <iframe src={getYouTubeEmbedUrl(aula.url)} title={aula.title} className="absolute inset-0 w-full h-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+            </div>
+          </div>
+        ))}
       </main>
     </div>
   );
