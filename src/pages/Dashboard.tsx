@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import bannerImage from "@/assets/banner-hero.jpg";
+import bannerImage from "@/assets/banner-hero.webp";
 
 interface Course {
   id: string;
@@ -50,46 +50,46 @@ const Dashboard = () => {
         supabase.from("lessons").select("id, course_id, position").order("position"),
       ]);
 
-      const enrolledIds = new Set(enrollmentsRes.data?.map((e) => e.course_id) || []);
-      const completedSet = new Set(progressRes.data?.map((p) => p.lesson_id) || []);
-      const favSet = new Set(favoritesRes.data?.map((f) => f.course_id) || []);
+      const enrolledIds = new Set(enrollmentsRes.data?.map((e: any) => e.course_id) || []);
+      const completedSet = new Set(progressRes.data?.map((p: any) => p.lesson_id) || []);
+      const favSet = new Set(favoritesRes.data?.map((f: any) => f.course_id) || []);
       setFavorites(favSet);
 
-      const all = allCoursesRes.data || [];
-      const allLessons = lessonsRes.data || [];
+      const all: Course[] = allCoursesRes.data || [];
+      const allLessons: any[] = lessonsRes.data || [];
 
-      // Get latest completed lesson per course for "continue watching"
-      const completedDates = new Map(
-        (progressRes.data || []).map((p) => [p.lesson_id, p.completed_at])
-      );
+      const buildCourseWithProgress = (c: Course): CourseWithProgress => {
+        const courseLessons = allLessons.filter((l: any) => l.course_id === c.id);
+        const completed = courseLessons.filter((l: any) => completedSet.has(l.id)).length;
+        const total = courseLessons.length;
+        const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+        const firstUncompleted = courseLessons.find((l: any) => !completedSet.has(l.id));
 
-      const enrolled: CourseWithProgress[] = all
-        .filter((c) => enrolledIds.has(c.id))
-        .map((c) => {
-          const courseLessons = allLessons.filter((l) => l.course_id === c.id);
-          const completed = courseLessons.filter((l) => completedSet.has(l.id)).length;
-          const total = courseLessons.length;
-          const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+        return {
+          ...c,
+          progress,
+          totalLessons: total,
+          completedLessons: completed,
+          lastLessonId: firstUncompleted?.id,
+          isFavorite: favSet.has(c.id),
+        };
+      };
 
-          // Find first uncompleted lesson
-          const firstUncompleted = courseLessons.find((l) => !completedSet.has(l.id));
+      if (isAdmin) {
+        // Admin sees ALL courses as enrolled/unlocked
+        const allWithProgress = all.map(buildCourseWithProgress);
+        setEnrolledCourses(allWithProgress);
+        setLockedCourses([]);
+      } else {
+        const enrolled = all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress);
+        setEnrolledCourses(enrolled);
+        setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
+      }
 
-          return {
-            ...c,
-            progress,
-            totalLessons: total,
-            completedLessons: completed,
-            lastLessonId: firstUncompleted?.id,
-            isFavorite: favSet.has(c.id),
-          };
-        });
-
-      setEnrolledCourses(enrolled);
-      setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
       setLoading(false);
     };
     fetchCourses();
-  }, [user]);
+  }, [user, isAdmin]);
 
   const toggleFavorite = async (courseId: string) => {
     if (!user) return;
@@ -221,29 +221,24 @@ const Dashboard = () => {
 
       {/* Banner */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0">
-          <img src={bannerImage} alt="Criarte com Propósito" className="w-full h-full object-cover" loading="eager" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/70 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-        </div>
-        <div className="relative px-4 py-12 sm:py-16 max-w-6xl mx-auto">
-          <p className="text-xs font-medium text-primary tracking-widest uppercase mb-2">Comunidade Criarte com Propósito</p>
-          <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-3">Área de Membros</h1>
-          <p className="text-sm sm:text-base text-muted-foreground max-w-md">"Criar é dar forma ao propósito que vive dentro de você."</p>
-          <p className="text-sm text-muted-foreground mt-4">
-            Olá, <span className="text-foreground font-medium">{profile?.name || "Visitante"}</span> 👋
-          </p>
+        <div className="w-full">
+          <img src={bannerImage} alt="Comunidade Artesãs do Reino - Criarte com Propósito" className="w-full h-auto object-cover" loading="eager" />
         </div>
       </section>
 
       <main className="px-4 py-8 pb-24 lg:pb-8 max-w-6xl mx-auto space-y-10">
+        {/* Greeting */}
+        <div>
+          <p className="text-sm text-muted-foreground">
+            Olá, <span className="text-foreground font-medium">{profile?.name || "Visitante"}</span> 👋
+          </p>
+        </div>
+
         {/* Continuar Assistindo */}
         {continueWatching.length > 0 && (
           <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-foreground">Continuar Assistindo</h2>
-            </div>
-            <CourseCarousel
+            <h2 className="text-lg font-bold text-foreground mb-4">Continuar Assistindo</h2>
+            <CourseGrid
               courses={continueWatching}
               locked={false}
               showProgress
@@ -255,13 +250,11 @@ const Dashboard = () => {
 
         {/* Meus Cursos */}
         <section id="cursos">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-foreground">Meus Cursos</h2>
-          </div>
+          <h2 className="text-lg font-bold text-foreground mb-4">Meus Cursos</h2>
           {loading ? (
-            <div className="flex gap-4 overflow-hidden">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="min-w-[260px] sm:min-w-[280px] h-52 rounded-xl bg-card animate-pulse flex-shrink-0" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-64 rounded-xl bg-card animate-pulse" />
               ))}
             </div>
           ) : enrolledCourses.length === 0 ? (
@@ -271,7 +264,7 @@ const Dashboard = () => {
               <p className="text-xs text-muted-foreground mt-1">O administrador irá liberar seus cursos em breve.</p>
             </div>
           ) : (
-            <CourseCarousel
+            <CourseGrid
               courses={enrolledCourses}
               locked={false}
               showProgress
@@ -284,13 +277,11 @@ const Dashboard = () => {
         {/* Favoritos */}
         {favoriteCourses.length > 0 && (
           <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <Heart className="h-5 w-5 text-primary fill-primary" />
-                Favoritos
-              </h2>
-            </div>
-            <CourseCarousel
+            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 mb-4">
+              <Heart className="h-5 w-5 text-primary fill-primary" />
+              Favoritos
+            </h2>
+            <CourseGrid
               courses={favoriteCourses}
               locked={false}
               showProgress
@@ -303,10 +294,8 @@ const Dashboard = () => {
         {/* Outros Cursos */}
         {lockedCourses.length > 0 && (
           <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-foreground">Outros Cursos</h2>
-            </div>
-            <CourseCarousel courses={lockedCourses} locked favorites={favorites} onToggleFavorite={toggleFavorite} />
+            <h2 className="text-lg font-bold text-foreground mb-4">Outros Cursos</h2>
+            <CourseGrid courses={lockedCourses} locked favorites={favorites} onToggleFavorite={toggleFavorite} />
           </section>
         )}
       </main>
@@ -314,7 +303,7 @@ const Dashboard = () => {
   );
 };
 
-const CourseCarousel = ({
+const CourseGrid = ({
   courses,
   locked,
   showProgress,
@@ -327,15 +316,10 @@ const CourseCarousel = ({
   favorites: Set<string>;
   onToggleFavorite: (id: string) => void;
 }) => {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   return (
-    <div
-      ref={scrollRef}
-      className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide"
-      style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-    >
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
       {courses.map((course) => {
         const cwp = "progress" in course ? (course as CourseWithProgress) : null;
         const isFav = favorites.has(course.id);
@@ -343,15 +327,15 @@ const CourseCarousel = ({
         return (
           <div
             key={course.id}
+            onClick={() => !locked && navigate(`/course/${course.id}`)}
             className={`
-              min-w-[260px] sm:min-w-[280px] flex-shrink-0 snap-start
               rounded-xl overflow-hidden bg-card border border-border
               transition-all duration-300 ease-out
               hover:scale-[1.03] hover:shadow-lg hover:shadow-primary/10
               hover:border-primary/30 group cursor-pointer
             `}
           >
-            <div className="relative h-40 overflow-hidden">
+            <div className="relative aspect-[3/4] overflow-hidden">
               {course.cover_image ? (
                 <img
                   src={course.cover_image}
@@ -381,7 +365,6 @@ const CourseCarousel = ({
                       <Play className="h-5 w-5 text-primary-foreground ml-0.5" />
                     </div>
                   </div>
-                  {/* Favorite button */}
                   <button
                     onClick={(e) => { e.stopPropagation(); onToggleFavorite(course.id); }}
                     className="absolute top-2 right-2 h-8 w-8 rounded-full bg-background/70 flex items-center justify-center transition-colors hover:bg-background/90 z-10"
@@ -398,13 +381,9 @@ const CourseCarousel = ({
               )}
             </div>
 
-            <div className="p-4">
-              <h3 className="font-semibold text-foreground text-sm line-clamp-1">{course.title}</h3>
-              {course.description && (
-                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{course.description}</p>
-              )}
+            <div className="p-3">
+              <h3 className="font-semibold text-foreground text-sm line-clamp-2">{course.title}</h3>
 
-              {/* Progress bar */}
               {showProgress && cwp && cwp.totalLessons > 0 && (
                 <div className="mt-2">
                   <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
@@ -415,24 +394,24 @@ const CourseCarousel = ({
                 </div>
               )}
 
-              <div className="mt-3">
+              <div className="mt-2">
                 {locked ? (
-                  <Button size="sm" variant="outline" className="w-full text-xs h-9 gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+                  <Button size="sm" variant="outline" className="w-full text-xs h-8 gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
                     <Lock className="h-3 w-3" />
                     Comprar acesso
                   </Button>
                 ) : cwp && cwp.progress > 0 && cwp.progress < 100 ? (
-                  <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={() => navigate(`/course/${course.id}`)}>
+                  <Button size="sm" className="w-full text-xs h-8 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
                     <Play className="h-3 w-3" />
-                    Continuar aula
+                    Continuar
                   </Button>
                 ) : cwp && cwp.progress === 100 ? (
-                  <Button size="sm" variant="secondary" className="w-full text-xs h-9 gap-1.5" onClick={() => navigate(`/course/${course.id}`)}>
+                  <Button size="sm" variant="secondary" className="w-full text-xs h-8 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
                     <Award className="h-3 w-3" />
                     Concluído
                   </Button>
                 ) : (
-                  <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={() => navigate(`/course/${course.id}`)}>
+                  <Button size="sm" className="w-full text-xs h-8 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
                     <Play className="h-3 w-3" />
                     Assistir
                   </Button>
