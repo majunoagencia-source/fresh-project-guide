@@ -22,6 +22,7 @@ import KitMiniBiblia from "./pages/KitMiniBiblia";
 import ColecaoFlorescer from "./pages/ColecaoFlorescer";
 import ColecaoCerejeira from "./pages/ColecaoCerejeira";
 import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
+import CaixinhaFloralAzul from "./pages/CaixinhaFloralAzul";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -57,6 +58,7 @@ const App = () => (
             <Route path="/colecao-florescer" element={<ProtectedRoute><ColecaoFlorescer /></ProtectedRoute>} />
             <Route path="/colecao-cerejeira" element={<ProtectedRoute><ColecaoCerejeira /></ProtectedRoute>} />
             <Route path="/caixinha-mana-diario" element={<ProtectedRoute><CaixinhaManaDiario /></ProtectedRoute>} />
+            <Route path="/caixinha-floral-azul" element={<ProtectedRoute><CaixinhaFloralAzul /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
