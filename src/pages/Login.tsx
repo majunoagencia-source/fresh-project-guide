@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Sparkles } from "lucide-react";
 import bgInicio from "@/assets/bg-inicio.webp";
+import logoImage from "@/assets/logo-criarte.webp";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -26,57 +26,60 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-background relative">
+    <div className="min-h-screen flex items-center justify-center px-4 relative">
+      {/* Background */}
       <div className="fixed inset-0 z-0">
         <img src={bgInicio} alt="" className="w-full h-full object-cover blur-sm" />
-        <div className="absolute inset-0 bg-pink-950/50" />
+        <div className="absolute inset-0 bg-pink-900/40" />
       </div>
-      <div className="w-full max-w-sm animate-fade-in relative z-10">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 mb-2">
-            <Sparkles className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground">Criarte com Propósito</h1>
-          <p className="text-muted-foreground text-sm mt-1">Acesse sua área de membros</p>
+
+      {/* Login Card */}
+      <div className="w-full max-w-md animate-fade-in relative z-10 bg-card/80 backdrop-blur-md rounded-2xl p-8 border border-border/50 shadow-2xl">
+        {/* Logo */}
+        <div className="text-center mb-6">
+          <img src={logoImage} alt="Criarte com Propósito" className="h-20 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-foreground">Entrar</h2>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <Input
-              type="email"
-              placeholder="Seu email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="bg-card border-border h-12"
-            />
+          <Input
+            type="email"
+            placeholder="Digite seu e-mail..."
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="bg-card/60 border-border h-12"
+          />
+          <Input
+            type="password"
+            placeholder="Digite sua senha..."
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="bg-card/60 border-border h-12"
+          />
+
+          <div className="flex items-center justify-between text-sm">
+            <label className="flex items-center gap-2 text-muted-foreground cursor-pointer">
+              <input type="checkbox" className="rounded border-border accent-primary" />
+              Lembre-se de mim
+            </label>
+            <Link to="/forgot-password" className="text-muted-foreground hover:text-primary transition-colors">
+              Esqueceu sua senha?
+            </Link>
           </div>
-          <div>
-            <Input
-              type="password"
-              placeholder="Sua senha"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="bg-card border-border h-12"
-            />
-          </div>
+
           <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={loading}>
             {loading ? "Entrando..." : "Entrar"}
           </Button>
         </form>
 
-        <div className="mt-6 text-center space-y-3">
-          <Link to="/forgot-password" className="text-sm text-primary hover:underline block">
-            Esqueci minha senha
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Primeira vez aqui?{" "}
+          <Link to="/signup" className="text-primary font-semibold hover:underline">
+            Assine agora.
           </Link>
-          <p className="text-sm text-muted-foreground">
-            Não tem conta?{" "}
-            <Link to="/signup" className="text-primary font-medium hover:underline">
-              Criar conta
-            </Link>
-          </p>
-        </div>
+        </p>
       </div>
     </div>
   );
