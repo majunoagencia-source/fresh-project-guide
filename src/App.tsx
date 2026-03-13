@@ -20,6 +20,7 @@ import Community from "./pages/Community";
 import KitAgendaCrista from "./pages/KitAgendaCrista";
 import KitMiniBiblia from "./pages/KitMiniBiblia";
 import ColecaoFlorescer from "./pages/ColecaoFlorescer";
+import ColecaoCerejeira from "./pages/ColecaoCerejeira";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -53,6 +54,7 @@ const App = () => (
             <Route path="/kit-agenda-crista" element={<ProtectedRoute><KitAgendaCrista /></ProtectedRoute>} />
             <Route path="/kit-mini-biblia" element={<ProtectedRoute><KitMiniBiblia /></ProtectedRoute>} />
             <Route path="/colecao-florescer" element={<ProtectedRoute><ColecaoFlorescer /></ProtectedRoute>} />
+            <Route path="/colecao-cerejeira" element={<ProtectedRoute><ColecaoCerejeira /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
