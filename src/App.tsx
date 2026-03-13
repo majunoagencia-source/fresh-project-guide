@@ -21,6 +21,7 @@ import KitAgendaCrista from "./pages/KitAgendaCrista";
 import KitMiniBiblia from "./pages/KitMiniBiblia";
 import ColecaoFlorescer from "./pages/ColecaoFlorescer";
 import ColecaoCerejeira from "./pages/ColecaoCerejeira";
+import CaixinhaManaDiario from "./pages/CaixinhaManaDiario";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
