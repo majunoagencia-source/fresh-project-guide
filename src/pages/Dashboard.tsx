@@ -126,7 +126,12 @@ const Dashboard = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background relative">
+      {/* Background Image */}
+      <div className="fixed inset-0 z-0">
+        <img src={bgInicio} alt="" className="w-full h-full object-cover blur-sm" />
+        <div className="absolute inset-0 bg-background/80" />
+      </div>
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
         <div className="flex items-center justify-between px-4 py-3 max-w-6xl mx-auto">
