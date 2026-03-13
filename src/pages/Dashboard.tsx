@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import bannerImage from "@/assets/banner-hero.jpg";
-import bgInicio from "@/assets/bg-inicio.webp";
 
 interface Course {
   id: string;
@@ -126,12 +125,7 @@ const Dashboard = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background relative">
-      {/* Background Image */}
-      <div className="fixed inset-0 z-0">
-        <img src={bgInicio} alt="" className="w-full h-full object-cover blur-sm" />
-        <div className="absolute inset-0 bg-background/80" />
-      </div>
+    <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
         <div className="flex items-center justify-between px-4 py-3 max-w-6xl mx-auto">
@@ -226,7 +220,7 @@ const Dashboard = () => {
       </header>
 
       {/* Banner */}
-      <section className="relative overflow-hidden z-10">
+      <section className="relative overflow-hidden">
         <div className="absolute inset-0">
           <img src={bannerImage} alt="Criarte com Propósito" className="w-full h-full object-cover" loading="eager" />
           <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/70 to-transparent" />
@@ -242,7 +236,7 @@ const Dashboard = () => {
         </div>
       </section>
 
-      <main className="px-4 py-8 pb-24 lg:pb-8 max-w-6xl mx-auto space-y-10 relative z-10">
+      <main className="px-4 py-8 pb-24 lg:pb-8 max-w-6xl mx-auto space-y-10">
         {/* Continuar Assistindo */}
         {continueWatching.length > 0 && (
           <section>
