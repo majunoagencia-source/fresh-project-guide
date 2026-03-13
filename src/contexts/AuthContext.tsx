@@ -98,12 +98,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
-    setUser(null);
-    setSession(null);
-    setProfile(null);
-    setIsAdmin(false);
-    window.location.href = "/login";
+    try {
+      await supabase.auth.signOut();
+    } catch (error) {
+      console.error("Erro ao sair da conta:", error);
+    } finally {
+      setUser(null);
+      setSession(null);
+      setProfile(null);
+      setIsAdmin(false);
+      window.location.replace("/login");
+    }
   };
 
   return (
