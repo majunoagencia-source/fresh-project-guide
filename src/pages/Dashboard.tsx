@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
 import bannerImage from "@/assets/banner-hero.webp";
+import bannerMobile from "@/assets/banner-mobile.webp";
 import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -135,12 +136,15 @@ const Dashboard = () => {
           <section className="relative w-full overflow-hidden">
             {/* Gradient background behind */}
             <div className="absolute inset-0 bg-gradient-to-r from-[#F8BBD0] via-[#E91E63] to-[#ff9a9e] opacity-30" />
-            <img
-              src={bannerImage}
-              alt="Comunidade Artesãs do Reino - Criarte com Propósito"
-              className="w-full h-auto block relative z-10"
-              loading="eager"
-            />
+            <picture>
+              <source media="(min-width: 768px)" srcSet={bannerImage} />
+              <img
+                src={bannerMobile}
+                alt="Comunidade Artesãs do Reino - Criarte com Propósito"
+                className="w-full h-auto block relative z-10"
+                loading="eager"
+              />
+            </picture>
             {/* Bottom gradient fade into background */}
             <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-background via-background/80 to-transparent z-20" />
             {/* Side fades */}
