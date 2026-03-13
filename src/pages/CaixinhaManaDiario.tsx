@@ -3,9 +3,18 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import coverImage from "@/assets/caixinha-mana-diario.webp";
 
+const getYouTubeEmbedUrl = (url: string) => {
+  const match = url.match(/(?:youtu\.be\/|youtube\.com\/watch\?v=)([^&]+)/);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : url;
+};
+
 const CaixinhaManaDiario = () => {
   const cardItems = ["Frase inspiradora", "Versículo bíblico"];
   const useItems = ["Kits devocionais", "Caixinhas presenteáveis", "Brindes personalizados com propósito"];
+  const aulas = [
+    { title: "Passo a passo da caixinha", url: "https://youtu.be/xCbMFdeBf-Y" },
+    { title: "Montagem dos cartões", url: "https://youtu.be/kyGL2E413B0" },
+  ];
 
   return (
     <div className="min-h-screen bg-background pb-24 lg:pb-8">
