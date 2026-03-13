@@ -220,7 +220,7 @@ const Dashboard = () => {
       </header>
 
       {/* Banner */}
-      <section className="relative overflow-hidden z-10">
+      <section className="relative overflow-hidden">
         <div className="absolute inset-0">
           <img src={bannerImage} alt="Criarte com Propósito" className="w-full h-full object-cover" loading="eager" />
           <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/70 to-transparent" />
