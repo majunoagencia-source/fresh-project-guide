@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
 import bannerImage from "@/assets/banner-hero.webp";
+import bannerMobile from "@/assets/banner-mobile.webp";
 import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 
