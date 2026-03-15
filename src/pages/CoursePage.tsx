@@ -264,6 +264,25 @@ const CoursePage = () => {
     );
   }
 
+  // Show overview grid for the Arquivos course
+  const isArquivosCourse = courseId === COURSE_ARQUIVOS_ID;
+  if (isArquivosCourse && showOverview) {
+    return (
+      <CourseOverview
+        courseId={courseId!}
+        courseTitle={courseTitle}
+        onSelectLesson={(lessonId) => {
+          const lesson = lessons.find((l) => l.id === lessonId);
+          if (lesson) {
+            setCurrentLesson(lesson);
+            setSelectedLessonId(lessonId);
+            setShowOverview(false);
+          }
+        }}
+      />
+    );
+  }
+
   if (!currentLesson) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
