@@ -223,6 +223,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     setLessonTitle(lesson.title);
     setLessonDesc(lesson.description || "");
     setLessonVideo(lesson.video_url);
+    setLessonVideo2((lesson as any).video_url_2 || "");
     setLessonProvider(lesson.video_provider);
     setLessonDuration(lesson.duration_minutes?.toString() || "");
     setMatName(""); setMatUrl("");
