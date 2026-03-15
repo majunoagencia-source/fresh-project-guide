@@ -310,6 +310,7 @@ export type Database = {
           title: string
           video_provider: string
           video_url: string
+          video_url_2: string
         }
         Insert: {
           course_id: string
@@ -322,6 +323,7 @@ export type Database = {
           title: string
           video_provider?: string
           video_url?: string
+          video_url_2?: string
         }
         Update: {
           course_id?: string
@@ -334,6 +336,7 @@ export type Database = {
           title?: string
           video_provider?: string
           video_url?: string
+          video_url_2?: string
         }
         Relationships: [
           {

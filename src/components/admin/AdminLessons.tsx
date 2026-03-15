@@ -20,6 +20,7 @@ interface Lesson {
   title: string;
   description: string | null;
   video_url: string;
+  video_url_2: string;
   video_provider: string;
   duration_minutes: number | null;
   position: number;
@@ -86,6 +87,7 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
   const [formTitle, setFormTitle] = useState("");
   const [formDesc, setFormDesc] = useState("");
   const [formVideo, setFormVideo] = useState("");
+  const [formVideo2, setFormVideo2] = useState("");
   const [formProvider, setFormProvider] = useState("youtube");
   const [formDuration, setFormDuration] = useState("");
   const [saving, setSaving] = useState(false);
@@ -113,10 +115,10 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
   useEffect(() => { fetchData(); }, [moduleId, courseId]);
 
   const openAdd = () => {
-    setEditing(null); setFormTitle(""); setFormDesc(""); setFormVideo(""); setFormProvider("youtube"); setFormDuration(""); setShowForm(true);
+    setEditing(null); setFormTitle(""); setFormDesc(""); setFormVideo(""); setFormVideo2(""); setFormProvider("youtube"); setFormDuration(""); setShowForm(true);
   };
   const openEdit = (lesson: Lesson) => {
-    setEditing(lesson); setFormTitle(lesson.title); setFormDesc(lesson.description || ""); setFormVideo(lesson.video_url); setFormProvider(lesson.video_provider); setFormDuration(lesson.duration_minutes?.toString() || ""); setShowForm(true);
+    setEditing(lesson); setFormTitle(lesson.title); setFormDesc(lesson.description || ""); setFormVideo(lesson.video_url); setFormVideo2(lesson.video_url_2 || ""); setFormProvider(lesson.video_provider); setFormDuration(lesson.duration_minutes?.toString() || ""); setShowForm(true);
   };
 
   const handleSave = async () => {
@@ -127,6 +129,7 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
       title: formTitle.trim(),
       description: formDesc.trim() || null,
       video_url: formVideo.trim(),
+      video_url_2: formVideo2.trim(),
       video_provider: formProvider,
       duration_minutes: formDuration ? parseInt(formDuration) : null,
       module_id: moduleId,
@@ -233,7 +236,8 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
           <div className="space-y-4">
             <div><Label>Título *</Label><Input value={formTitle} onChange={(e) => setFormTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
             <div><Label>Descrição</Label><Textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" /></div>
-            <div><Label>URL do Vídeo</Label><Input value={formVideo} onChange={(e) => setFormVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 1</Label><Input value={formVideo} onChange={(e) => setFormVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 2 (opcional)</Label><Input value={formVideo2} onChange={(e) => setFormVideo2(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
             <div>
               <Label>Provedor</Label>
               <select value={formProvider} onChange={(e) => setFormProvider(e.target.value)} className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-sm text-foreground">

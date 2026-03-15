@@ -27,6 +27,7 @@ interface Lesson {
   title: string;
   description: string | null;
   video_url: string;
+  video_url_2: string;
   video_provider: string;
   duration_minutes: number | null;
   position: number;
@@ -135,6 +136,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonDesc, setLessonDesc] = useState("");
   const [lessonVideo, setLessonVideo] = useState("");
+  const [lessonVideo2, setLessonVideo2] = useState("");
   const [lessonProvider, setLessonProvider] = useState("youtube");
   const [lessonDuration, setLessonDuration] = useState("");
   const [savingLesson, setSavingLesson] = useState(false);
@@ -211,7 +213,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   // Lesson CRUD (unified form with materials)
   const openAddLesson = () => {
     setEditingLesson(null);
-    setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonProvider("youtube"); setLessonDuration("");
+    setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonVideo2(""); setLessonProvider("youtube"); setLessonDuration("");
     setMaterials([]); setMatName(""); setMatUrl("");
     setShowLessonForm(true);
   };
@@ -221,6 +223,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     setLessonTitle(lesson.title);
     setLessonDesc(lesson.description || "");
     setLessonVideo(lesson.video_url);
+    setLessonVideo2((lesson as any).video_url_2 || "");
     setLessonProvider(lesson.video_provider);
     setLessonDuration(lesson.duration_minutes?.toString() || "");
     setMatName(""); setMatUrl("");
@@ -235,6 +238,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
       title: lessonTitle.trim(),
       description: lessonDesc.trim() || null,
       video_url: lessonVideo.trim(),
+      video_url_2: lessonVideo2.trim(),
       video_provider: lessonProvider,
       duration_minutes: lessonDuration ? parseInt(lessonDuration) : null,
       course_id: courseId,
@@ -400,7 +404,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
             {/* Basic info */}
             <div><Label>Título *</Label><Input value={lessonTitle} onChange={(e) => setLessonTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
             <div><Label>Descrição</Label><Textarea value={lessonDesc} onChange={(e) => setLessonDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" /></div>
-            <div><Label>URL do Vídeo</Label><Input value={lessonVideo} onChange={(e) => setLessonVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 1</Label><Input value={lessonVideo} onChange={(e) => setLessonVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 2 (opcional)</Label><Input value={lessonVideo2} onChange={(e) => setLessonVideo2(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
             <div>
               <Label>Provedor</Label>
               <select value={lessonProvider} onChange={(e) => setLessonProvider(e.target.value)} className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-sm text-foreground">
@@ -459,18 +464,23 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-foreground">{previewLesson.title}</h2>
 
-              {previewLesson.video_url && (() => {
-                const embedUrl = getEmbedUrl(previewLesson.video_url, previewLesson.video_provider);
-                return embedUrl ? (
-                  <div className="aspect-video rounded-lg overflow-hidden bg-muted">
-                    <iframe src={embedUrl} className="w-full h-full" allowFullScreen allow="autoplay; encrypted-media" />
+              {[previewLesson.video_url, (previewLesson as any).video_url_2].filter(Boolean).map((url, idx) => {
+                const embedUrl = getEmbedUrl(url, previewLesson.video_provider);
+                return (
+                  <div key={idx}>
+                    <p className="text-xs text-muted-foreground mb-1">Vídeo {idx + 1}</p>
+                    {embedUrl ? (
+                      <div className="aspect-video rounded-lg overflow-hidden bg-muted">
+                        <iframe src={embedUrl} className="w-full h-full" allowFullScreen allow="autoplay; encrypted-media" />
+                      </div>
+                    ) : (
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                        🎥 Abrir vídeo externamente
+                      </a>
+                    )}
                   </div>
-                ) : (
-                  <a href={previewLesson.video_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
-                    🎥 Abrir vídeo externamente
-                  </a>
                 );
-              })()}
+              })}
 
               {previewLesson.description && (
                 <div>
