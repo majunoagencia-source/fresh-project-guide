@@ -404,7 +404,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
             {/* Basic info */}
             <div><Label>Título *</Label><Input value={lessonTitle} onChange={(e) => setLessonTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
             <div><Label>Descrição</Label><Textarea value={lessonDesc} onChange={(e) => setLessonDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" /></div>
-            <div><Label>URL do Vídeo</Label><Input value={lessonVideo} onChange={(e) => setLessonVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 1</Label><Input value={lessonVideo} onChange={(e) => setLessonVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 2 (opcional)</Label><Input value={lessonVideo2} onChange={(e) => setLessonVideo2(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
             <div>
               <Label>Provedor</Label>
               <select value={lessonProvider} onChange={(e) => setLessonProvider(e.target.value)} className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-sm text-foreground">
