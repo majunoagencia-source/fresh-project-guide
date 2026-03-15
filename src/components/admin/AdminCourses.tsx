@@ -239,8 +239,17 @@ const AdminCourses = ({ onManageModules }: Props) => {
               <Textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" />
             </div>
             <div>
-              <Label>URL da Imagem de Capa</Label>
-              <Input value={formImage} onChange={(e) => setFormImage(e.target.value)} className="bg-muted/30 border-border" />
+              <Label>Imagem de Capa</Label>
+              {formImage && (
+                <img src={formImage} alt="Capa" className="w-full max-w-[200px] rounded-lg object-cover aspect-video mb-2" />
+              )}
+              <input type="file" accept="image/*" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                  <Upload className="h-3 w-3" /> {uploading ? "Enviando..." : "Enviar Imagem"}
+                </Button>
+              </div>
+              <Input value={formImage} onChange={(e) => setFormImage(e.target.value)} placeholder="Ou cole a URL aqui" className="bg-muted/30 border-border mt-2 text-xs" />
             </div>
             <div>
               <Label>Categoria</Label>
