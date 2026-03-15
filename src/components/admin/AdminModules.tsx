@@ -51,9 +51,9 @@ interface Props {
 
 /* ── Sortable Module Row ── */
 const SortableModuleRow = ({
-  mod, onEdit, onDelete, onLessons,
+  mod, onEdit, onDelete, onLessons, onUploadCover,
 }: {
-  mod: Module; onEdit: () => void; onDelete: () => void; onLessons: () => void;
+  mod: Module; onEdit: () => void; onDelete: () => void; onLessons: () => void; onUploadCover: () => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: mod.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -63,10 +63,20 @@ const SortableModuleRow = ({
       <button {...attributes} {...listeners} className="cursor-grab text-muted-foreground hover:text-foreground">
         <GripVertical className="h-5 w-5" />
       </button>
+      {mod.cover_image ? (
+        <img src={mod.cover_image} alt={mod.title} className="h-12 w-12 rounded-lg object-cover shrink-0" />
+      ) : (
+        <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center shrink-0">
+          <ImageIcon className="h-5 w-5 text-muted-foreground" />
+        </div>
+      )}
       <div className="flex-1 min-w-0">
         <p className="font-medium text-foreground text-sm truncate">{mod.title}</p>
       </div>
       <div className="flex gap-2 shrink-0">
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onUploadCover} title="Enviar capa">
+          <Upload className="h-3 w-3" />
+        </Button>
         <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onLessons}>
           <FileText className="h-3 w-3" /> Aulas
         </Button>
