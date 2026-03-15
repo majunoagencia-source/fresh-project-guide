@@ -79,18 +79,21 @@ export type Database = {
       course_modules: {
         Row: {
           course_id: string
+          cover_image: string | null
           id: string
           sort_order: number
           title: string
         }
         Insert: {
           course_id: string
+          cover_image?: string | null
           id?: string
           sort_order?: number
           title: string
         }
         Update: {
           course_id?: string
+          cover_image?: string | null
           id?: string
           sort_order?: number
           title?: string

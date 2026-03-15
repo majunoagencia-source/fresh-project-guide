@@ -20,6 +20,7 @@ interface Module {
   title: string;
   sort_order: number;
   course_id: string;
+  cover_image: string | null;
 }
 
 interface Lesson {
@@ -50,9 +51,9 @@ interface Props {
 
 /* ── Sortable Module Row ── */
 const SortableModuleRow = ({
-  mod, onEdit, onDelete, onLessons,
+  mod, onEdit, onDelete, onLessons, onUploadCover,
 }: {
-  mod: Module; onEdit: () => void; onDelete: () => void; onLessons: () => void;
+  mod: Module; onEdit: () => void; onDelete: () => void; onLessons: () => void; onUploadCover: () => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: mod.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -62,10 +63,20 @@ const SortableModuleRow = ({
       <button {...attributes} {...listeners} className="cursor-grab text-muted-foreground hover:text-foreground">
         <GripVertical className="h-5 w-5" />
       </button>
+      {mod.cover_image ? (
+        <img src={mod.cover_image} alt={mod.title} className="h-12 w-12 rounded-lg object-cover shrink-0" />
+      ) : (
+        <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center shrink-0">
+          <ImageIcon className="h-5 w-5 text-muted-foreground" />
+        </div>
+      )}
       <div className="flex-1 min-w-0">
         <p className="font-medium text-foreground text-sm truncate">{mod.title}</p>
       </div>
       <div className="flex gap-2 shrink-0">
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onUploadCover} title="Enviar capa">
+          <Upload className="h-3 w-3" />
+        </Button>
         <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onLessons}>
           <FileText className="h-3 w-3" /> Aulas
         </Button>
@@ -152,6 +163,27 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [editingMod, setEditingMod] = useState<Module | null>(null);
   const [modFormTitle, setModFormTitle] = useState("");
   const [savingMod, setSavingMod] = useState(false);
+  const modCoverFileRef = useRef<HTMLInputElement>(null);
+  const [pendingModCoverId, setPendingModCoverId] = useState<string | null>(null);
+
+  const handleModCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !pendingModCoverId) return;
+    const ext = file.name.split('.').pop();
+    const fileName = `module-${pendingModCoverId}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
+    if (error) { toast.error("Erro ao enviar imagem"); return; }
+    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
+    await supabase.from("course_modules").update({ cover_image: urlData.publicUrl } as any).eq("id", pendingModCoverId);
+    toast.success("Capa do módulo atualizada!");
+    setPendingModCoverId(null);
+    fetchData();
+  };
+
+  const triggerModCoverUpload = (modId: string) => {
+    setPendingModCoverId(modId);
+    setTimeout(() => modCoverFileRef.current?.click(), 100);
+  };
 
   // Lesson form (unified with materials)
   const [showLessonForm, setShowLessonForm] = useState(false);
@@ -385,6 +417,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         </div>
       </div>
 
+      <input type="file" accept="image/*" ref={modCoverFileRef} className="hidden" onChange={handleModCoverUpload} />
+
       {loading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-card animate-pulse" />)}</div>
       ) : (
@@ -401,6 +435,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
                         onEdit={() => openEditMod(mod)}
                         onDelete={() => handleDeleteMod(mod)}
                         onLessons={() => onManageLessons(mod.id)}
+                        onUploadCover={() => triggerModCoverUpload(mod.id)}
                       />
                     ))}
                   </div>
