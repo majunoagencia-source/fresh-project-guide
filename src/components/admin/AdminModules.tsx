@@ -145,6 +145,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     setEditingCover(false);
     toast.success("Capa atualizada!");
   };
+  const [loading, setLoading] = useState(true);
 
   // Module form
   const [showModForm, setShowModForm] = useState(false);
