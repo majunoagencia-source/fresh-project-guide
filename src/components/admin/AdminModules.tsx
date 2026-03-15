@@ -136,6 +136,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [lessonTitle, setLessonTitle] = useState("");
   const [lessonDesc, setLessonDesc] = useState("");
   const [lessonVideo, setLessonVideo] = useState("");
+  const [lessonVideo2, setLessonVideo2] = useState("");
   const [lessonProvider, setLessonProvider] = useState("youtube");
   const [lessonDuration, setLessonDuration] = useState("");
   const [savingLesson, setSavingLesson] = useState(false);
