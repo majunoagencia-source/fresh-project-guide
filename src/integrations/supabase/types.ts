@@ -80,6 +80,7 @@ export type Database = {
         Row: {
           course_id: string
           cover_image: string | null
+          description: string | null
           id: string
           sort_order: number
           title: string
@@ -87,6 +88,7 @@ export type Database = {
         Insert: {
           course_id: string
           cover_image?: string | null
+          description?: string | null
           id?: string
           sort_order?: number
           title: string
@@ -94,6 +96,7 @@ export type Database = {
         Update: {
           course_id?: string
           cover_image?: string | null
+          description?: string | null
           id?: string
           sort_order?: number
           title?: string
@@ -304,6 +307,7 @@ export type Database = {
       lessons: {
         Row: {
           course_id: string
+          cover_image: string | null
           created_at: string
           description: string | null
           duration_minutes: number | null
@@ -317,6 +321,7 @@ export type Database = {
         }
         Insert: {
           course_id: string
+          cover_image?: string | null
           created_at?: string
           description?: string | null
           duration_minutes?: number | null
@@ -330,6 +335,7 @@ export type Database = {
         }
         Update: {
           course_id?: string
+          cover_image?: string | null
           created_at?: string
           description?: string | null
           duration_minutes?: number | null
