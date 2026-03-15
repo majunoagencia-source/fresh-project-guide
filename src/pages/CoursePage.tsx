@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import {
   Circle,
   Play,
   Download,
-  Heart,
   Star,
   Send,
   ArrowLeft,
@@ -61,15 +60,15 @@ interface Comment {
   comment_text: string;
   created_at: string;
   user_id: string;
-  profile_name?: string;
 }
 
 const CoursePage = () => {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  // Two-level state for Arquivos course
   const [showOverview, setShowOverview] = useState(true);
-  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
 
   const [courseTitle, setCourseTitle] = useState("");
   const [modules, setModules] = useState<Module[]>([]);
@@ -84,6 +83,8 @@ const CoursePage = () => {
   const [loading, setLoading] = useState(true);
   const [openModules, setOpenModules] = useState<Set<string>>(new Set());
   const [submittingComment, setSubmittingComment] = useState(false);
+
+  const isArquivosCourse = courseId === COURSE_ARQUIVOS_ID;
 
   const progressPercent = lessons.length > 0
     ? Math.round((completedLessons.size / lessons.length) * 100)
@@ -115,20 +116,14 @@ const CoursePage = () => {
       const completed = new Set((progressRes.data || []).map((p) => p.lesson_id));
       setCompletedLessons(completed);
 
-      // Open all modules by default
       const mIds = new Set((modulesRes.data || []).map((m) => m.id));
       mIds.add("no-module");
       setOpenModules(mIds);
 
-      if (allLessons.length > 0) {
-        // If a specific lesson was selected from overview, use it
-        if (selectedLessonId) {
-          const selected = allLessons.find((l) => l.id === selectedLessonId);
-          setCurrentLesson(selected || allLessons[0]);
-        } else {
-          const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
-          setCurrentLesson(firstUncompleted || allLessons[0]);
-        }
+      // For non-Arquivos courses, auto-select first uncompleted lesson
+      if (!isArquivosCourse && allLessons.length > 0) {
+        const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
+        setCurrentLesson(firstUncompleted || allLessons[0]);
       }
 
       setLoading(false);
@@ -137,7 +132,7 @@ const CoursePage = () => {
     load();
   }, [courseId, user]);
 
-  // Fetch lesson-specific data when current lesson changes
+  // Fetch lesson-specific data
   useEffect(() => {
     if (!currentLesson || !user) return;
 
@@ -174,13 +169,13 @@ const CoursePage = () => {
     if (!currentLesson || !user) return;
 
     if (completedLessons.has(currentLesson.id)) {
-      // Unmark
       await supabase.from("lesson_progress").delete().eq("lesson_id", currentLesson.id).eq("user_id", user.id);
       setCompletedLessons((prev) => {
         const next = new Set(prev);
         next.delete(currentLesson.id);
         return next;
       });
+      toast.success("Progresso removido");
       return;
     }
 
@@ -196,15 +191,11 @@ const CoursePage = () => {
       setCompletedLessons(newCompleted);
       toast.success("Aula concluída com sucesso! 🎉");
 
-      // Check if course is fully complete
       if (lessons.length > 0 && lessons.every((l) => newCompleted.has(l.id))) {
         setTimeout(() => {
           toast.success("🏆 Parabéns! Você concluiu este curso! Seu certificado está disponível.", {
             duration: 6000,
-            action: {
-              label: "Ver Certificados",
-              onClick: () => navigate("/certificates"),
-            },
+            action: { label: "Ver Certificados", onClick: () => navigate("/certificates") },
           });
         }, 1000);
       }
@@ -253,6 +244,31 @@ const CoursePage = () => {
   const getLessonsByModule = (moduleId: string | null) =>
     lessons.filter((l) => l.module_id === moduleId);
 
+  const handleSelectFromOverview = (lessonId: string) => {
+    const lesson = lessons.find((l) => l.id === lessonId);
+    if (lesson) {
+      setCurrentLesson(lesson);
+      setShowOverview(false);
+      window.scrollTo(0, 0);
+    }
+  };
+
+  const handleBackFromLesson = () => {
+    if (isArquivosCourse) {
+      setShowOverview(true);
+      setCurrentLesson(null);
+      window.scrollTo(0, 0);
+    } else {
+      navigate("/");
+    }
+  };
+
+  const handleNavigateLesson = (lesson: Lesson) => {
+    setCurrentLesson(lesson);
+    window.scrollTo(0, 0);
+  };
+
+  // --- LOADING ---
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -264,25 +280,18 @@ const CoursePage = () => {
     );
   }
 
-  // Show overview grid for the Arquivos course
-  const isArquivosCourse = courseId === COURSE_ARQUIVOS_ID;
+  // --- LEVEL 1: OVERVIEW (Arquivos course only) ---
   if (isArquivosCourse && showOverview) {
     return (
       <CourseOverview
         courseId={courseId!}
         courseTitle={courseTitle}
-        onSelectLesson={(lessonId) => {
-          const lesson = lessons.find((l) => l.id === lessonId);
-          if (lesson) {
-            setCurrentLesson(lesson);
-            setSelectedLessonId(lessonId);
-            setShowOverview(false);
-          }
-        }}
+        onSelectLesson={handleSelectFromOverview}
       />
     );
   }
 
+  // --- NO LESSON FOUND ---
   if (!currentLesson) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
@@ -295,17 +304,232 @@ const CoursePage = () => {
     );
   }
 
+  // --- LEVEL 2: LESSON DETAIL ---
   const isCompleted = completedLessons.has(currentLesson.id);
-
-  // Group lessons by module
   const noModuleLessons = getLessonsByModule(null);
 
+  // For Arquivos course, render a clean single-page detail without sidebar
+  if (isArquivosCourse) {
+    return (
+      <div className="min-h-screen bg-background">
+        {/* Header */}
+        <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
+          <div className="flex items-center gap-3 px-4 py-3 max-w-3xl mx-auto">
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={handleBackFromLesson}>
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div className="min-w-0">
+              <h1 className="text-sm font-semibold text-foreground truncate">{currentLesson.title}</h1>
+              <p className="text-xs text-muted-foreground">
+                {progressPercent}% concluído · {completedLessons.size}/{lessons.length} itens
+              </p>
+            </div>
+          </div>
+          <Progress value={progressPercent} className="h-1 rounded-none" />
+        </header>
+
+        <main className="max-w-3xl mx-auto px-4 py-6 pb-28 space-y-5">
+          {/* Title */}
+          <div>
+            <h2 className="text-xl font-bold text-foreground">{currentLesson.title}</h2>
+            {currentLesson.duration_minutes && (
+              <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
+                <Clock className="h-3.5 w-3.5" />
+                {currentLesson.duration_minutes} min
+              </div>
+            )}
+          </div>
+
+          {/* Description */}
+          {currentLesson.description && (
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {currentLesson.description}
+            </p>
+          )}
+
+          {/* Video(s) - show if video_url exists */}
+          {currentLesson.video_url && (
+            <div className="rounded-xl overflow-hidden border border-border">
+              <div className="aspect-video bg-black">
+                <iframe
+                  src={getVideoEmbed(currentLesson.video_url, currentLesson.video_provider)}
+                  className="w-full h-full"
+                  allowFullScreen
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  title={currentLesson.title}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* No video placeholder */}
+          {!currentLesson.video_url && (
+            <div className="rounded-xl border border-border bg-card/50 p-8 flex flex-col items-center justify-center gap-3">
+              <FileText className="h-12 w-12 text-primary/50" />
+              <p className="text-sm text-muted-foreground">Esta aula possui apenas materiais para download</p>
+            </div>
+          )}
+
+          {/* Materials */}
+          {materials.length > 0 && (
+            <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                Materiais para Download
+              </h3>
+              <div className="space-y-2">
+                {materials.map((mat) => (
+                  <a
+                    key={mat.id}
+                    href={mat.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors group"
+                  >
+                    <Download className="h-4 w-4 text-primary shrink-0" />
+                    <span className="text-sm text-foreground truncate">{mat.file_name}</span>
+                    {mat.file_size && (
+                      <span className="text-xs text-muted-foreground ml-auto shrink-0">
+                        {(mat.file_size / 1024 / 1024).toFixed(1)} MB
+                      </span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Complete Button */}
+          <Button
+            onClick={markComplete}
+            variant={isCompleted ? "secondary" : "default"}
+            className="w-full h-12 gap-2 text-sm font-semibold"
+          >
+            {isCompleted ? (
+              <>
+                <CheckCircle2 className="h-5 w-5" />
+                Concluído — clique para desmarcar
+              </>
+            ) : (
+              <>
+                <Circle className="h-5 w-5" />
+                Marcar como concluída
+              </>
+            )}
+          </Button>
+
+          {/* Navigation prev/next */}
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              disabled={!prevLesson}
+              onClick={() => prevLesson && handleNavigateLesson(prevLesson)}
+              className="flex-1 h-11 gap-2"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Anterior
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!nextLesson}
+              onClick={() => nextLesson && handleNavigateLesson(nextLesson)}
+              className="flex-1 h-11 gap-2"
+            >
+              Próxima
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+
+          {/* Next lesson suggestion */}
+          {isCompleted && nextLesson && (
+            <div className="bg-card border border-primary/20 rounded-xl p-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs text-primary font-medium">Próximo módulo</p>
+                <p className="text-sm text-foreground font-semibold mt-0.5">{nextLesson.title}</p>
+              </div>
+              <Button size="sm" onClick={() => handleNavigateLesson(nextLesson)} className="shrink-0 gap-1.5">
+                <Play className="h-3.5 w-3.5" />
+                Abrir
+              </Button>
+            </div>
+          )}
+
+          {/* Rating */}
+          <div className="bg-card border border-border rounded-xl p-4">
+            <h3 className="text-sm font-semibold text-foreground mb-3">Avalie este módulo</h3>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  onClick={() => submitRating(star)}
+                  onMouseEnter={() => setHoverRating(star)}
+                  onMouseLeave={() => setHoverRating(0)}
+                  className="p-1 transition-transform hover:scale-110"
+                >
+                  <Star
+                    className={`h-7 w-7 transition-colors ${
+                      star <= (hoverRating || userRating)
+                        ? "fill-primary text-primary"
+                        : "text-muted-foreground/30"
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Comments */}
+          <div className="bg-card border border-border rounded-xl p-4 space-y-4">
+            <h3 className="text-sm font-semibold text-foreground">Comentários</h3>
+            <div className="flex gap-2">
+              <Textarea
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="Escreva seu comentário..."
+                className="min-h-[60px] text-sm bg-muted/30 border-border"
+              />
+              <Button
+                size="icon"
+                onClick={submitComment}
+                disabled={!newComment.trim() || submittingComment}
+                className="shrink-0 h-[60px] w-11"
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+
+            {comments.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-4">
+                Nenhum comentário ainda. Seja o primeiro!
+              </p>
+            ) : (
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {comments.map((comment) => (
+                  <div key={comment.id} className="p-3 rounded-lg bg-muted/20 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-foreground">Aluno</span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {new Date(comment.created_at).toLocaleDateString("pt-BR")}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{comment.comment_text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // --- DEFAULT COURSE LAYOUT (non-Arquivos) with sidebar ---
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
         <div className="flex items-center gap-3 px-4 py-3 max-w-7xl mx-auto">
-          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => isArquivosCourse ? setShowOverview(true) : navigate("/")}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => navigate("/")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
@@ -321,7 +545,6 @@ const CoursePage = () => {
       <div className="max-w-7xl mx-auto lg:flex">
         {/* Main content */}
         <div className="flex-1 lg:max-w-[calc(100%-340px)]">
-          {/* Video Player or Placeholder */}
           {currentLesson.video_url ? (
             <div className="aspect-video bg-black">
               <iframe
@@ -339,7 +562,6 @@ const CoursePage = () => {
             </div>
           )}
 
-          {/* Lesson Info */}
           <div className="px-4 py-5 space-y-4">
             <div>
               <h2 className="text-lg font-bold text-foreground">{currentLesson.title}</h2>
@@ -356,7 +578,6 @@ const CoursePage = () => {
               )}
             </div>
 
-            {/* Navigation + Complete */}
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={markComplete}
@@ -364,41 +585,22 @@ const CoursePage = () => {
                 className="flex-1 min-w-[200px] h-11 gap-2"
               >
                 {isCompleted ? (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    Aula concluída
-                  </>
+                  <><CheckCircle2 className="h-4 w-4" />Aula concluída</>
                 ) : (
-                  <>
-                    <Circle className="h-4 w-4" />
-                    Marcar como concluída
-                  </>
+                  <><Circle className="h-4 w-4" />Marcar como concluída</>
                 )}
               </Button>
             </div>
 
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                disabled={!prevLesson}
-                onClick={() => prevLesson && setCurrentLesson(prevLesson)}
-                className="flex-1 h-11 gap-2"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Anterior
+              <Button variant="outline" disabled={!prevLesson} onClick={() => prevLesson && setCurrentLesson(prevLesson)} className="flex-1 h-11 gap-2">
+                <ChevronLeft className="h-4 w-4" />Anterior
               </Button>
-              <Button
-                variant="outline"
-                disabled={!nextLesson}
-                onClick={() => nextLesson && setCurrentLesson(nextLesson)}
-                className="flex-1 h-11 gap-2"
-              >
-                Próxima
-                <ChevronRight className="h-4 w-4" />
+              <Button variant="outline" disabled={!nextLesson} onClick={() => nextLesson && setCurrentLesson(nextLesson)} className="flex-1 h-11 gap-2">
+                Próxima<ChevronRight className="h-4 w-4" />
               </Button>
             </div>
 
-            {/* Next lesson suggestion */}
             {isCompleted && nextLesson && (
               <div className="bg-card border border-primary/20 rounded-xl p-4 flex items-center justify-between gap-3">
                 <div>
@@ -406,98 +608,56 @@ const CoursePage = () => {
                   <p className="text-sm text-foreground font-semibold mt-0.5">{nextLesson.title}</p>
                 </div>
                 <Button size="sm" onClick={() => setCurrentLesson(nextLesson)} className="shrink-0 gap-1.5">
-                  <Play className="h-3.5 w-3.5" />
-                  Assistir
+                  <Play className="h-3.5 w-3.5" />Assistir
                 </Button>
               </div>
             )}
 
-            {/* Materials */}
             {materials.length > 0 && (
               <div className="bg-card border border-border rounded-xl p-4 space-y-3">
                 <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-primary" />
-                  Materiais da Aula
+                  <FileText className="h-4 w-4 text-primary" />Materiais da Aula
                 </h3>
                 <div className="space-y-2">
                   {materials.map((mat) => (
-                    <a
-                      key={mat.id}
-                      href={mat.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors group"
-                    >
+                    <a key={mat.id} href={mat.file_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/60 transition-colors">
                       <Download className="h-4 w-4 text-primary shrink-0" />
                       <span className="text-sm text-foreground truncate">{mat.file_name}</span>
-                      {mat.file_size && (
-                        <span className="text-xs text-muted-foreground ml-auto shrink-0">
-                          {(mat.file_size / 1024 / 1024).toFixed(1)} MB
-                        </span>
-                      )}
+                      {mat.file_size && <span className="text-xs text-muted-foreground ml-auto shrink-0">{(mat.file_size / 1024 / 1024).toFixed(1)} MB</span>}
                     </a>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Rating */}
             <div className="bg-card border border-border rounded-xl p-4">
               <h3 className="text-sm font-semibold text-foreground mb-3">Avalie esta aula</h3>
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    onClick={() => submitRating(star)}
-                    onMouseEnter={() => setHoverRating(star)}
-                    onMouseLeave={() => setHoverRating(0)}
-                    className="p-1 transition-transform hover:scale-110"
-                  >
-                    <Star
-                      className={`h-7 w-7 transition-colors ${
-                        star <= (hoverRating || userRating)
-                          ? "fill-primary text-primary"
-                          : "text-muted-foreground/30"
-                      }`}
-                    />
+                  <button key={star} onClick={() => submitRating(star)} onMouseEnter={() => setHoverRating(star)} onMouseLeave={() => setHoverRating(0)} className="p-1 transition-transform hover:scale-110">
+                    <Star className={`h-7 w-7 transition-colors ${star <= (hoverRating || userRating) ? "fill-primary text-primary" : "text-muted-foreground/30"}`} />
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Comments */}
             <div className="bg-card border border-border rounded-xl p-4 space-y-4">
               <h3 className="text-sm font-semibold text-foreground">Comentários</h3>
               <div className="flex gap-2">
-                <Textarea
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  placeholder="Escreva seu comentário..."
-                  className="min-h-[60px] text-sm bg-muted/30 border-border"
-                />
-                <Button
-                  size="icon"
-                  onClick={submitComment}
-                  disabled={!newComment.trim() || submittingComment}
-                  className="shrink-0 h-[60px] w-11"
-                >
+                <Textarea value={newComment} onChange={(e) => setNewComment(e.target.value)} placeholder="Escreva seu comentário..." className="min-h-[60px] text-sm bg-muted/30 border-border" />
+                <Button size="icon" onClick={submitComment} disabled={!newComment.trim() || submittingComment} className="shrink-0 h-[60px] w-11">
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
-
               {comments.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">
-                  Nenhum comentário ainda. Seja o primeiro!
-                </p>
+                <p className="text-xs text-muted-foreground text-center py-4">Nenhum comentário ainda. Seja o primeiro!</p>
               ) : (
                 <div className="space-y-3 max-h-[400px] overflow-y-auto">
                   {comments.map((comment) => (
                     <div key={comment.id} className="p-3 rounded-lg bg-muted/20 space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-foreground">Aluno</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          {new Date(comment.created_at).toLocaleDateString("pt-BR")}
-                        </span>
+                        <span className="text-[10px] text-muted-foreground">{new Date(comment.created_at).toLocaleDateString("pt-BR")}</span>
                       </div>
                       <p className="text-sm text-muted-foreground">{comment.comment_text}</p>
                     </div>
@@ -508,43 +668,29 @@ const CoursePage = () => {
           </div>
         </div>
 
-        {/* Sidebar – Modules/Lessons (desktop: right side, mobile: below) */}
+        {/* Sidebar */}
         <aside className="lg:w-[340px] lg:border-l border-border lg:sticky lg:top-[53px] lg:h-[calc(100vh-53px)] lg:overflow-y-auto">
           <div className="p-4 border-t border-border lg:border-t-0">
             <h3 className="text-sm font-bold text-foreground mb-3">Conteúdo do Curso</h3>
-
             <div className="space-y-1">
-              {/* Modules */}
               {modules.map((mod) => {
                 const modLessons = getLessonsByModule(mod.id);
                 if (modLessons.length === 0) return null;
                 const completedInModule = modLessons.filter((l) => completedLessons.has(l.id)).length;
 
                 return (
-                  <Collapsible
-                    key={mod.id}
-                    open={openModules.has(mod.id)}
-                    onOpenChange={() => toggleModule(mod.id)}
-                  >
+                  <Collapsible key={mod.id} open={openModules.has(mod.id)} onOpenChange={() => toggleModule(mod.id)}>
                     <CollapsibleTrigger className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left">
                       <div>
                         <p className="text-xs font-semibold text-foreground">{mod.title}</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
-                          {completedInModule}/{modLessons.length} aulas
-                        </p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{completedInModule}/{modLessons.length} aulas</p>
                       </div>
                       <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${openModules.has(mod.id) ? "rotate-180" : ""}`} />
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <div className="ml-2 border-l border-border pl-2 mt-1 space-y-0.5">
                         {modLessons.map((lesson) => (
-                          <LessonItem
-                            key={lesson.id}
-                            lesson={lesson}
-                            isCurrent={currentLesson?.id === lesson.id}
-                            isCompleted={completedLessons.has(lesson.id)}
-                            onClick={() => setCurrentLesson(lesson)}
-                          />
+                          <LessonItem key={lesson.id} lesson={lesson} isCurrent={currentLesson?.id === lesson.id} isCompleted={completedLessons.has(lesson.id)} onClick={() => setCurrentLesson(lesson)} />
                         ))}
                       </div>
                     </CollapsibleContent>
@@ -552,7 +698,6 @@ const CoursePage = () => {
                 );
               })}
 
-              {/* Lessons without module */}
               {noModuleLessons.length > 0 && modules.length > 0 && (
                 <Collapsible open={openModules.has("no-module")} onOpenChange={() => toggleModule("no-module")}>
                   <CollapsibleTrigger className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left">
@@ -562,28 +707,15 @@ const CoursePage = () => {
                   <CollapsibleContent>
                     <div className="ml-2 border-l border-border pl-2 mt-1 space-y-0.5">
                       {noModuleLessons.map((lesson) => (
-                        <LessonItem
-                          key={lesson.id}
-                          lesson={lesson}
-                          isCurrent={currentLesson?.id === lesson.id}
-                          isCompleted={completedLessons.has(lesson.id)}
-                          onClick={() => setCurrentLesson(lesson)}
-                        />
+                        <LessonItem key={lesson.id} lesson={lesson} isCurrent={currentLesson?.id === lesson.id} isCompleted={completedLessons.has(lesson.id)} onClick={() => setCurrentLesson(lesson)} />
                       ))}
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
               )}
 
-              {/* If no modules, just list lessons */}
               {modules.length === 0 && noModuleLessons.map((lesson) => (
-                <LessonItem
-                  key={lesson.id}
-                  lesson={lesson}
-                  isCurrent={currentLesson?.id === lesson.id}
-                  isCompleted={completedLessons.has(lesson.id)}
-                  onClick={() => setCurrentLesson(lesson)}
-                />
+                <LessonItem key={lesson.id} lesson={lesson} isCurrent={currentLesson?.id === lesson.id} isCompleted={completedLessons.has(lesson.id)} onClick={() => setCurrentLesson(lesson)} />
               ))}
             </div>
           </div>
@@ -593,39 +725,15 @@ const CoursePage = () => {
   );
 };
 
-const LessonItem = ({
-  lesson,
-  isCurrent,
-  isCompleted,
-  onClick,
-}: {
-  lesson: Lesson;
-  isCurrent: boolean;
-  isCompleted: boolean;
-  onClick: () => void;
-}) => (
+const LessonItem = ({ lesson, isCurrent, isCompleted, onClick }: { lesson: Lesson; isCurrent: boolean; isCompleted: boolean; onClick: () => void }) => (
   <button
     onClick={onClick}
-    className={`w-full flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-colors ${
-      isCurrent
-        ? "bg-primary/10 border border-primary/30"
-        : "hover:bg-muted/40"
-    }`}
+    className={`w-full flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-colors ${isCurrent ? "bg-primary/10 border border-primary/30" : "hover:bg-muted/40"}`}
   >
-    {isCompleted ? (
-      <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
-    ) : isCurrent ? (
-      <Play className="h-4 w-4 text-primary shrink-0" />
-    ) : (
-      <Circle className="h-4 w-4 text-muted-foreground/40 shrink-0" />
-    )}
+    {isCompleted ? <CheckCircle2 className="h-4 w-4 text-primary shrink-0" /> : isCurrent ? <Play className="h-4 w-4 text-primary shrink-0" /> : <Circle className="h-4 w-4 text-muted-foreground/40 shrink-0" />}
     <div className="min-w-0">
-      <p className={`text-xs truncate ${isCurrent ? "text-primary font-semibold" : "text-foreground"}`}>
-        {lesson.title}
-      </p>
-      {lesson.duration_minutes && (
-        <p className="text-[10px] text-muted-foreground">{lesson.duration_minutes} min</p>
-      )}
+      <p className={`text-xs truncate ${isCurrent ? "text-primary font-semibold" : "text-foreground"}`}>{lesson.title}</p>
+      {lesson.duration_minutes && <p className="text-[10px] text-muted-foreground">{lesson.duration_minutes} min</p>}
     </div>
   </button>
 );
