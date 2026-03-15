@@ -96,6 +96,22 @@ const AdminCourses = ({ onManageModules }: Props) => {
   const [formImage, setFormImage] = useState("");
   const [formCategory, setFormCategory] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    const ext = file.name.split('.').pop();
+    const fileName = `${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
+    if (error) { toast.error("Erro ao enviar imagem"); setUploading(false); return; }
+    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
+    setFormImage(urlData.publicUrl);
+    setUploading(false);
+    toast.success("Imagem enviada!");
+  };
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
