@@ -44,6 +44,36 @@ interface CourseOverviewProps {
   onSelectLesson: (lessonId: string) => void;
 }
 
+const LessonCard = ({ lesson, cover, isCompleted, onClick }: { lesson: Lesson; cover?: string; isCompleted: boolean; onClick: () => void }) => (
+  <button
+    onClick={onClick}
+    className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left focus:outline-none focus:ring-2 focus:ring-primary/50 w-full"
+  >
+    <div className="relative w-full overflow-hidden">
+      {cover ? (
+        <img src={cover} alt={lesson.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+      ) : (
+        <div className="w-full aspect-square flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
+          <BookOpen className="h-10 w-10 text-primary/50" />
+        </div>
+      )}
+      {isCompleted && (
+        <div className="absolute top-2 right-2 h-7 w-7 rounded-full bg-primary flex items-center justify-center shadow-lg">
+          <CheckCircle2 className="h-4 w-4 text-primary-foreground" />
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+    </div>
+    <div className="p-3">
+      <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-tight">{lesson.title}</p>
+      {lesson.description && (
+        <p className="text-[10px] sm:text-xs text-muted-foreground line-clamp-1 mt-1">{lesson.description}</p>
+      )}
+    </div>
+    <div className={`h-1 w-full ${isCompleted ? "bg-primary" : "bg-border"}`} />
+  </button>
+);
+
 const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOverviewProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
