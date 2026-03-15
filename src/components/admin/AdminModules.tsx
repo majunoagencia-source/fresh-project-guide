@@ -263,66 +263,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     toast.success("Ordem atualizada");
   };
 
-  // Lesson CRUD (unified form with materials)
-  const openAddLesson = () => {
-    setEditingLesson(null);
-    setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonVideo2(""); setLessonProvider("youtube"); setLessonDuration("");
-    setMaterials([]); setMatName(""); setMatUrl("");
-    setShowLessonForm(true);
-  };
+  // Keep lesson form/preview for module lessons (used from AdminLessons)
 
-  const openEditLesson = async (lesson: Lesson) => {
-    setEditingLesson(lesson);
-    setLessonTitle(lesson.title);
-    setLessonDesc(lesson.description || "");
-    setLessonVideo(lesson.video_url);
-    setLessonVideo2((lesson as any).video_url_2 || "");
-    setLessonProvider(lesson.video_provider);
-    setLessonDuration(lesson.duration_minutes?.toString() || "");
-    setMatName(""); setMatUrl("");
-    setShowLessonForm(true);
-    await fetchMaterials(lesson.id);
-  };
-
-  const handleSaveLesson = async () => {
-    if (!lessonTitle.trim() || !courseId) { toast.error("Título é obrigatório"); return; }
-    setSavingLesson(true);
-    const payload = {
-      title: lessonTitle.trim(),
-      description: lessonDesc.trim() || null,
-      video_url: lessonVideo.trim(),
-      video_url_2: lessonVideo2.trim(),
-      video_provider: lessonProvider,
-      duration_minutes: lessonDuration ? parseInt(lessonDuration) : null,
-      course_id: courseId,
-      module_id: null as string | null,
-    };
-    if (editingLesson) {
-      await supabase.from("lessons").update(payload).eq("id", editingLesson.id);
-      toast.success("Aula atualizada");
-    } else {
-      await supabase.from("lessons").insert({ ...payload, position: standaloneLessons.length });
-      toast.success("Aula criada");
-    }
-    setSavingLesson(false); setShowLessonForm(false); fetchData();
-  };
-
-  const handleDeleteLesson = async (lesson: Lesson) => {
-    if (!confirm(`Remover aula "${lesson.title}"?`)) return;
-    await supabase.from("lessons").delete().eq("id", lesson.id);
-    toast.success("Aula removida"); fetchData();
-  };
-
-  const handleDragEndLesson = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIdx = standaloneLessons.findIndex((l) => l.id === active.id);
-    const newIdx = standaloneLessons.findIndex((l) => l.id === over.id);
-    const reordered = arrayMove(standaloneLessons, oldIdx, newIdx);
-    setStandaloneLessons(reordered);
-    await Promise.all(reordered.map((l, i) => supabase.from("lessons").update({ position: i }).eq("id", l.id)));
-    toast.success("Ordem atualizada");
-  };
 
   // Materials (inside lesson form)
   const addMaterial = async () => {
