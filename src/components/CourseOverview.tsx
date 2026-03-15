@@ -119,61 +119,23 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
           </span>
         </div>
 
-        {/* Horizontal scroll on mobile, grid on larger screens */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
-          {lessons.map((lesson) => {
-            const cover = LESSON_COVERS[lesson.id];
-            const isCompleted = completedLessons.has(lesson.id);
+        {/* Mobile: grid 2 cols | Desktop: horizontal carousel single row */}
+        <div className="md:hidden grid grid-cols-2 gap-3">
+          {lessons.map((lesson) => (
+            <LessonCard key={lesson.id} lesson={lesson} cover={LESSON_COVERS[lesson.id]} isCompleted={completedLessons.has(lesson.id)} onClick={() => onSelectLesson(lesson.id)} />
+          ))}
+        </div>
 
-            return (
-              <button
-                key={lesson.id}
-                onClick={() => onSelectLesson(lesson.id)}
-                className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left focus:outline-none focus:ring-2 focus:ring-primary/50"
-              >
-                {/* Cover image */}
-                <div className="relative w-full overflow-hidden">
-                  {cover ? (
-                    <img
-                      src={cover}
-                      alt={lesson.title}
-                      className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full aspect-square flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
-                      <BookOpen className="h-10 w-10 text-primary/50" />
-                    </div>
-                  )}
-
-                  {/* Completed badge */}
-                  {isCompleted && (
-                    <div className="absolute top-2 right-2 h-7 w-7 rounded-full bg-primary flex items-center justify-center shadow-lg">
-                      <CheckCircle2 className="h-4 w-4 text-primary-foreground" />
-                    </div>
-                  )}
-
-                  {/* Hover overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        <div className="hidden md:block relative">
+          <div className="overflow-x-auto scrollbar-hide pb-2">
+            <div className="flex gap-4" style={{ width: "max-content" }}>
+              {lessons.map((lesson) => (
+                <div key={lesson.id} className="w-[220px] shrink-0">
+                  <LessonCard lesson={lesson} cover={LESSON_COVERS[lesson.id]} isCompleted={completedLessons.has(lesson.id)} onClick={() => onSelectLesson(lesson.id)} />
                 </div>
-
-                {/* Title + description */}
-                <div className="p-3">
-                  <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-tight">
-                    {lesson.title}
-                  </p>
-                  {lesson.description && (
-                    <p className="text-[10px] sm:text-xs text-muted-foreground line-clamp-1 mt-1">
-                      {lesson.description}
-                    </p>
-                  )}
-                </div>
-
-                {/* Bottom status bar */}
-                <div className={`h-1 w-full ${isCompleted ? "bg-primary" : "bg-border"}`} />
-              </button>
-            );
-          })}
+              ))}
+            </div>
+          </div>
         </div>
       </main>
     </div>
