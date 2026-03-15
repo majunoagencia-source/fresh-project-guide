@@ -45,6 +45,8 @@ interface Lesson {
 interface Module {
   id: string;
   title: string;
+  description: string | null;
+  cover_image: string | null;
   sort_order: number;
 }
 
@@ -103,7 +105,7 @@ const CoursePage = () => {
 
       const [courseRes, modulesRes, lessonsRes, progressRes] = await Promise.all([
         supabase.from("courses").select("title").eq("id", courseId).single(),
-        supabase.from("course_modules").select("id, title, sort_order").eq("course_id", courseId).order("sort_order"),
+        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
         supabase.from("lessons").select("id, title, description, video_url, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
       ]);
@@ -245,14 +247,19 @@ const CoursePage = () => {
     lessons.filter((l) => l.module_id === moduleId);
 
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [selectedModuleInfo, setSelectedModuleInfo] = useState<Module | null>(null);
 
   const handleSelectModule = (moduleId: string) => {
     setSelectedModuleId(moduleId);
+    const mod = modules.find(m => m.id === moduleId) || null;
+    setSelectedModuleInfo(mod);
     // Find lessons in this module and select the first one
     const moduleLessons = lessons.filter((l) => l.module_id === moduleId);
     if (moduleLessons.length > 0) {
       const firstUncompleted = moduleLessons.find((l) => !completedLessons.has(l.id));
       setCurrentLesson(firstUncompleted || moduleLessons[0]);
+    } else {
+      setCurrentLesson(null);
     }
     setShowOverview(false);
     window.scrollTo(0, 0);
@@ -296,8 +303,39 @@ const CoursePage = () => {
     );
   }
 
-  // --- NO LESSON FOUND ---
+  // --- NO LESSON FOUND (show module info for Arquivos, or generic for others) ---
   if (!currentLesson) {
+    if (isArquivosCourse && selectedModuleInfo) {
+      return (
+        <div className="min-h-screen bg-background">
+          <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
+            <div className="flex items-center gap-3 px-4 py-3 max-w-3xl mx-auto">
+              <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={handleBackFromLesson}>
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div className="min-w-0">
+                <h1 className="text-sm font-semibold text-foreground truncate">{selectedModuleInfo.title}</h1>
+                <p className="text-xs text-muted-foreground">{courseTitle}</p>
+              </div>
+            </div>
+          </header>
+          <main className="max-w-3xl mx-auto px-4 py-6 pb-28 space-y-5">
+            {selectedModuleInfo.cover_image && (
+              <img src={selectedModuleInfo.cover_image} alt={selectedModuleInfo.title} className="w-full rounded-xl object-contain" />
+            )}
+            <h2 className="text-xl font-bold text-foreground">{selectedModuleInfo.title}</h2>
+            {selectedModuleInfo.description && (
+              <p className="text-sm text-muted-foreground leading-relaxed">{selectedModuleInfo.description}</p>
+            )}
+            <div className="bg-card border border-border rounded-xl p-6 text-center space-y-2">
+              <FileText className="h-10 w-10 text-primary/50 mx-auto" />
+              <p className="text-sm text-muted-foreground">As aulas deste módulo estão sendo preparadas.</p>
+              <p className="text-xs text-muted-foreground">Em breve o conteúdo estará disponível aqui.</p>
+            </div>
+          </main>
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground">Nenhuma aula encontrada neste curso.</p>

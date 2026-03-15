@@ -9,6 +9,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Sparkles, BookOpen 
 interface Module {
   id: string;
   title: string;
+  description: string | null;
   cover_image: string | null;
   sort_order: number;
 }
@@ -41,6 +42,9 @@ const ModuleCard = ({ mod, isCompleted, onClick }: { mod: Module; isCompleted: b
     </div>
     <div className="p-3">
       <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-tight">{mod.title}</p>
+      {mod.description && (
+        <p className="text-[10px] sm:text-xs text-muted-foreground line-clamp-1 mt-1">{mod.description}</p>
+      )}
     </div>
     <div className={`h-1 w-full ${isCompleted ? "bg-primary" : "bg-border"}`} />
   </button>
@@ -51,6 +55,8 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
   const { user } = useAuth();
   const [modules, setModules] = useState<Module[]>([]);
   const [completedModules, setCompletedModules] = useState<Set<string>>(new Set());
+  const [totalLessons, setTotalLessons] = useState(0);
+  const [completedTotal, setCompletedTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -59,49 +65,39 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
   useEffect(() => {
     if (!courseId || !user) return;
     const load = async () => {
-      // Fetch modules
-      const { data: modsData } = await supabase
-        .from("course_modules")
-        .select("id, title, cover_image, sort_order")
-        .eq("course_id", courseId)
-        .order("sort_order");
+      const [modsRes, lessonsRes, progressRes] = await Promise.all([
+        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
+        supabase.from("lessons").select("id, module_id").eq("course_id", courseId),
+        supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
+      ]);
 
-      const mods = modsData || [];
+      const mods = (modsRes.data || []) as Module[];
       setModules(mods);
 
+      const allLessons = lessonsRes.data || [];
+      const completedSet = new Set((progressRes.data || []).map((p) => p.lesson_id));
+      
+      setTotalLessons(allLessons.length);
+      setCompletedTotal(allLessons.filter(l => completedSet.has(l.id)).length);
+
       // Check which modules have ALL their lessons completed
-      if (mods.length > 0) {
-        const { data: lessonsData } = await supabase
-          .from("lessons")
-          .select("id, module_id")
-          .eq("course_id", courseId);
+      const lessonsByModule = new Map<string, string[]>();
+      allLessons.forEach((l: any) => {
+        if (l.module_id) {
+          const arr = lessonsByModule.get(l.module_id) || [];
+          arr.push(l.id);
+          lessonsByModule.set(l.module_id, arr);
+        }
+      });
 
-        const { data: progressData } = await supabase
-          .from("lesson_progress")
-          .select("lesson_id")
-          .eq("user_id", user.id)
-          .eq("completed", true);
-
-        const completedSet = new Set((progressData || []).map((p) => p.lesson_id));
-        const lessonsByModule = new Map<string, string[]>();
-        (lessonsData || []).forEach((l) => {
-          if (l.module_id) {
-            const arr = lessonsByModule.get(l.module_id) || [];
-            arr.push(l.id);
-            lessonsByModule.set(l.module_id, arr);
-          }
-        });
-
-        const completedMods = new Set<string>();
-        mods.forEach((m) => {
-          const modLessons = lessonsByModule.get(m.id) || [];
-          if (modLessons.length > 0 && modLessons.every((lid) => completedSet.has(lid))) {
-            completedMods.add(m.id);
-          }
-        });
-        setCompletedModules(completedMods);
-      }
-
+      const completedMods = new Set<string>();
+      mods.forEach((m) => {
+        const modLessons = lessonsByModule.get(m.id) || [];
+        if (modLessons.length > 0 && modLessons.every((lid) => completedSet.has(lid))) {
+          completedMods.add(m.id);
+        }
+      });
+      setCompletedModules(completedMods);
       setLoading(false);
     };
     load();
@@ -132,8 +128,8 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
     el.scrollBy({ left: dir === "left" ? -300 : 300, behavior: "smooth" });
   };
 
-  const progressPercent = modules.length > 0
-    ? Math.round((completedModules.size / modules.length) * 100)
+  const progressPercent = totalLessons > 0
+    ? Math.round((completedTotal / totalLessons) * 100)
     : 0;
 
   if (loading) {
@@ -149,7 +145,6 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
         <div className="flex items-center gap-3 px-4 py-3 max-w-5xl mx-auto">
           <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => navigate("/")}>
@@ -158,19 +153,18 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
           <div className="min-w-0">
             <h1 className="text-sm font-semibold text-foreground truncate">{courseTitle}</h1>
             <p className="text-xs text-muted-foreground">
-              {progressPercent}% concluído · {completedModules.size}/{modules.length} itens
+              {progressPercent}% concluído · {completedTotal}/{totalLessons} aulas
             </p>
           </div>
         </div>
         <Progress value={progressPercent} className="h-1 rounded-none" />
       </header>
 
-      {/* Vitrine de módulos */}
       <main className="max-w-5xl mx-auto px-4 py-6 pb-28">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-foreground">Escolha um módulo</h2>
           <span className="text-xs text-muted-foreground">
-            {completedModules.size}/{modules.length} concluídos
+            {modules.length} módulos
           </span>
         </div>
 
