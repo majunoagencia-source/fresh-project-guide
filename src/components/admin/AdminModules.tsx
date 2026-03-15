@@ -125,7 +125,26 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [courseCover, setCourseCover] = useState("");
   const [editingCover, setEditingCover] = useState(false);
   const [coverInput, setCoverInput] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const coverFileRef = useRef<HTMLInputElement>(null);
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    const ext = file.name.split('.').pop();
+    const fileName = `${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
+    if (error) { toast.error("Erro ao enviar imagem"); setUploadingCover(false); return; }
+    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
+    const url = urlData.publicUrl;
+    await supabase.from("courses").update({ cover_image: url }).eq("id", courseId!);
+    setCourseCover(url);
+    setCoverInput(url);
+    setUploadingCover(false);
+    setEditingCover(false);
+    toast.success("Capa atualizada!");
+  };
 
   // Module form
   const [showModForm, setShowModForm] = useState(false);
