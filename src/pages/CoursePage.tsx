@@ -291,7 +291,7 @@ const CoursePage = () => {
       <CourseOverview
         courseId={courseId!}
         courseTitle={courseTitle}
-        onSelectLesson={handleSelectFromOverview}
+        onSelectModule={handleSelectModule}
       />
     );
   }
