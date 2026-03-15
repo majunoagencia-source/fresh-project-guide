@@ -213,7 +213,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   // Lesson CRUD (unified form with materials)
   const openAddLesson = () => {
     setEditingLesson(null);
-    setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonProvider("youtube"); setLessonDuration("");
+    setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonVideo2(""); setLessonProvider("youtube"); setLessonDuration("");
     setMaterials([]); setMatName(""); setMatUrl("");
     setShowLessonForm(true);
   };
