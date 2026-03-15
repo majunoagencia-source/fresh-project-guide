@@ -6,50 +6,27 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
 
-import kitAgenda from "@/assets/kit-agenda-crista.webp";
-import miniBiblia from "@/assets/kit-mini-biblia.webp";
-import florescer from "@/assets/colecao-florescer.webp";
-import cerejeira from "@/assets/colecao-cerejeira.webp";
-import manaDiario from "@/assets/caixinha-mana-diario.webp";
-import floralAzul from "@/assets/caixinha-floral-azul.webp";
-import rosasVermelhas from "@/assets/caixinha-rosas-vermelhas.webp";
-import conselhosPapai from "@/assets/conselhos-papai.webp";
-
-const LESSON_COVERS: Record<string, string> = {
-  "b1000000-0000-0000-0000-000000000001": kitAgenda,
-  "b1000000-0000-0000-0000-000000000002": miniBiblia,
-  "b1000000-0000-0000-0000-000000000003": florescer,
-  "b1000000-0000-0000-0000-000000000004": cerejeira,
-  "b1000000-0000-0000-0000-000000000009": cerejeira,
-  "b1000000-0000-0000-0000-000000000005": manaDiario,
-  "b1000000-0000-0000-0000-000000000010": manaDiario,
-  "b1000000-0000-0000-0000-000000000006": floralAzul,
-  "b1000000-0000-0000-0000-000000000007": rosasVermelhas,
-  "b1000000-0000-0000-0000-000000000008": conselhosPapai,
-  "b1000000-0000-0000-0000-000000000011": conselhosPapai,
-};
-
-interface Lesson {
+interface Module {
   id: string;
   title: string;
-  description: string | null;
-  position: number;
+  cover_image: string | null;
+  sort_order: number;
 }
 
 interface CourseOverviewProps {
   courseId: string;
   courseTitle: string;
-  onSelectLesson: (lessonId: string) => void;
+  onSelectModule: (moduleId: string) => void;
 }
 
-const LessonCard = ({ lesson, cover, isCompleted, onClick }: { lesson: Lesson; cover?: string; isCompleted: boolean; onClick: () => void }) => (
+const ModuleCard = ({ mod, isCompleted, onClick }: { mod: Module; isCompleted: boolean; onClick: () => void }) => (
   <button
     onClick={onClick}
     className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left focus:outline-none focus:ring-2 focus:ring-primary/50 w-full"
   >
     <div className="relative w-full overflow-hidden">
-      {cover ? (
-        <img src={cover} alt={lesson.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+      {mod.cover_image ? (
+        <img src={mod.cover_image} alt={mod.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" loading="lazy" />
       ) : (
         <div className="w-full aspect-square flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
           <BookOpen className="h-10 w-10 text-primary/50" />
@@ -63,20 +40,17 @@ const LessonCard = ({ lesson, cover, isCompleted, onClick }: { lesson: Lesson; c
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
     </div>
     <div className="p-3">
-      <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-tight">{lesson.title}</p>
-      {lesson.description && (
-        <p className="text-[10px] sm:text-xs text-muted-foreground line-clamp-1 mt-1">{lesson.description}</p>
-      )}
+      <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-tight">{mod.title}</p>
     </div>
     <div className={`h-1 w-full ${isCompleted ? "bg-primary" : "bg-border"}`} />
   </button>
 );
 
-const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOverviewProps) => {
+const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOverviewProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [lessons, setLessons] = useState<Lesson[]>([]);
-  const [completedLessons, setCompletedLessons] = useState<Set<string>>(new Set());
+  const [modules, setModules] = useState<Module[]>([]);
+  const [completedModules, setCompletedModules] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -85,12 +59,49 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
   useEffect(() => {
     if (!courseId || !user) return;
     const load = async () => {
-      const [lessonsRes, progressRes] = await Promise.all([
-        supabase.from("lessons").select("id, title, description, position").eq("course_id", courseId).order("position"),
-        supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
-      ]);
-      setLessons(lessonsRes.data || []);
-      setCompletedLessons(new Set((progressRes.data || []).map((p) => p.lesson_id)));
+      // Fetch modules
+      const { data: modsData } = await supabase
+        .from("course_modules")
+        .select("id, title, cover_image, sort_order")
+        .eq("course_id", courseId)
+        .order("sort_order");
+
+      const mods = modsData || [];
+      setModules(mods);
+
+      // Check which modules have ALL their lessons completed
+      if (mods.length > 0) {
+        const { data: lessonsData } = await supabase
+          .from("lessons")
+          .select("id, module_id")
+          .eq("course_id", courseId);
+
+        const { data: progressData } = await supabase
+          .from("lesson_progress")
+          .select("lesson_id")
+          .eq("user_id", user.id)
+          .eq("completed", true);
+
+        const completedSet = new Set((progressData || []).map((p) => p.lesson_id));
+        const lessonsByModule = new Map<string, string[]>();
+        (lessonsData || []).forEach((l) => {
+          if (l.module_id) {
+            const arr = lessonsByModule.get(l.module_id) || [];
+            arr.push(l.id);
+            lessonsByModule.set(l.module_id, arr);
+          }
+        });
+
+        const completedMods = new Set<string>();
+        mods.forEach((m) => {
+          const modLessons = lessonsByModule.get(m.id) || [];
+          if (modLessons.length > 0 && modLessons.every((lid) => completedSet.has(lid))) {
+            completedMods.add(m.id);
+          }
+        });
+        setCompletedModules(completedMods);
+      }
+
       setLoading(false);
     };
     load();
@@ -113,7 +124,7 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
       el.removeEventListener("scroll", updateScrollButtons);
       window.removeEventListener("resize", updateScrollButtons);
     };
-  }, [lessons]);
+  }, [modules]);
 
   const scroll = (dir: "left" | "right") => {
     const el = scrollRef.current;
@@ -121,8 +132,8 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
     el.scrollBy({ left: dir === "left" ? -300 : 300, behavior: "smooth" });
   };
 
-  const progressPercent = lessons.length > 0
-    ? Math.round((completedLessons.size / lessons.length) * 100)
+  const progressPercent = modules.length > 0
+    ? Math.round((completedModules.size / modules.length) * 100)
     : 0;
 
   if (loading) {
@@ -147,52 +158,50 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
           <div className="min-w-0">
             <h1 className="text-sm font-semibold text-foreground truncate">{courseTitle}</h1>
             <p className="text-xs text-muted-foreground">
-              {progressPercent}% concluído · {completedLessons.size}/{lessons.length} itens
+              {progressPercent}% concluído · {completedModules.size}/{modules.length} itens
             </p>
           </div>
         </div>
         <Progress value={progressPercent} className="h-1 rounded-none" />
       </header>
 
-      {/* Vitrine de submódulos */}
+      {/* Vitrine de módulos */}
       <main className="max-w-5xl mx-auto px-4 py-6 pb-28">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-foreground">Escolha um módulo</h2>
           <span className="text-xs text-muted-foreground">
-            {completedLessons.size}/{lessons.length} concluídos
+            {completedModules.size}/{modules.length} concluídos
           </span>
         </div>
 
+        {modules.length === 0 && (
+          <p className="text-center text-muted-foreground py-12">Nenhum módulo neste curso ainda.</p>
+        )}
+
         {/* Mobile: grid 2 cols */}
         <div className="md:hidden grid grid-cols-2 gap-3">
-          {lessons.map((lesson) => (
-            <LessonCard key={lesson.id} lesson={lesson} cover={LESSON_COVERS[lesson.id]} isCompleted={completedLessons.has(lesson.id)} onClick={() => onSelectLesson(lesson.id)} />
+          {modules.map((mod) => (
+            <ModuleCard key={mod.id} mod={mod} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
           ))}
         </div>
 
-        {/* Desktop: single-row carousel with arrow buttons */}
+        {/* Desktop: single-row carousel */}
         <div className="hidden md:block relative group/carousel">
           {canScrollLeft && (
-            <button
-              onClick={() => scroll("left")}
-              className="absolute -left-2 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:bg-accent transition-colors"
-            >
+            <button onClick={() => scroll("left")} className="absolute -left-2 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:bg-accent transition-colors">
               <ChevronLeft className="h-5 w-5 text-foreground" />
             </button>
           )}
           {canScrollRight && (
-            <button
-              onClick={() => scroll("right")}
-              className="absolute -right-2 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:bg-accent transition-colors"
-            >
+            <button onClick={() => scroll("right")} className="absolute -right-2 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:bg-accent transition-colors">
               <ChevronRight className="h-5 w-5 text-foreground" />
             </button>
           )}
           <div ref={scrollRef} className="overflow-x-auto scrollbar-hide pb-2">
             <div className="flex gap-4" style={{ width: "max-content" }}>
-              {lessons.map((lesson) => (
-                <div key={lesson.id} className="w-[220px] shrink-0">
-                  <LessonCard lesson={lesson} cover={LESSON_COVERS[lesson.id]} isCompleted={completedLessons.has(lesson.id)} onClick={() => onSelectLesson(lesson.id)} />
+              {modules.map((mod) => (
+                <div key={mod.id} className="w-[220px] shrink-0">
+                  <ModuleCard mod={mod} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
                 </div>
               ))}
             </div>

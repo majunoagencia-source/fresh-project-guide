@@ -244,13 +244,18 @@ const CoursePage = () => {
   const getLessonsByModule = (moduleId: string | null) =>
     lessons.filter((l) => l.module_id === moduleId);
 
-  const handleSelectFromOverview = (lessonId: string) => {
-    const lesson = lessons.find((l) => l.id === lessonId);
-    if (lesson) {
-      setCurrentLesson(lesson);
-      setShowOverview(false);
-      window.scrollTo(0, 0);
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+
+  const handleSelectModule = (moduleId: string) => {
+    setSelectedModuleId(moduleId);
+    // Find lessons in this module and select the first one
+    const moduleLessons = lessons.filter((l) => l.module_id === moduleId);
+    if (moduleLessons.length > 0) {
+      const firstUncompleted = moduleLessons.find((l) => !completedLessons.has(l.id));
+      setCurrentLesson(firstUncompleted || moduleLessons[0]);
     }
+    setShowOverview(false);
+    window.scrollTo(0, 0);
   };
 
   const handleBackFromLesson = () => {
@@ -286,7 +291,7 @@ const CoursePage = () => {
       <CourseOverview
         courseId={courseId!}
         courseTitle={courseTitle}
-        onSelectLesson={handleSelectFromOverview}
+        onSelectModule={handleSelectModule}
       />
     );
   }
