@@ -238,6 +238,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
       title: lessonTitle.trim(),
       description: lessonDesc.trim() || null,
       video_url: lessonVideo.trim(),
+      video_url_2: lessonVideo2.trim(),
       video_provider: lessonProvider,
       duration_minutes: lessonDuration ? parseInt(lessonDuration) : null,
       course_id: courseId,
