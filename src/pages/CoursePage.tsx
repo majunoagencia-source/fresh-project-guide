@@ -247,14 +247,19 @@ const CoursePage = () => {
     lessons.filter((l) => l.module_id === moduleId);
 
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [selectedModuleInfo, setSelectedModuleInfo] = useState<Module | null>(null);
 
   const handleSelectModule = (moduleId: string) => {
     setSelectedModuleId(moduleId);
+    const mod = modules.find(m => m.id === moduleId) || null;
+    setSelectedModuleInfo(mod);
     // Find lessons in this module and select the first one
     const moduleLessons = lessons.filter((l) => l.module_id === moduleId);
     if (moduleLessons.length > 0) {
       const firstUncompleted = moduleLessons.find((l) => !completedLessons.has(l.id));
       setCurrentLesson(firstUncompleted || moduleLessons[0]);
+    } else {
+      setCurrentLesson(null);
     }
     setShowOverview(false);
     window.scrollTo(0, 0);
