@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Layers, GripVertical } from "lucide-react";
+import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -96,6 +96,22 @@ const AdminCourses = ({ onManageModules }: Props) => {
   const [formImage, setFormImage] = useState("");
   const [formCategory, setFormCategory] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    const ext = file.name.split('.').pop();
+    const fileName = `${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
+    if (error) { toast.error("Erro ao enviar imagem"); setUploading(false); return; }
+    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
+    setFormImage(urlData.publicUrl);
+    setUploading(false);
+    toast.success("Imagem enviada!");
+  };
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -223,8 +239,17 @@ const AdminCourses = ({ onManageModules }: Props) => {
               <Textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" />
             </div>
             <div>
-              <Label>URL da Imagem de Capa</Label>
-              <Input value={formImage} onChange={(e) => setFormImage(e.target.value)} className="bg-muted/30 border-border" />
+              <Label>Imagem de Capa</Label>
+              {formImage && (
+                <img src={formImage} alt="Capa" className="w-full max-w-[200px] rounded-lg object-cover aspect-video mb-2" />
+              )}
+              <input type="file" accept="image/*" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                  <Upload className="h-3 w-3" /> {uploading ? "Enviando..." : "Enviar Imagem"}
+                </Button>
+              </div>
+              <Input value={formImage} onChange={(e) => setFormImage(e.target.value)} placeholder="Ou cole a URL aqui" className="bg-muted/30 border-border mt-2 text-xs" />
             </div>
             <div>
               <Label>Categoria</Label>

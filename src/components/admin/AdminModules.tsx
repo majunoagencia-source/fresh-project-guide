@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, Video, Download, Eye, X, ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, Video, Download, Eye, X, ImageIcon, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
@@ -125,6 +125,26 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [courseCover, setCourseCover] = useState("");
   const [editingCover, setEditingCover] = useState(false);
   const [coverInput, setCoverInput] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const coverFileRef = useRef<HTMLInputElement>(null);
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    const ext = file.name.split('.').pop();
+    const fileName = `${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
+    if (error) { toast.error("Erro ao enviar imagem"); setUploadingCover(false); return; }
+    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
+    const url = urlData.publicUrl;
+    await supabase.from("courses").update({ cover_image: url }).eq("id", courseId!);
+    setCourseCover(url);
+    setCoverInput(url);
+    setUploadingCover(false);
+    setEditingCover(false);
+    toast.success("Capa atualizada!");
+  };
   const [loading, setLoading] = useState(true);
 
   // Module form
@@ -334,7 +354,6 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         </div>
       </div>
 
-      {/* Cover Image */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
           <ImageIcon className="h-4 w-4" /> Imagem de Capa
@@ -342,25 +361,28 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         {courseCover && (
           <img src={courseCover} alt="Capa do curso" className="w-full max-w-xs rounded-lg object-cover aspect-video" />
         )}
-        {editingCover ? (
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
-              <Label>URL da imagem</Label>
-              <Input value={coverInput} onChange={(e) => setCoverInput(e.target.value)} placeholder="https://..." className="bg-muted/30 border-border" />
-            </div>
-            <Button size="sm" onClick={async () => {
-              await supabase.from("courses").update({ cover_image: coverInput.trim() || null }).eq("id", courseId!);
-              toast.success("Capa atualizada");
-              setCourseCover(coverInput.trim());
-              setEditingCover(false);
-            }}>Salvar</Button>
-            <Button size="sm" variant="outline" onClick={() => setEditingCover(false)}>Cancelar</Button>
-          </div>
-        ) : (
-          <Button size="sm" variant="outline" className="gap-2" onClick={() => { setCoverInput(courseCover); setEditingCover(true); }}>
-            <Pencil className="h-3 w-3" /> {courseCover ? "Alterar Capa" : "Adicionar Capa"}
+        <input type="file" accept="image/*" ref={coverFileRef} className="hidden" onChange={handleCoverUpload} />
+        <div className="flex gap-2 flex-wrap">
+          <Button size="sm" variant="outline" className="gap-2" onClick={() => coverFileRef.current?.click()} disabled={uploadingCover}>
+            <Upload className="h-3 w-3" /> {uploadingCover ? "Enviando..." : "Enviar do dispositivo"}
           </Button>
-        )}
+          {editingCover ? (
+            <>
+              <Input value={coverInput} onChange={(e) => setCoverInput(e.target.value)} placeholder="Ou cole a URL aqui" className="bg-muted/30 border-border flex-1 min-w-[200px]" />
+              <Button size="sm" onClick={async () => {
+                await supabase.from("courses").update({ cover_image: coverInput.trim() || null }).eq("id", courseId!);
+                toast.success("Capa atualizada");
+                setCourseCover(coverInput.trim());
+                setEditingCover(false);
+              }}>Salvar</Button>
+              <Button size="sm" variant="outline" onClick={() => setEditingCover(false)}>Cancelar</Button>
+            </>
+          ) : (
+            <Button size="sm" variant="outline" className="gap-2" onClick={() => { setCoverInput(courseCover); setEditingCover(true); }}>
+              <Pencil className="h-3 w-3" /> Colar URL
+            </Button>
+          )}
+        </div>
       </div>
 
       {loading ? (
