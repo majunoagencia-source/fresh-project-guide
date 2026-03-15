@@ -20,6 +20,7 @@ interface Module {
   title: string;
   sort_order: number;
   course_id: string;
+  cover_image: string | null;
 }
 
 interface Lesson {
