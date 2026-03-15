@@ -1,12 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
 
-import acessoArquivos from "@/assets/acesso-arquivos.webp";
 import kitAgenda from "@/assets/kit-agenda-crista.webp";
 import miniBiblia from "@/assets/kit-mini-biblia.webp";
 import florescer from "@/assets/colecao-florescer.webp";
@@ -16,7 +15,6 @@ import floralAzul from "@/assets/caixinha-floral-azul.webp";
 import rosasVermelhas from "@/assets/caixinha-rosas-vermelhas.webp";
 import conselhosPapai from "@/assets/conselhos-papai.webp";
 
-// Map lesson IDs to cover images
 const LESSON_COVERS: Record<string, string> = {
   "b1000000-0000-0000-0000-000000000001": kitAgenda,
   "b1000000-0000-0000-0000-000000000002": miniBiblia,
@@ -80,23 +78,48 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [completedLessons, setCompletedLessons] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   useEffect(() => {
     if (!courseId || !user) return;
-
     const load = async () => {
       const [lessonsRes, progressRes] = await Promise.all([
         supabase.from("lessons").select("id, title, description, position").eq("course_id", courseId).order("position"),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
       ]);
-
       setLessons(lessonsRes.data || []);
       setCompletedLessons(new Set((progressRes.data || []).map((p) => p.lesson_id)));
       setLoading(false);
     };
-
     load();
   }, [courseId, user]);
+
+  const updateScrollButtons = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 0);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  };
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateScrollButtons();
+    el.addEventListener("scroll", updateScrollButtons);
+    window.addEventListener("resize", updateScrollButtons);
+    return () => {
+      el.removeEventListener("scroll", updateScrollButtons);
+      window.removeEventListener("resize", updateScrollButtons);
+    };
+  }, [lessons]);
+
+  const scroll = (dir: "left" | "right") => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === "left" ? -300 : 300, behavior: "smooth" });
+  };
 
   const progressPercent = lessons.length > 0
     ? Math.round((completedLessons.size / lessons.length) * 100)
@@ -131,15 +154,6 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
         <Progress value={progressPercent} className="h-1 rounded-none" />
       </header>
 
-      {/* Banner */}
-      <div className="w-full">
-        <img
-          src={acessoArquivos}
-          alt={courseTitle}
-          className="w-full h-auto object-cover"
-        />
-      </div>
-
       {/* Vitrine de submódulos */}
       <main className="max-w-5xl mx-auto px-4 py-6 pb-28">
         <div className="flex items-center justify-between mb-5">
@@ -149,15 +163,32 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
           </span>
         </div>
 
-        {/* Mobile: grid 2 cols | Desktop: horizontal carousel single row */}
+        {/* Mobile: grid 2 cols */}
         <div className="md:hidden grid grid-cols-2 gap-3">
           {lessons.map((lesson) => (
             <LessonCard key={lesson.id} lesson={lesson} cover={LESSON_COVERS[lesson.id]} isCompleted={completedLessons.has(lesson.id)} onClick={() => onSelectLesson(lesson.id)} />
           ))}
         </div>
 
-        <div className="hidden md:block relative">
-          <div className="overflow-x-auto scrollbar-hide pb-2">
+        {/* Desktop: single-row carousel with arrow buttons */}
+        <div className="hidden md:block relative group/carousel">
+          {canScrollLeft && (
+            <button
+              onClick={() => scroll("left")}
+              className="absolute -left-2 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:bg-accent transition-colors"
+            >
+              <ChevronLeft className="h-5 w-5 text-foreground" />
+            </button>
+          )}
+          {canScrollRight && (
+            <button
+              onClick={() => scroll("right")}
+              className="absolute -right-2 top-1/2 -translate-y-1/2 z-10 h-10 w-10 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:bg-accent transition-colors"
+            >
+              <ChevronRight className="h-5 w-5 text-foreground" />
+            </button>
+          )}
+          <div ref={scrollRef} className="overflow-x-auto scrollbar-hide pb-2">
             <div className="flex gap-4" style={{ width: "max-content" }}>
               {lessons.map((lesson) => (
                 <div key={lesson.id} className="w-[220px] shrink-0">
