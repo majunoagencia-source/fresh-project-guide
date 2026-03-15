@@ -305,7 +305,7 @@ const CoursePage = () => {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
         <div className="flex items-center gap-3 px-4 py-3 max-w-7xl mx-auto">
-          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => navigate("/")}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => isArquivosCourse ? setShowOverview(true) : navigate("/")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
