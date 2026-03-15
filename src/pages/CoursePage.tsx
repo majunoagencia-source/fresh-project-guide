@@ -45,6 +45,8 @@ interface Lesson {
 interface Module {
   id: string;
   title: string;
+  description: string | null;
+  cover_image: string | null;
   sort_order: number;
 }
 
