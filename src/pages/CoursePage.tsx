@@ -121,9 +121,14 @@ const CoursePage = () => {
       setOpenModules(mIds);
 
       if (allLessons.length > 0) {
-        // Start with first uncompleted lesson or first lesson
-        const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
-        setCurrentLesson(firstUncompleted || allLessons[0]);
+        // If a specific lesson was selected from overview, use it
+        if (selectedLessonId) {
+          const selected = allLessons.find((l) => l.id === selectedLessonId);
+          setCurrentLesson(selected || allLessons[0]);
+        } else {
+          const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
+          setCurrentLesson(firstUncompleted || allLessons[0]);
+        }
       }
 
       setLoading(false);
