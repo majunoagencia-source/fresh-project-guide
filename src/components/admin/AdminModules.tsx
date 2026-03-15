@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, Video, Download, Eye, X, ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, Video, Download, Eye, X, ImageIcon, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
