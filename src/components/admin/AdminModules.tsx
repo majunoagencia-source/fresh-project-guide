@@ -160,11 +160,12 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const fetchData = async () => {
     if (!courseId) return;
     const [courseRes, modsRes, lessonsRes] = await Promise.all([
-      supabase.from("courses").select("title").eq("id", courseId).single(),
+      supabase.from("courses").select("title, cover_image").eq("id", courseId).single(),
       supabase.from("course_modules").select("*").eq("course_id", courseId).order("sort_order"),
       supabase.from("lessons").select("*").eq("course_id", courseId).is("module_id", null).order("position"),
     ]);
     setCourseTitle(courseRes.data?.title || "");
+    setCourseCover(courseRes.data?.cover_image || "");
     setModules(modsRes.data || []);
     setStandaloneLessons(lessonsRes.data || []);
     setLoading(false);
