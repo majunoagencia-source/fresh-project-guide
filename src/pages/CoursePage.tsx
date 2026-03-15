@@ -27,6 +27,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import CourseOverview from "@/components/CourseOverview";
+
+const COURSE_ARQUIVOS_ID = "a1000000-0000-0000-0000-000000000001";
 
 interface Lesson {
   id: string;
