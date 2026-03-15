@@ -115,7 +115,7 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
   useEffect(() => { fetchData(); }, [moduleId, courseId]);
 
   const openAdd = () => {
-    setEditing(null); setFormTitle(""); setFormDesc(""); setFormVideo(""); setFormProvider("youtube"); setFormDuration(""); setShowForm(true);
+    setEditing(null); setFormTitle(""); setFormDesc(""); setFormVideo(""); setFormVideo2(""); setFormProvider("youtube"); setFormDuration(""); setShowForm(true);
   };
   const openEdit = (lesson: Lesson) => {
     setEditing(lesson); setFormTitle(lesson.title); setFormDesc(lesson.description || ""); setFormVideo(lesson.video_url); setFormProvider(lesson.video_provider); setFormDuration(lesson.duration_minutes?.toString() || ""); setShowForm(true);
