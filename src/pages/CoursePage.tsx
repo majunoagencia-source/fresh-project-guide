@@ -68,6 +68,8 @@ const CoursePage = () => {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [showOverview, setShowOverview] = useState(true);
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
 
   const [courseTitle, setCourseTitle] = useState("");
   const [modules, setModules] = useState<Module[]>([]);
