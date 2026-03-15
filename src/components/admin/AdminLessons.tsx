@@ -236,7 +236,8 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
           <div className="space-y-4">
             <div><Label>Título *</Label><Input value={formTitle} onChange={(e) => setFormTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
             <div><Label>Descrição</Label><Textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" /></div>
-            <div><Label>URL do Vídeo</Label><Input value={formVideo} onChange={(e) => setFormVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 1</Label><Input value={formVideo} onChange={(e) => setFormVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 2 (opcional)</Label><Input value={formVideo2} onChange={(e) => setFormVideo2(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
             <div>
               <Label>Provedor</Label>
               <select value={formProvider} onChange={(e) => setFormProvider(e.target.value)} className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-sm text-foreground">
