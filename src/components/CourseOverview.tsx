@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
 
+import acessoArquivos from "@/assets/acesso-arquivos.webp";
 import kitAgenda from "@/assets/kit-agenda-crista.webp";
 import miniBiblia from "@/assets/kit-mini-biblia.webp";
 import florescer from "@/assets/colecao-florescer.webp";
@@ -33,6 +34,7 @@ const LESSON_COVERS: Record<string, string> = {
 interface Lesson {
   id: string;
   title: string;
+  description: string | null;
   position: number;
 }
 
@@ -54,7 +56,7 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
 
     const load = async () => {
       const [lessonsRes, progressRes] = await Promise.all([
-        supabase.from("lessons").select("id, title, position").eq("course_id", courseId).order("position"),
+        supabase.from("lessons").select("id, title, description, position").eq("course_id", courseId).order("position"),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
       ]);
 
@@ -99,10 +101,25 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
         <Progress value={progressPercent} className="h-1 rounded-none" />
       </header>
 
-      {/* Grid of lesson cards */}
-      <main className="max-w-5xl mx-auto px-4 py-6 pb-24">
-        <h2 className="text-lg font-bold text-foreground mb-5">Escolha um módulo</h2>
+      {/* Banner */}
+      <div className="w-full">
+        <img
+          src={acessoArquivos}
+          alt={courseTitle}
+          className="w-full h-auto object-cover"
+        />
+      </div>
 
+      {/* Vitrine de submódulos */}
+      <main className="max-w-5xl mx-auto px-4 py-6 pb-28">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-lg font-bold text-foreground">Escolha um módulo</h2>
+          <span className="text-xs text-muted-foreground">
+            {completedLessons.size}/{lessons.length} concluídos
+          </span>
+        </div>
+
+        {/* Horizontal scroll on mobile, grid on larger screens */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
           {lessons.map((lesson) => {
             const cover = LESSON_COVERS[lesson.id];
@@ -112,7 +129,7 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
               <button
                 key={lesson.id}
                 onClick={() => onSelectLesson(lesson.id)}
-                className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-200 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left"
+                className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left focus:outline-none focus:ring-2 focus:ring-primary/50"
               >
                 {/* Cover image */}
                 <div className="relative w-full overflow-hidden">
@@ -120,7 +137,7 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
                     <img
                       src={cover}
                       alt={lesson.title}
-                      className="w-full h-auto object-contain"
+                      className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105"
                       loading="lazy"
                     />
                   ) : (
@@ -135,14 +152,25 @@ const CourseOverview = ({ courseId, courseTitle, onSelectLesson }: CourseOvervie
                       <CheckCircle2 className="h-4 w-4 text-primary-foreground" />
                     </div>
                   )}
+
+                  {/* Hover overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 </div>
 
-                {/* Title */}
+                {/* Title + description */}
                 <div className="p-3">
                   <p className="text-xs sm:text-sm font-semibold text-foreground line-clamp-2 leading-tight">
                     {lesson.title}
                   </p>
+                  {lesson.description && (
+                    <p className="text-[10px] sm:text-xs text-muted-foreground line-clamp-1 mt-1">
+                      {lesson.description}
+                    </p>
+                  )}
                 </div>
+
+                {/* Bottom status bar */}
+                <div className={`h-1 w-full ${isCompleted ? "bg-primary" : "bg-border"}`} />
               </button>
             );
           })}
