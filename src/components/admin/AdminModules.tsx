@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, Video, Download } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, Video, Download, Eye, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
@@ -47,6 +47,7 @@ interface Props {
   onManageLessons: (moduleId: string) => void;
 }
 
+/* ── Sortable Module Row ── */
 const SortableModuleRow = ({
   mod, onEdit, onDelete, onLessons,
 }: {
@@ -78,10 +79,11 @@ const SortableModuleRow = ({
   );
 };
 
+/* ── Sortable Lesson Row ── */
 const SortableLessonRow = ({
-  lesson, onEdit, onDelete, onMaterials,
+  lesson, onEdit, onDelete, onPreview,
 }: {
-  lesson: Lesson; onEdit: () => void; onDelete: () => void; onMaterials: () => void;
+  lesson: Lesson; onEdit: () => void; onDelete: () => void; onPreview: () => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: lesson.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -100,8 +102,8 @@ const SortableLessonRow = ({
         </div>
       </div>
       <div className="flex gap-2 shrink-0">
-        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onMaterials}>
-          <Download className="h-3 w-3" /> Materiais
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onPreview} title="Visualizar">
+          <Eye className="h-3 w-3" />
         </Button>
         <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onEdit}>
           <Pencil className="h-3 w-3" />
@@ -114,6 +116,7 @@ const SortableLessonRow = ({
   );
 };
 
+/* ── Main Component ── */
 const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [modules, setModules] = useState<Module[]>([]);
   const [standaloneLessons, setStandaloneLessons] = useState<Lesson[]>([]);
@@ -126,7 +129,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [modFormTitle, setModFormTitle] = useState("");
   const [savingMod, setSavingMod] = useState(false);
 
-  // Lesson form (for standalone lessons)
+  // Lesson form (unified with materials)
   const [showLessonForm, setShowLessonForm] = useState(false);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [lessonTitle, setLessonTitle] = useState("");
@@ -136,12 +139,16 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [lessonDuration, setLessonDuration] = useState("");
   const [savingLesson, setSavingLesson] = useState(false);
 
-  // Materials
-  const [showMaterials, setShowMaterials] = useState(false);
-  const [materialsLessonId, setMaterialsLessonId] = useState<string | null>(null);
+  // Materials (inside lesson form)
   const [materials, setMaterials] = useState<Material[]>([]);
   const [matName, setMatName] = useState("");
   const [matUrl, setMatUrl] = useState("");
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
+
+  // Preview
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewLesson, setPreviewLesson] = useState<Lesson | null>(null);
+  const [previewMaterials, setPreviewMaterials] = useState<Material[]>([]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -159,6 +166,13 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   };
 
   useEffect(() => { fetchData(); }, [courseId]);
+
+  const fetchMaterials = async (lessonId: string) => {
+    setLoadingMaterials(true);
+    const { data } = await supabase.from("lesson_materials").select("id, file_name, file_url, lesson_id").eq("lesson_id", lessonId);
+    setMaterials(data || []);
+    setLoadingMaterials(false);
+  };
 
   // Module CRUD
   const openAddMod = () => { setEditingMod(null); setModFormTitle(""); setShowModForm(true); };
@@ -194,12 +208,24 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     toast.success("Ordem atualizada");
   };
 
-  // Standalone lesson CRUD
+  // Lesson CRUD (unified form with materials)
   const openAddLesson = () => {
-    setEditingLesson(null); setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonProvider("youtube"); setLessonDuration(""); setShowLessonForm(true);
+    setEditingLesson(null);
+    setLessonTitle(""); setLessonDesc(""); setLessonVideo(""); setLessonProvider("youtube"); setLessonDuration("");
+    setMaterials([]); setMatName(""); setMatUrl("");
+    setShowLessonForm(true);
   };
-  const openEditLesson = (lesson: Lesson) => {
-    setEditingLesson(lesson); setLessonTitle(lesson.title); setLessonDesc(lesson.description || ""); setLessonVideo(lesson.video_url); setLessonProvider(lesson.video_provider); setLessonDuration(lesson.duration_minutes?.toString() || ""); setShowLessonForm(true);
+
+  const openEditLesson = async (lesson: Lesson) => {
+    setEditingLesson(lesson);
+    setLessonTitle(lesson.title);
+    setLessonDesc(lesson.description || "");
+    setLessonVideo(lesson.video_url);
+    setLessonProvider(lesson.video_provider);
+    setLessonDuration(lesson.duration_minutes?.toString() || "");
+    setMatName(""); setMatUrl("");
+    setShowLessonForm(true);
+    await fetchMaterials(lesson.id);
   };
 
   const handleSaveLesson = async () => {
@@ -241,27 +267,40 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     toast.success("Ordem atualizada");
   };
 
-  // Materials
-  const openMaterials = async (lessonId: string) => {
-    setMaterialsLessonId(lessonId);
-    const { data } = await supabase.from("lesson_materials").select("id, file_name, file_url, lesson_id").eq("lesson_id", lessonId);
-    setMaterials(data || []);
-    setMatName(""); setMatUrl("");
-    setShowMaterials(true);
-  };
-
+  // Materials (inside lesson form)
   const addMaterial = async () => {
-    if (!matName.trim() || !matUrl.trim() || !materialsLessonId) { toast.error("Nome e URL são obrigatórios"); return; }
-    await supabase.from("lesson_materials").insert({ lesson_id: materialsLessonId, file_name: matName.trim(), file_url: matUrl.trim() });
+    if (!matName.trim() || !matUrl.trim() || !editingLesson) { toast.error("Nome e URL são obrigatórios"); return; }
+    await supabase.from("lesson_materials").insert({ lesson_id: editingLesson.id, file_name: matName.trim(), file_url: matUrl.trim() });
     toast.success("Material adicionado");
-    openMaterials(materialsLessonId);
+    setMatName(""); setMatUrl("");
+    await fetchMaterials(editingLesson.id);
   };
 
   const deleteMaterial = async (matId: string) => {
-    if (!materialsLessonId) return;
+    if (!editingLesson) return;
     await supabase.from("lesson_materials").delete().eq("id", matId);
     toast.success("Material removido");
-    openMaterials(materialsLessonId);
+    await fetchMaterials(editingLesson.id);
+  };
+
+  // Preview
+  const openPreview = async (lesson: Lesson) => {
+    setPreviewLesson(lesson);
+    const { data } = await supabase.from("lesson_materials").select("id, file_name, file_url, lesson_id").eq("lesson_id", lesson.id);
+    setPreviewMaterials(data || []);
+    setShowPreview(true);
+  };
+
+  const getEmbedUrl = (url: string, provider: string) => {
+    if (provider === "youtube") {
+      const match = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+    }
+    if (provider === "vimeo") {
+      const match = url.match(/vimeo\.com\/(\d+)/);
+      return match ? `https://player.vimeo.com/video/${match[1]}` : null;
+    }
+    return null;
   };
 
   if (!courseId) {
@@ -291,7 +330,6 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-card animate-pulse" />)}</div>
       ) : (
         <>
-          {/* Modules */}
           {modules.length > 0 && (
             <div className="space-y-3">
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Módulos</h2>
@@ -300,8 +338,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
                   <div className="space-y-3">
                     {modules.map((mod) => (
                       <SortableModuleRow
-                        key={mod.id}
-                        mod={mod}
+                        key={mod.id} mod={mod}
                         onEdit={() => openEditMod(mod)}
                         onDelete={() => handleDeleteMod(mod)}
                         onLessons={() => onManageLessons(mod.id)}
@@ -313,7 +350,6 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
             </div>
           )}
 
-          {/* Standalone Lessons */}
           {standaloneLessons.length > 0 && (
             <div className="space-y-3">
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
@@ -324,11 +360,10 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
                   <div className="space-y-3">
                     {standaloneLessons.map((lesson) => (
                       <SortableLessonRow
-                        key={lesson.id}
-                        lesson={lesson}
+                        key={lesson.id} lesson={lesson}
                         onEdit={() => openEditLesson(lesson)}
                         onDelete={() => handleDeleteLesson(lesson)}
-                        onMaterials={() => openMaterials(lesson.id)}
+                        onPreview={() => openPreview(lesson)}
                       />
                     ))}
                   </div>
@@ -357,11 +392,12 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         </DialogContent>
       </Dialog>
 
-      {/* Lesson Form Dialog */}
+      {/* Lesson Form Dialog (unified with Materials) */}
       <Dialog open={showLessonForm} onOpenChange={setShowLessonForm}>
-        <DialogContent className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="bg-card border-border max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="text-foreground">{editingLesson ? "Editar Aula" : "Criar Aula"}</DialogTitle></DialogHeader>
           <div className="space-y-4">
+            {/* Basic info */}
             <div><Label>Título *</Label><Input value={lessonTitle} onChange={(e) => setLessonTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
             <div><Label>Descrição</Label><Textarea value={lessonDesc} onChange={(e) => setLessonDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" /></div>
             <div><Label>URL do Vídeo</Label><Input value={lessonVideo} onChange={(e) => setLessonVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
@@ -374,7 +410,40 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
               </select>
             </div>
             <div><Label>Duração (minutos)</Label><Input value={lessonDuration} onChange={(e) => setLessonDuration(e.target.value)} type="number" className="bg-muted/30 border-border" /></div>
-            <div className="flex gap-2">
+
+            {/* Materials section (only when editing existing lesson) */}
+            {editingLesson && (
+              <div className="border-t border-border pt-4 space-y-3">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Download className="h-4 w-4" /> Materiais para Download
+                </h3>
+
+                {loadingMaterials ? (
+                  <p className="text-xs text-muted-foreground">Carregando...</p>
+                ) : materials.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhum material adicionado</p>
+                ) : (
+                  <div className="space-y-2 max-h-32 overflow-y-auto">
+                    {materials.map((mat) => (
+                      <div key={mat.id} className="flex items-center justify-between gap-2 p-2 bg-muted/30 rounded-lg">
+                        <span className="text-sm text-foreground truncate">{mat.file_name}</span>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive hover:text-destructive shrink-0" onClick={() => deleteMaterial(mat.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <Input value={matName} onChange={(e) => setMatName(e.target.value)} placeholder="Nome do arquivo" className="bg-muted/30 border-border flex-1" />
+                  <Input value={matUrl} onChange={(e) => setMatUrl(e.target.value)} placeholder="URL do arquivo" className="bg-muted/30 border-border flex-1" />
+                  <Button size="sm" onClick={addMaterial} className="shrink-0 gap-1"><Plus className="h-3 w-3" /> Add</Button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowLessonForm(false)}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSaveLesson} disabled={savingLesson}>{savingLesson ? "Salvando..." : "Salvar"}</Button>
             </div>
@@ -382,29 +451,53 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         </DialogContent>
       </Dialog>
 
-      {/* Materials Dialog */}
-      <Dialog open={showMaterials} onOpenChange={setShowMaterials}>
-        <DialogContent className="bg-card border-border max-w-md">
-          <DialogHeader><DialogTitle className="text-foreground">Materiais</DialogTitle></DialogHeader>
-          <div className="space-y-3 max-h-48 overflow-y-auto">
-            {materials.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum material</p>
-            ) : (
-              materials.map((mat) => (
-                <div key={mat.id} className="flex items-center justify-between gap-2 p-2 bg-muted/30 rounded-lg">
-                  <span className="text-sm text-foreground truncate">{mat.file_name}</span>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" onClick={() => deleteMaterial(mat.id)}>
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
+      {/* Preview Dialog */}
+      <Dialog open={showPreview} onOpenChange={setShowPreview}>
+        <DialogContent className="bg-card border-border max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="text-foreground flex items-center gap-2"><Eye className="h-5 w-5" /> Visualização da Aula</DialogTitle></DialogHeader>
+          {previewLesson && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold text-foreground">{previewLesson.title}</h2>
+
+              {previewLesson.video_url && (() => {
+                const embedUrl = getEmbedUrl(previewLesson.video_url, previewLesson.video_provider);
+                return embedUrl ? (
+                  <div className="aspect-video rounded-lg overflow-hidden bg-muted">
+                    <iframe src={embedUrl} className="w-full h-full" allowFullScreen allow="autoplay; encrypted-media" />
+                  </div>
+                ) : (
+                  <a href={previewLesson.video_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                    🎥 Abrir vídeo externamente
+                  </a>
+                );
+              })()}
+
+              {previewLesson.description && (
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Descrição</h3>
+                  <p className="text-sm text-foreground whitespace-pre-wrap">{previewLesson.description}</p>
                 </div>
-              ))
-            )}
-          </div>
-          <div className="space-y-2 border-t border-border pt-3">
-            <Input value={matName} onChange={(e) => setMatName(e.target.value)} placeholder="Nome do arquivo" className="bg-muted/30 border-border" />
-            <Input value={matUrl} onChange={(e) => setMatUrl(e.target.value)} placeholder="URL do arquivo" className="bg-muted/30 border-border" />
-            <Button onClick={addMaterial} className="w-full gap-2"><Plus className="h-4 w-4" /> Adicionar Material</Button>
-          </div>
+              )}
+
+              {previewLesson.duration_minutes && (
+                <p className="text-xs text-muted-foreground">⏱ Duração: {previewLesson.duration_minutes} minutos</p>
+              )}
+
+              {previewMaterials.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold text-muted-foreground mb-2">📎 Materiais</h3>
+                  <div className="space-y-2">
+                    {previewMaterials.map((mat) => (
+                      <a key={mat.id} href={mat.file_url} target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-2 p-2 bg-muted/30 rounded-lg text-sm text-primary hover:underline">
+                        <Download className="h-4 w-4" /> {mat.file_name}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
