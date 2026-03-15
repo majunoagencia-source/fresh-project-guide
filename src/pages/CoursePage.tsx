@@ -27,6 +27,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import CourseOverview from "@/components/CourseOverview";
+
+const COURSE_ARQUIVOS_ID = "a1000000-0000-0000-0000-000000000001";
 
 interface Lesson {
   id: string;
@@ -65,6 +68,8 @@ const CoursePage = () => {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [showOverview, setShowOverview] = useState(true);
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
 
   const [courseTitle, setCourseTitle] = useState("");
   const [modules, setModules] = useState<Module[]>([]);
@@ -116,9 +121,14 @@ const CoursePage = () => {
       setOpenModules(mIds);
 
       if (allLessons.length > 0) {
-        // Start with first uncompleted lesson or first lesson
-        const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
-        setCurrentLesson(firstUncompleted || allLessons[0]);
+        // If a specific lesson was selected from overview, use it
+        if (selectedLessonId) {
+          const selected = allLessons.find((l) => l.id === selectedLessonId);
+          setCurrentLesson(selected || allLessons[0]);
+        } else {
+          const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
+          setCurrentLesson(firstUncompleted || allLessons[0]);
+        }
       }
 
       setLoading(false);
@@ -254,6 +264,25 @@ const CoursePage = () => {
     );
   }
 
+  // Show overview grid for the Arquivos course
+  const isArquivosCourse = courseId === COURSE_ARQUIVOS_ID;
+  if (isArquivosCourse && showOverview) {
+    return (
+      <CourseOverview
+        courseId={courseId!}
+        courseTitle={courseTitle}
+        onSelectLesson={(lessonId) => {
+          const lesson = lessons.find((l) => l.id === lessonId);
+          if (lesson) {
+            setCurrentLesson(lesson);
+            setSelectedLessonId(lessonId);
+            setShowOverview(false);
+          }
+        }}
+      />
+    );
+  }
+
   if (!currentLesson) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
@@ -276,7 +305,7 @@ const CoursePage = () => {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
         <div className="flex items-center gap-3 px-4 py-3 max-w-7xl mx-auto">
-          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => navigate("/")}>
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => isArquivosCourse ? setShowOverview(true) : navigate("/")}>
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0">
