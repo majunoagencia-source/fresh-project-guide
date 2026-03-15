@@ -319,8 +319,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
           <p className="text-xs text-muted-foreground">Curso</p>
           <h1 className="text-2xl font-bold text-foreground">{courseTitle}</h1>
         </div>
-        <div className="ml-auto flex gap-2">
-          <Button onClick={openAddLesson} variant="outline" className="gap-2"><Plus className="h-4 w-4" /> Criar Aula</Button>
+        <div className="ml-auto">
           <Button onClick={openAddMod} className="gap-2"><Plus className="h-4 w-4" /> Criar Módulo</Button>
         </div>
       </div>
