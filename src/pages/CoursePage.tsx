@@ -303,8 +303,39 @@ const CoursePage = () => {
     );
   }
 
-  // --- NO LESSON FOUND ---
+  // --- NO LESSON FOUND (show module info for Arquivos, or generic for others) ---
   if (!currentLesson) {
+    if (isArquivosCourse && selectedModuleInfo) {
+      return (
+        <div className="min-h-screen bg-background">
+          <header className="sticky top-0 z-50 bg-card/90 backdrop-blur-xl border-b border-border">
+            <div className="flex items-center gap-3 px-4 py-3 max-w-3xl mx-auto">
+              <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={handleBackFromLesson}>
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div className="min-w-0">
+                <h1 className="text-sm font-semibold text-foreground truncate">{selectedModuleInfo.title}</h1>
+                <p className="text-xs text-muted-foreground">{courseTitle}</p>
+              </div>
+            </div>
+          </header>
+          <main className="max-w-3xl mx-auto px-4 py-6 pb-28 space-y-5">
+            {selectedModuleInfo.cover_image && (
+              <img src={selectedModuleInfo.cover_image} alt={selectedModuleInfo.title} className="w-full rounded-xl object-contain" />
+            )}
+            <h2 className="text-xl font-bold text-foreground">{selectedModuleInfo.title}</h2>
+            {selectedModuleInfo.description && (
+              <p className="text-sm text-muted-foreground leading-relaxed">{selectedModuleInfo.description}</p>
+            )}
+            <div className="bg-card border border-border rounded-xl p-6 text-center space-y-2">
+              <FileText className="h-10 w-10 text-primary/50 mx-auto" />
+              <p className="text-sm text-muted-foreground">As aulas deste módulo estão sendo preparadas.</p>
+              <p className="text-xs text-muted-foreground">Em breve o conteúdo estará disponível aqui.</p>
+            </div>
+          </main>
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground">Nenhuma aula encontrada neste curso.</p>
