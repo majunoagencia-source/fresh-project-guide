@@ -131,7 +131,6 @@ const SortableLessonRow = ({
 /* ── Main Component ── */
 const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [modules, setModules] = useState<Module[]>([]);
-  const [standaloneLessons, setStandaloneLessons] = useState<Lesson[]>([]);
   const [courseTitle, setCourseTitle] = useState("");
   const [courseCover, setCourseCover] = useState("");
   const [editingCover, setEditingCover] = useState(false);
