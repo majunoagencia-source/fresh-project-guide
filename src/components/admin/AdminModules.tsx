@@ -433,6 +433,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
                         onEdit={() => openEditMod(mod)}
                         onDelete={() => handleDeleteMod(mod)}
                         onLessons={() => onManageLessons(mod.id)}
+                        onUploadCover={() => triggerModCoverUpload(mod.id)}
                       />
                     ))}
                   </div>
