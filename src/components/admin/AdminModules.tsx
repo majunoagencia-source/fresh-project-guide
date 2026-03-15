@@ -417,6 +417,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         </div>
       </div>
 
+      <input type="file" accept="image/*" ref={modCoverFileRef} className="hidden" onChange={handleModCoverUpload} />
+
       {loading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-lg bg-card animate-pulse" />)}</div>
       ) : (
