@@ -163,6 +163,27 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [editingMod, setEditingMod] = useState<Module | null>(null);
   const [modFormTitle, setModFormTitle] = useState("");
   const [savingMod, setSavingMod] = useState(false);
+  const modCoverFileRef = useRef<HTMLInputElement>(null);
+  const [pendingModCoverId, setPendingModCoverId] = useState<string | null>(null);
+
+  const handleModCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !pendingModCoverId) return;
+    const ext = file.name.split('.').pop();
+    const fileName = `module-${pendingModCoverId}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
+    if (error) { toast.error("Erro ao enviar imagem"); return; }
+    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
+    await supabase.from("course_modules").update({ cover_image: urlData.publicUrl } as any).eq("id", pendingModCoverId);
+    toast.success("Capa do módulo atualizada!");
+    setPendingModCoverId(null);
+    fetchData();
+  };
+
+  const triggerModCoverUpload = (modId: string) => {
+    setPendingModCoverId(modId);
+    setTimeout(() => modCoverFileRef.current?.click(), 100);
+  };
 
   // Lesson form (unified with materials)
   const [showLessonForm, setShowLessonForm] = useState(false);
