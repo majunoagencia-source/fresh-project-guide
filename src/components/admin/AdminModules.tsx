@@ -464,18 +464,23 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
             <div className="space-y-4">
               <h2 className="text-xl font-bold text-foreground">{previewLesson.title}</h2>
 
-              {previewLesson.video_url && (() => {
-                const embedUrl = getEmbedUrl(previewLesson.video_url, previewLesson.video_provider);
-                return embedUrl ? (
-                  <div className="aspect-video rounded-lg overflow-hidden bg-muted">
-                    <iframe src={embedUrl} className="w-full h-full" allowFullScreen allow="autoplay; encrypted-media" />
+              {[previewLesson.video_url, (previewLesson as any).video_url_2].filter(Boolean).map((url, idx) => {
+                const embedUrl = getEmbedUrl(url, previewLesson.video_provider);
+                return (
+                  <div key={idx}>
+                    <p className="text-xs text-muted-foreground mb-1">Vídeo {idx + 1}</p>
+                    {embedUrl ? (
+                      <div className="aspect-video rounded-lg overflow-hidden bg-muted">
+                        <iframe src={embedUrl} className="w-full h-full" allowFullScreen allow="autoplay; encrypted-media" />
+                      </div>
+                    ) : (
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                        🎥 Abrir vídeo externamente
+                      </a>
+                    )}
                   </div>
-                ) : (
-                  <a href={previewLesson.video_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
-                    🎥 Abrir vídeo externamente
-                  </a>
                 );
-              })()}
+              })}
 
               {previewLesson.description && (
                 <div>
