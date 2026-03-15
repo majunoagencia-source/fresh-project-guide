@@ -382,30 +382,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
             </div>
           )}
 
-          {standaloneLessons.length > 0 && (
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                Aulas {modules.length > 0 ? "(sem módulo)" : ""}
-              </h2>
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEndLesson}>
-                <SortableContext items={standaloneLessons.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-                  <div className="space-y-3">
-                    {standaloneLessons.map((lesson) => (
-                      <SortableLessonRow
-                        key={lesson.id} lesson={lesson}
-                        onEdit={() => openEditLesson(lesson)}
-                        onDelete={() => handleDeleteLesson(lesson)}
-                        onPreview={() => openPreview(lesson)}
-                      />
-                    ))}
-                  </div>
-                </SortableContext>
-              </DndContext>
-            </div>
-          )}
-
-          {modules.length === 0 && standaloneLessons.length === 0 && (
-            <p className="text-center text-muted-foreground py-12">Nenhum módulo ou aula neste curso</p>
+          {modules.length === 0 && (
+            <p className="text-center text-muted-foreground py-12">Nenhum módulo neste curso</p>
           )}
         </>
       )}
