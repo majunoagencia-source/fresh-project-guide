@@ -2,6 +2,8 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, ImageIcon, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +18,7 @@ import { CSS } from "@dnd-kit/utilities";
 interface Module {
   id: string;
   title: string;
+  description: string | null;
   sort_order: number;
   course_id: string;
   cover_image: string | null;
@@ -27,7 +30,6 @@ interface Props {
   onManageLessons: (moduleId: string) => void;
 }
 
-/* ── Sortable Module Row ── */
 const SortableModuleRow = ({
   mod, onEdit, onDelete, onLessons, onUploadCover,
 }: {
@@ -37,8 +39,8 @@ const SortableModuleRow = ({
   const style = { transform: CSS.Transform.toString(transform), transition };
 
   return (
-    <div ref={setNodeRef} style={style} className="bg-card border border-border rounded-xl p-4 flex items-center gap-4">
-      <button {...attributes} {...listeners} className="cursor-grab text-muted-foreground hover:text-foreground">
+    <div ref={setNodeRef} style={style} className="bg-card border border-border rounded-xl p-3 sm:p-4 flex items-center gap-3 sm:gap-4">
+      <button {...attributes} {...listeners} className="cursor-grab text-muted-foreground hover:text-foreground touch-none">
         <GripVertical className="h-5 w-5" />
       </button>
       {mod.cover_image ? (
@@ -50,18 +52,21 @@ const SortableModuleRow = ({
       )}
       <div className="flex-1 min-w-0">
         <p className="font-medium text-foreground text-sm truncate">{mod.title}</p>
+        {mod.description && <p className="text-xs text-muted-foreground truncate mt-0.5">{mod.description}</p>}
       </div>
-      <div className="flex gap-2 shrink-0">
-        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onUploadCover} title="Enviar capa">
+      <div className="flex gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1 px-2 sm:px-3" onClick={onUploadCover} title="Enviar capa">
           <Upload className="h-3 w-3" />
+          <span className="hidden sm:inline">Capa</span>
         </Button>
-        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onLessons}>
-          <FileText className="h-3 w-3" /> Aulas
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1 px-2 sm:px-3" onClick={onLessons}>
+          <FileText className="h-3 w-3" />
+          <span className="hidden sm:inline">Aulas</span>
         </Button>
-        <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={onEdit}>
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1 px-2 sm:px-3" onClick={onEdit}>
           <Pencil className="h-3 w-3" />
         </Button>
-        <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive hover:text-destructive" onClick={onDelete}>
+        <Button size="sm" variant="ghost" className="h-8 text-xs text-destructive hover:text-destructive px-2" onClick={onDelete}>
           <Trash2 className="h-3 w-3" />
         </Button>
       </div>
@@ -69,7 +74,6 @@ const SortableModuleRow = ({
   );
 };
 
-/* ── Main Component ── */
 const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [modules, setModules] = useState<Module[]>([]);
   const [courseTitle, setCourseTitle] = useState("");
@@ -84,6 +88,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const [showModForm, setShowModForm] = useState(false);
   const [editingMod, setEditingMod] = useState<Module | null>(null);
   const [modFormTitle, setModFormTitle] = useState("");
+  const [modFormDesc, setModFormDesc] = useState("");
   const [savingMod, setSavingMod] = useState(false);
   const modCoverFileRef = useRef<HTMLInputElement>(null);
   const [pendingModCoverId, setPendingModCoverId] = useState<string | null>(null);
@@ -141,25 +146,25 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
 
   useEffect(() => { fetchData(); }, [courseId]);
 
-  // Module CRUD
-  const openAddMod = () => { setEditingMod(null); setModFormTitle(""); setShowModForm(true); };
-  const openEditMod = (mod: Module) => { setEditingMod(mod); setModFormTitle(mod.title); setShowModForm(true); };
+  const openAddMod = () => { setEditingMod(null); setModFormTitle(""); setModFormDesc(""); setShowModForm(true); };
+  const openEditMod = (mod: Module) => { setEditingMod(mod); setModFormTitle(mod.title); setModFormDesc(mod.description || ""); setShowModForm(true); };
 
   const handleSaveMod = async () => {
     if (!modFormTitle.trim() || !courseId) { toast.error("Título é obrigatório"); return; }
     setSavingMod(true);
     if (editingMod) {
-      await supabase.from("course_modules").update({ title: modFormTitle.trim() }).eq("id", editingMod.id);
+      await supabase.from("course_modules").update({ title: modFormTitle.trim(), description: modFormDesc.trim() || null } as any).eq("id", editingMod.id);
       toast.success("Módulo atualizado");
     } else {
-      await supabase.from("course_modules").insert({ title: modFormTitle.trim(), course_id: courseId, sort_order: modules.length });
+      await supabase.from("course_modules").insert({ title: modFormTitle.trim(), description: modFormDesc.trim() || null, course_id: courseId, sort_order: modules.length } as any);
       toast.success("Módulo criado");
     }
     setSavingMod(false); setShowModForm(false); fetchData();
   };
 
   const handleDeleteMod = async (mod: Module) => {
-    if (!confirm(`Remover módulo "${mod.title}"?`)) return;
+    if (!confirm(`Remover módulo "${mod.title}"? As aulas dentro dele também serão removidas.`)) return;
+    await supabase.from("lessons").delete().eq("module_id", mod.id);
     await supabase.from("course_modules").delete().eq("id", mod.id);
     toast.success("Módulo removido"); fetchData();
   };
@@ -185,18 +190,19 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex items-center gap-3 flex-wrap">
         <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-        <div>
+        <div className="min-w-0">
           <p className="text-xs text-muted-foreground">Curso</p>
-          <h1 className="text-2xl font-bold text-foreground">{courseTitle}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">{courseTitle}</h1>
         </div>
         <div className="ml-auto">
-          <Button onClick={openAddMod} className="gap-2"><Plus className="h-4 w-4" /> Criar Módulo</Button>
+          <Button onClick={openAddMod} className="gap-2"><Plus className="h-4 w-4" /> <span className="hidden sm:inline">Criar</span> Módulo</Button>
         </div>
       </div>
 
+      {/* Course cover */}
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
           <ImageIcon className="h-4 w-4" /> Imagem de Capa
@@ -207,11 +213,11 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         <input type="file" accept="image/*" ref={coverFileRef} className="hidden" onChange={handleCoverUpload} />
         <div className="flex gap-2 flex-wrap">
           <Button size="sm" variant="outline" className="gap-2" onClick={() => coverFileRef.current?.click()} disabled={uploadingCover}>
-            <Upload className="h-3 w-3" /> {uploadingCover ? "Enviando..." : "Enviar do dispositivo"}
+            <Upload className="h-3 w-3" /> {uploadingCover ? "Enviando..." : "Enviar imagem"}
           </Button>
           {editingCover ? (
             <>
-              <Input value={coverInput} onChange={(e) => setCoverInput(e.target.value)} placeholder="Ou cole a URL aqui" className="bg-muted/30 border-border flex-1 min-w-[200px]" />
+              <Input value={coverInput} onChange={(e) => setCoverInput(e.target.value)} placeholder="Cole a URL aqui" className="bg-muted/30 border-border flex-1 min-w-[200px]" />
               <Button size="sm" onClick={async () => {
                 await supabase.from("courses").update({ cover_image: coverInput.trim() || null }).eq("id", courseId!);
                 toast.success("Capa atualizada");
@@ -236,7 +242,7 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         <>
           {modules.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Módulos</h2>
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Módulos ({modules.length})</h2>
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEndMod}>
                 <SortableContext items={modules.map((m) => m.id)} strategy={verticalListSortingStrategy}>
                   <div className="space-y-3">
@@ -254,9 +260,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
               </DndContext>
             </div>
           )}
-
           {modules.length === 0 && (
-            <p className="text-center text-muted-foreground py-12">Nenhum módulo neste curso</p>
+            <p className="text-center text-muted-foreground py-12">Nenhum módulo neste curso. Clique em "Criar Módulo" para começar.</p>
           )}
         </>
       )}
@@ -266,7 +271,14 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         <DialogContent className="bg-card border-border max-w-md">
           <DialogHeader><DialogTitle className="text-foreground">{editingMod ? "Editar Módulo" : "Criar Módulo"}</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <div><label className="text-sm font-medium text-foreground">Título *</label><Input value={modFormTitle} onChange={(e) => setModFormTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
+            <div>
+              <Label className="text-sm font-medium text-foreground">Título *</Label>
+              <Input value={modFormTitle} onChange={(e) => setModFormTitle(e.target.value)} className="bg-muted/30 border-border" />
+            </div>
+            <div>
+              <Label className="text-sm font-medium text-foreground">Descrição</Label>
+              <Textarea value={modFormDesc} onChange={(e) => setModFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" placeholder="Descrição do módulo (opcional)" />
+            </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowModForm(false)}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSaveMod} disabled={savingMod}>{savingMod ? "Salvando..." : "Salvar"}</Button>
