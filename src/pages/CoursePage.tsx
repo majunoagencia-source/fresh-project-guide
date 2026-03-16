@@ -36,6 +36,7 @@ interface Lesson {
   description: string | null;
   video_url: string;
   video_url_2: string;
+  video_url_3: string;
   video_provider: string;
   duration_minutes: number | null;
   position: number;
