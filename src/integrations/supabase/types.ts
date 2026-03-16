@@ -14,6 +14,156 @@ export type Database = {
   }
   public: {
     Tables: {
+      calculator_hourly_config: {
+        Row: {
+          created_at: string
+          days_per_week: number | null
+          desired_salary: number | null
+          hours_per_day: number | null
+          id: string
+          manual_rate: number | null
+          user_id: string
+          weeks_per_month: number | null
+        }
+        Insert: {
+          created_at?: string
+          days_per_week?: number | null
+          desired_salary?: number | null
+          hours_per_day?: number | null
+          id?: string
+          manual_rate?: number | null
+          user_id: string
+          weeks_per_month?: number | null
+        }
+        Update: {
+          created_at?: string
+          days_per_week?: number | null
+          desired_salary?: number | null
+          hours_per_day?: number | null
+          id?: string
+          manual_rate?: number | null
+          user_id?: string
+          weeks_per_month?: number | null
+        }
+        Relationships: []
+      }
+      calculator_materials: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          price_paid: number
+          quantity_bought: number
+          unit: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          price_paid?: number
+          quantity_bought?: number
+          unit?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          price_paid?: number
+          quantity_bought?: number
+          unit?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      calculator_project_materials: {
+        Row: {
+          id: string
+          material_id: string
+          project_id: string
+          quantity_used: number
+        }
+        Insert: {
+          id?: string
+          material_id: string
+          project_id: string
+          quantity_used?: number
+        }
+        Update: {
+          id?: string
+          material_id?: string
+          project_id?: string
+          quantity_used?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calculator_project_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "calculator_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calculator_project_materials_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "calculator_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calculator_projects: {
+        Row: {
+          client_name: string | null
+          created_at: string
+          hourly_rate: number
+          id: string
+          name: string
+          other_costs: number
+          profit: number
+          profit_margin: number
+          suggested_price: number
+          time_minutes: number
+          total_cost: number
+          total_labor_cost: number
+          total_material_cost: number
+          user_id: string
+        }
+        Insert: {
+          client_name?: string | null
+          created_at?: string
+          hourly_rate?: number
+          id?: string
+          name: string
+          other_costs?: number
+          profit?: number
+          profit_margin?: number
+          suggested_price?: number
+          time_minutes?: number
+          total_cost?: number
+          total_labor_cost?: number
+          total_material_cost?: number
+          user_id: string
+        }
+        Update: {
+          client_name?: string | null
+          created_at?: string
+          hourly_rate?: number
+          id?: string
+          name?: string
+          other_costs?: number
+          profit?: number
+          profit_margin?: number
+          suggested_price?: number
+          time_minutes?: number
+          total_cost?: number
+          total_labor_cost?: number
+          total_material_cost?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       community_posts: {
         Row: {
           activity_type: string
