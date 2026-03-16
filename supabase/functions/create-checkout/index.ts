@@ -1,5 +1,4 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 const corsHeaders = {
@@ -25,8 +24,8 @@ serve(async (req) => {
   try {
     logStep("Function started");
 
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
+    const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+    if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
 
     const authHeader = req.headers.get("Authorization")!;
     const token = authHeader.replace("Bearer ", "");
@@ -35,30 +34,51 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { email: user.email });
 
-    const { priceId } = await req.json();
-    if (!priceId) throw new Error("priceId is required");
-    logStep("Price ID received", { priceId });
+    const { planKey } = await req.json();
+    if (!planKey) throw new Error("planKey is required");
+    logStep("Plan key received", { planKey });
 
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId;
-    if (customers.data.length > 0) {
-      customerId = customers.data[0].id;
-    }
-    logStep("Customer lookup", { customerId: customerId || "new" });
+    // Plan configuration
+    const plans: Record<string, { reason: string; amount: number; frequency: number; frequencyType: string }> = {
+      mensal: { reason: "CriArte - Plano Mensal", amount: 29.90, frequency: 1, frequencyType: "months" },
+      semestral: { reason: "CriArte - Plano Semestral", amount: 149.90, frequency: 6, frequencyType: "months" },
+      anual: { reason: "CriArte - Plano Anual", amount: 249.90, frequency: 12, frequencyType: "months" },
+    };
 
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      customer_email: customerId ? undefined : user.email,
-      line_items: [{ price: priceId, quantity: 1 }],
-      mode: "subscription",
-      success_url: `${req.headers.get("origin")}/?checkout=success`,
-      cancel_url: `${req.headers.get("origin")}/pricing?checkout=cancelled`,
+    const plan = plans[planKey];
+    if (!plan) throw new Error("Invalid plan key");
+
+    const origin = req.headers.get("origin") || "https://fresh-project-guide.lovable.app";
+
+    // Create a subscription (preapproval) directly without a plan
+    const response = await fetch("https://api.mercadopago.com/preapproval", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${mpToken}`,
+      },
+      body: JSON.stringify({
+        reason: plan.reason,
+        auto_recurring: {
+          frequency: plan.frequency,
+          frequency_type: "months",
+          transaction_amount: plan.amount,
+          currency_id: "BRL",
+        },
+        payer_email: user.email,
+        back_url: `${origin}/?checkout=success`,
+        status: "pending",
+      }),
     });
-    logStep("Checkout session created", { sessionId: session.id });
 
-    return new Response(JSON.stringify({ url: session.url }), {
+    const result = await response.json();
+    logStep("MP response", { status: response.status, id: result.id });
+
+    if (!response.ok) {
+      throw new Error(`Mercado Pago error [${response.status}]: ${JSON.stringify(result)}`);
+    }
+
+    return new Response(JSON.stringify({ url: result.init_point, subscriptionId: result.id }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });

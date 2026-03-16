@@ -39,7 +39,7 @@ const Pricing = () => {
     setLoadingPlan(planKey);
     try {
       const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId: PLANS[planKey].priceId },
+        body: { planKey },
       });
 
       if (error) throw error;
