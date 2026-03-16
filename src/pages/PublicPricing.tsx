@@ -205,10 +205,10 @@ const PublicPricing = () => {
               >
                 <Tag className="h-4 w-4 shrink-0" style={{ color: '#F48FB1' }} />
                 <div className="flex-1">
-                  <span className="text-sm font-medium" style={{ color: '#2A2A2A' }}>
+                  <span className="text-sm font-medium" style={{ color: '#F5F5F5' }}>
                     Cupom <span className="font-mono font-bold">{appliedCoupon.code}</span> aplicado
                   </span>
-                  <span className="text-xs block" style={{ color: '#666' }}>
+                  <span className="text-xs block" style={{ color: '#aaa' }}>
                     {appliedCoupon.discount_type === "percentage"
                       ? `${appliedCoupon.discount_value}% de desconto`
                       : `R$ ${appliedCoupon.discount_value.toFixed(2)} de desconto`}
