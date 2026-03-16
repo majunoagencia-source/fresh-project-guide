@@ -234,47 +234,84 @@ const AdminStudents = () => {
     setEnrollStudent(null);
   };
 
-  // Bulk update plans for all "aprovado" students matching filter
-  const handleBulkPlanUpdate = async () => {
-    if (!bulkPlanType) return;
+  // Bulk update/import
+  const handleBulkAction = async () => {
     setBulkProcessing(true);
 
-    // Parse emails from bulk text (one per line)
-    const emails = bulkText
+    const lines = bulkText
       .split("\n")
-      .map((l) => l.trim().toLowerCase())
+      .map((l) => l.trim())
       .filter((l) => l.includes("@"));
 
-    if (emails.length === 0) {
+    if (lines.length === 0) {
       toast.error("Cole os emails das alunas, um por linha");
       setBulkProcessing(false);
       return;
     }
 
-    const expiresAt = calcExpiration(bulkPlanType);
-    let updated = 0;
-    let notFound = 0;
+    if (bulkMode === "import") {
+      // Use edge function for bulk import (no rate limit)
+      const users = lines.map((line) => {
+        // Support format: email or email,name or email,name,plan
+        const parts = line.split(/[,;\t]/).map((p) => p.trim());
+        return {
+          email: parts[0],
+          name: parts[1] || undefined,
+          planType: parts[2] || bulkPlanType,
+        };
+      });
 
-    for (const email of emails) {
-      const { data, error } = await supabase
-        .from("profiles")
-        .update({
-          plan_type: bulkPlanType,
-          plan_expires_at: expiresAt,
-          status: "aprovado",
-          active: true,
-        })
-        .eq("email", email)
-        .select("id");
+      try {
+        const { data, error } = await supabase.functions.invoke("bulk-import-users", {
+          body: {
+            users,
+            defaultPassword: bulkDefaultPassword,
+            enrollCourseIds: bulkEnrollCourses,
+          },
+        });
 
-      if (data && data.length > 0) {
-        updated++;
-      } else {
-        notFound++;
+        if (error) throw error;
+
+        const msg = [];
+        if (data.created > 0) msg.push(`${data.created} criado(s)`);
+        if (data.updated > 0) msg.push(`${data.updated} atualizado(s)`);
+        if (data.errors?.length > 0) msg.push(`${data.errors.length} erro(s)`);
+
+        toast.success(msg.join(", "));
+
+        if (data.errors?.length > 0) {
+          console.warn("Bulk import errors:", data.errors);
+          toast.warning(`Erros: ${data.errors.slice(0, 3).join("; ")}${data.errors.length > 3 ? "..." : ""}`);
+        }
+      } catch (err: any) {
+        toast.error("Erro na importação: " + (err.message || "Tente novamente"));
       }
+    } else {
+      // Original bulk update (for existing users only)
+      const emails = lines.map((l) => l.split(/[,;\t]/)[0].trim().toLowerCase());
+      const expiresAt = calcExpiration(bulkPlanType);
+      let updated = 0;
+      let notFound = 0;
+
+      for (const email of emails) {
+        const { data } = await supabase
+          .from("profiles")
+          .update({
+            plan_type: bulkPlanType,
+            plan_expires_at: expiresAt,
+            status: "aprovado",
+            active: true,
+          })
+          .eq("email", email)
+          .select("id");
+
+        if (data && data.length > 0) updated++;
+        else notFound++;
+      }
+
+      toast.success(`${updated} atualizada(s). ${notFound > 0 ? `${notFound} não encontrada(s).` : ""}`);
     }
 
-    toast.success(`${updated} aluna(s) atualizada(s). ${notFound > 0 ? `${notFound} email(s) não encontrado(s).` : ""}`);
     setBulkProcessing(false);
     setShowBulkImport(false);
     setBulkText("");
