@@ -12,11 +12,11 @@ const logStep = (step: string, details?: any) => {
 };
 
 const calcExpiration = (planType: string): string | null => {
-  if (planType === "free" || planType === "vitalicio") return null;
   const now = new Date();
   if (planType === "mensal") now.setMonth(now.getMonth() + 1);
-  if (planType === "semestral") now.setMonth(now.getMonth() + 6);
-  if (planType === "anual") now.setFullYear(now.getFullYear() + 1);
+  else if (planType === "semestral") now.setMonth(now.getMonth() + 6);
+  else if (planType === "anual") now.setFullYear(now.getFullYear() + 1);
+  else return null;
   return now.toISOString();
 };
 

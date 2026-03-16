@@ -1,19 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import {
   Search, Plus, Check, Ban, BookOpen, Pencil, Trash2, Upload, Calendar,
+  KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff,
 } from "lucide-react";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Student {
   id: string;
@@ -38,11 +46,18 @@ const statusColors: Record<string, string> = {
 };
 
 const planLabels: Record<string, string> = {
-  free: "Gratuito",
   mensal: "Mensal",
   semestral: "Semestral",
   anual: "Anual",
-  vitalicio: "Vitalício",
+};
+
+const calcExpiration = (planType: string): string | null => {
+  const now = new Date();
+  if (planType === "mensal") now.setMonth(now.getMonth() + 1);
+  else if (planType === "semestral") now.setMonth(now.getMonth() + 6);
+  else if (planType === "anual") now.setFullYear(now.getFullYear() + 1);
+  else return null;
+  return now.toISOString();
 };
 
 const AdminStudents = () => {
@@ -51,6 +66,12 @@ const AdminStudents = () => {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [filterPlan, setFilterPlan] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterCourse, setFilterCourse] = useState("all");
+  const [courseEnrollments, setCourseEnrollments] = useState<Record<string, string[]>>({});
+
+  // Selection
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Add/Edit dialog
   const [showForm, setShowForm] = useState(false);
@@ -59,8 +80,10 @@ const AdminStudents = () => {
   const [formEmail, setFormEmail] = useState("");
   const [formPhone, setFormPhone] = useState("");
   const [formPassword, setFormPassword] = useState("");
-  const [formPlanType, setFormPlanType] = useState("free");
+  const [formPlanType, setFormPlanType] = useState("mensal");
   const [formPlanExpires, setFormPlanExpires] = useState("");
+  const [formStatus, setFormStatus] = useState("aprovado");
+  const [formEnrollCourses, setFormEnrollCourses] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   // Enrollment dialog
@@ -77,6 +100,17 @@ const AdminStudents = () => {
   const [bulkEnrollCourses, setBulkEnrollCourses] = useState<string[]>([]);
   const [bulkMode, setBulkMode] = useState<"update" | "import">("import");
 
+  // Bulk action dialogs
+  const [bulkActionDialog, setBulkActionDialog] = useState<string | null>(null);
+  const [bulkCourseId, setBulkCourseId] = useState("");
+  const [bulkPlanChange, setBulkPlanChange] = useState("mensal");
+  const [bulkActing, setBulkActing] = useState(false);
+
+  // Confirm dialogs
+  const [confirmDelete, setConfirmDelete] = useState<Student | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirmResetPassword, setConfirmResetPassword] = useState<Student | null>(null);
+
   const fetchStudents = async () => {
     const { data } = await supabase
       .from("profiles")
@@ -91,42 +125,121 @@ const AdminStudents = () => {
     setCourses(data || []);
   };
 
+  const fetchAllEnrollments = async () => {
+    const { data } = await supabase.from("enrollments").select("user_id, course_id");
+    const map: Record<string, string[]> = {};
+    (data || []).forEach((e) => {
+      if (!map[e.user_id]) map[e.user_id] = [];
+      map[e.user_id].push(e.course_id);
+    });
+    setCourseEnrollments(map);
+  };
+
   useEffect(() => {
     fetchStudents();
     fetchCourses();
+    fetchAllEnrollments();
   }, []);
 
+  const isExpired = (student: Student) => {
+    if (!student.plan_expires_at) return false;
+    return new Date(student.plan_expires_at) < new Date();
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "—";
+    return new Date(dateStr).toLocaleDateString("pt-BR");
+  };
+
+  const filtered = useMemo(() => {
+    return students.filter((u) => {
+      const matchesSearch =
+        u.name.toLowerCase().includes(search.toLowerCase()) ||
+        (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
+      const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
+      const matchesStatus = filterStatus === "all" || u.status === filterStatus;
+      const matchesCourse = filterCourse === "all" || (courseEnrollments[u.id] || []).includes(filterCourse);
+      return matchesSearch && matchesPlan && matchesStatus && matchesCourse;
+    });
+  }, [students, search, filterPlan, filterStatus, filterCourse, courseEnrollments]);
+
+  // Selection helpers
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filtered.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtered.map((s) => s.id)));
+    }
+  };
+
+  const selectedStudents = filtered.filter((s) => selectedIds.has(s.id));
+
+  // ── Individual actions ──
   const updateStatus = async (userId: string, status: string) => {
     const { error } = await supabase
       .from("profiles")
       .update({ status, active: status === "aprovado" })
       .eq("id", userId);
-    if (error) {
-      toast.error("Erro ao atualizar status");
-    } else {
-      toast.success(`Aluno ${status}`);
-      fetchStudents();
-    }
+    if (error) toast.error("Erro ao atualizar status");
+    else { toast.success(`Aluno ${status}`); fetchStudents(); }
   };
 
-  const deleteStudent = async (student: Student) => {
-    if (!confirm(`Remover aluno "${student.name}"? Essa ação não pode ser desfeita.`)) return;
-    const { error } = await supabase.from("profiles").delete().eq("id", student.id);
-    if (error) {
-      toast.error("Erro ao remover aluno. Pode ser necessário remover pelo Supabase.");
-    } else {
+  const handleResetPassword = async (student: Student) => {
+    if (!student.email) { toast.error("Aluno sem email"); return; }
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: { action: "reset_password", email: student.email },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success(`Email de redefinição enviado para ${student.email}`);
+    } catch (err: any) {
+      toast.error("Erro: " + (err.message || "Tente novamente"));
+    }
+    setConfirmResetPassword(null);
+  };
+
+  const handleDeleteStudent = async (student: Student) => {
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: { action: "delete_users", userIds: [student.id] },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       toast.success("Aluno removido");
       fetchStudents();
+    } catch (err: any) {
+      toast.error("Erro: " + (err.message || "Tente novamente"));
     }
+    setConfirmDelete(null);
   };
 
-  const calcExpiration = (planType: string): string | null => {
-    if (planType === "free" || planType === "vitalicio") return null;
-    const now = new Date();
-    if (planType === "mensal") now.setMonth(now.getMonth() + 1);
-    if (planType === "semestral") now.setMonth(now.getMonth() + 6);
-    if (planType === "anual") now.setFullYear(now.getFullYear() + 1);
-    return now.toISOString();
+  const updatePlan = async (student: Student, planType: string) => {
+    const expiresAt = calcExpiration(planType);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ plan_type: planType, plan_expires_at: expiresAt })
+      .eq("id", student.id);
+    if (error) toast.error("Erro ao atualizar plano");
+    else { toast.success(`Plano → ${planLabels[planType]}`); fetchStudents(); }
+  };
+
+  // ── Create / Edit ──
+  const openAddForm = () => {
+    setEditingStudent(null);
+    setFormName(""); setFormEmail(""); setFormPhone(""); setFormPassword("");
+    setFormPlanType("mensal"); setFormPlanExpires(""); setFormStatus("aprovado");
+    setFormEnrollCourses([]);
+    setShowForm(true);
   };
 
   const openEditForm = (student: Student) => {
@@ -135,34 +248,24 @@ const AdminStudents = () => {
     setFormEmail(student.email || "");
     setFormPhone(student.phone || "");
     setFormPassword("");
-    setFormPlanType(student.plan_type);
+    setFormPlanType(["mensal", "semestral", "anual"].includes(student.plan_type) ? student.plan_type : "mensal");
     setFormPlanExpires(student.plan_expires_at ? student.plan_expires_at.split("T")[0] : "");
-    setShowForm(true);
-  };
-
-  const openAddForm = () => {
-    setEditingStudent(null);
-    setFormName("");
-    setFormEmail("");
-    setFormPhone("");
-    setFormPassword("");
-    setFormPlanType("free");
-    setFormPlanExpires("");
+    setFormStatus(student.status);
+    setFormEnrollCourses(courseEnrollments[student.id] || []);
     setShowForm(true);
   };
 
   const handleSaveStudent = async () => {
-    if (!formName.trim()) {
-      toast.error("Nome é obrigatório");
-      return;
-    }
+    if (!formName.trim()) { toast.error("Nome é obrigatório"); return; }
     setSaving(true);
 
     if (editingStudent) {
       const updates: Record<string, any> = {
         name: formName.trim(),
         plan_type: formPlanType,
-        plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : null,
+        plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : calcExpiration(formPlanType),
+        status: formStatus,
+        active: formStatus === "aprovado",
       };
       if (formPhone) updates.phone = formPhone.trim();
       if (formEmail) updates.email = formEmail.trim();
@@ -171,44 +274,54 @@ const AdminStudents = () => {
       if (error) {
         toast.error("Erro ao atualizar aluno");
       } else {
+        // Update enrollments
+        await supabase.from("enrollments").delete().eq("user_id", editingStudent.id);
+        if (formEnrollCourses.length > 0) {
+          await supabase.from("enrollments").insert(
+            formEnrollCourses.map((cid) => ({ user_id: editingStudent.id, course_id: cid }))
+          );
+        }
         toast.success("Aluno atualizado");
         fetchStudents();
+        fetchAllEnrollments();
       }
     } else {
+      // Create new user via edge function
       if (!formEmail.trim() || !formPassword.trim()) {
         toast.error("Email e senha são obrigatórios para criar aluno");
         setSaving(false);
         return;
       }
-      toast.info("Para criar alunos manualmente, use o painel do Supabase Auth ou convide pelo email.");
+      try {
+        const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+          body: {
+            action: "create_user",
+            email: formEmail.trim(),
+            password: formPassword,
+            name: formName.trim(),
+            planType: formPlanType,
+            status: formStatus,
+            enrollCourseIds: formEnrollCourses,
+          },
+        });
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+        toast.success("Aluno criado com sucesso!");
+        fetchStudents();
+        fetchAllEnrollments();
+      } catch (err: any) {
+        toast.error("Erro ao criar: " + (err.message || "Tente novamente"));
+      }
     }
 
     setSaving(false);
     setShowForm(false);
   };
 
-  // Quick plan update
-  const updatePlan = async (student: Student, planType: string) => {
-    const expiresAt = calcExpiration(planType);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ plan_type: planType, plan_expires_at: expiresAt })
-      .eq("id", student.id);
-    if (error) {
-      toast.error("Erro ao atualizar plano");
-    } else {
-      toast.success(`Plano atualizado para ${planLabels[planType]}`);
-      fetchStudents();
-    }
-  };
-
-  // Enrollment management
+  // ── Enrollment dialog ──
   const openEnrollments = async (student: Student) => {
     setEnrollStudent(student);
-    const { data } = await supabase
-      .from("enrollments")
-      .select("course_id")
-      .eq("user_id", student.id);
+    const { data } = await supabase.from("enrollments").select("course_id").eq("user_id", student.id);
     setEnrollments((data || []).map((e) => e.course_id));
   };
 
@@ -223,25 +336,117 @@ const AdminStudents = () => {
     setSavingEnroll(true);
     await supabase.from("enrollments").delete().eq("user_id", enrollStudent.id);
     if (enrollments.length > 0) {
-      const rows = enrollments.map((course_id) => ({
-        user_id: enrollStudent.id,
-        course_id,
-      }));
-      await supabase.from("enrollments").insert(rows);
+      await supabase.from("enrollments").insert(
+        enrollments.map((course_id) => ({ user_id: enrollStudent.id, course_id }))
+      );
     }
     toast.success("Acessos atualizados");
     setSavingEnroll(false);
     setEnrollStudent(null);
+    fetchAllEnrollments();
   };
 
-  // Bulk update/import
+  // ── Bulk actions ──
+  const executeBulkAction = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkActing(true);
+    const ids = Array.from(selectedIds);
+
+    try {
+      switch (bulkActionDialog) {
+        case "block": {
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: { action: "bulk_update", userIds: ids, updates: { status: "bloqueado", active: false } },
+          });
+          if (error) throw error;
+          toast.success(`${data.updated} aluno(s) bloqueado(s)`);
+          break;
+        }
+        case "unblock": {
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: { action: "bulk_update", userIds: ids, updates: { status: "aprovado", active: true } },
+          });
+          if (error) throw error;
+          toast.success(`${data.updated} aluno(s) desbloqueado(s)`);
+          break;
+        }
+        case "change_plan": {
+          const exp = calcExpiration(bulkPlanChange);
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: { action: "bulk_update", userIds: ids, updates: { plan_type: bulkPlanChange, plan_expires_at: exp } },
+          });
+          if (error) throw error;
+          toast.success(`${data.updated} aluno(s) com plano atualizado`);
+          break;
+        }
+        case "add_course": {
+          if (!bulkCourseId) { toast.error("Selecione um curso"); setBulkActing(false); return; }
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: { action: "bulk_enroll", userIds: ids, courseId: bulkCourseId, remove: false },
+          });
+          if (error) throw error;
+          toast.success(`${data.success} aluno(s) matriculado(s)`);
+          fetchAllEnrollments();
+          break;
+        }
+        case "remove_course": {
+          if (!bulkCourseId) { toast.error("Selecione um curso"); setBulkActing(false); return; }
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: { action: "bulk_enroll", userIds: ids, courseId: bulkCourseId, remove: true },
+          });
+          if (error) throw error;
+          toast.success(`${data.success} aluno(s) removido(s) do curso`);
+          fetchAllEnrollments();
+          break;
+        }
+        case "reset_passwords": {
+          let success = 0, errors = 0;
+          for (const s of selectedStudents) {
+            if (!s.email) { errors++; continue; }
+            try {
+              const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+                body: { action: "reset_password", email: s.email },
+              });
+              if (error || data?.error) errors++;
+              else success++;
+            } catch { errors++; }
+          }
+          toast.success(`${success} email(s) enviado(s)${errors > 0 ? `, ${errors} erro(s)` : ""}`);
+          break;
+        }
+      }
+    } catch (err: any) {
+      toast.error("Erro: " + (err.message || "Tente novamente"));
+    }
+
+    setBulkActing(false);
+    setBulkActionDialog(null);
+    setBulkCourseId("");
+    setSelectedIds(new Set());
+    fetchStudents();
+  };
+
+  const handleBulkDelete = async () => {
+    setBulkActing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: { action: "delete_users", userIds: Array.from(selectedIds) },
+      });
+      if (error) throw error;
+      toast.success(`${data.deleted} aluno(s) removido(s)${data.errors?.length > 0 ? `, ${data.errors.length} erro(s)` : ""}`);
+    } catch (err: any) {
+      toast.error("Erro: " + (err.message || "Tente novamente"));
+    }
+    setBulkActing(false);
+    setConfirmBulkDelete(false);
+    setSelectedIds(new Set());
+    fetchStudents();
+  };
+
+  // ── Bulk import ──
   const handleBulkAction = async () => {
     setBulkProcessing(true);
-
-    const lines = bulkText
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.includes("@"));
+    const lines = bulkText.split("\n").map((l) => l.trim()).filter((l) => l.includes("@"));
 
     if (lines.length === 0) {
       toast.error("Cole os emails das alunas, um por linha");
@@ -250,105 +455,64 @@ const AdminStudents = () => {
     }
 
     if (bulkMode === "import") {
-      // Use edge function for bulk import (no rate limit)
       const users = lines.map((line) => {
-        // Support format: email or email,name or email,name,plan
         const parts = line.split(/[,;\t]/).map((p) => p.trim());
-        return {
-          email: parts[0],
-          name: parts[1] || undefined,
-          planType: parts[2] || bulkPlanType,
-        };
+        return { email: parts[0], name: parts[1] || undefined, planType: parts[2] || bulkPlanType };
       });
 
       try {
         const { data, error } = await supabase.functions.invoke("bulk-import-users", {
-          body: {
-            users,
-            defaultPassword: bulkDefaultPassword,
-            enrollCourseIds: bulkEnrollCourses,
-          },
+          body: { users, defaultPassword: bulkDefaultPassword, enrollCourseIds: bulkEnrollCourses },
         });
-
         if (error) throw error;
-
         const msg = [];
         if (data.created > 0) msg.push(`${data.created} criado(s)`);
         if (data.updated > 0) msg.push(`${data.updated} atualizado(s)`);
         if (data.errors?.length > 0) msg.push(`${data.errors.length} erro(s)`);
-
         toast.success(msg.join(", "));
-
         if (data.errors?.length > 0) {
-          console.warn("Bulk import errors:", data.errors);
           toast.warning(`Erros: ${data.errors.slice(0, 3).join("; ")}${data.errors.length > 3 ? "..." : ""}`);
         }
       } catch (err: any) {
         toast.error("Erro na importação: " + (err.message || "Tente novamente"));
       }
     } else {
-      // Original bulk update (for existing users only)
       const emails = lines.map((l) => l.split(/[,;\t]/)[0].trim().toLowerCase());
       const expiresAt = calcExpiration(bulkPlanType);
-      let updated = 0;
-      let notFound = 0;
+      let updated = 0, notFound = 0;
 
       for (const email of emails) {
         const { data } = await supabase
           .from("profiles")
-          .update({
-            plan_type: bulkPlanType,
-            plan_expires_at: expiresAt,
-            status: "aprovado",
-            active: true,
-          })
+          .update({ plan_type: bulkPlanType, plan_expires_at: expiresAt, status: "aprovado", active: true })
           .eq("email", email)
           .select("id");
-
         if (data && data.length > 0) updated++;
         else notFound++;
       }
-
-      toast.success(`${updated} atualizada(s). ${notFound > 0 ? `${notFound} não encontrada(s).` : ""}`);
+      toast.success(`${updated} atualizada(s).${notFound > 0 ? ` ${notFound} não encontrada(s).` : ""}`);
     }
 
     setBulkProcessing(false);
     setShowBulkImport(false);
     setBulkText("");
     fetchStudents();
+    fetchAllEnrollments();
   };
-
-  const isExpired = (student: Student) => {
-    if (!student.plan_expires_at) return false;
-    return new Date(student.plan_expires_at) < new Date();
-  };
-
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "—";
-    return new Date(dateStr).toLocaleDateString("pt-BR");
-  };
-
-  const filtered = students.filter((u) => {
-    const matchesSearch =
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      (u.email && u.email.toLowerCase().includes(search.toLowerCase())) ||
-      u.status.toLowerCase().includes(search.toLowerCase());
-    const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
-    return matchesSearch && matchesPlan;
-  });
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-4">
+      {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <h1 className="text-2xl font-bold text-foreground">Alunos</h1>
+        <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <Users className="h-6 w-6" /> Alunos
+        </h1>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowBulkImport(true)} className="gap-2">
-            <Upload className="h-4 w-4" />
-            Atualizar em Massa
+          <Button variant="outline" onClick={() => setShowBulkImport(true)} size="sm" className="gap-2">
+            <Upload className="h-4 w-4" /> Importar
           </Button>
-          <Button onClick={openAddForm} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Adicionar
+          <Button onClick={openAddForm} size="sm" className="gap-2">
+            <Plus className="h-4 w-4" /> Adicionar
           </Button>
         </div>
       </div>
@@ -369,31 +533,78 @@ const AdminStudents = () => {
         ))}
       </div>
 
-      {/* Search & Filter */}
+      {/* Search & Filters */}
       <div className="flex gap-3 flex-col sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por nome ou email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-card border-border h-11"
-          />
+          <Input placeholder="Buscar por nome ou email..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-card border-border h-10" />
         </div>
+        <Select value={filterStatus} onValueChange={setFilterStatus}>
+          <SelectTrigger className="w-full sm:w-36 bg-card border-border">
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos status</SelectItem>
+            <SelectItem value="pendente">Pendente</SelectItem>
+            <SelectItem value="aprovado">Aprovado</SelectItem>
+            <SelectItem value="bloqueado">Bloqueado</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={filterPlan} onValueChange={setFilterPlan}>
-          <SelectTrigger className="w-full sm:w-40 bg-card border-border">
+          <SelectTrigger className="w-full sm:w-36 bg-card border-border">
             <SelectValue placeholder="Plano" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos planos</SelectItem>
-            <SelectItem value="free">Gratuito</SelectItem>
             <SelectItem value="mensal">Mensal</SelectItem>
             <SelectItem value="semestral">Semestral</SelectItem>
             <SelectItem value="anual">Anual</SelectItem>
-            <SelectItem value="vitalicio">Vitalício</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterCourse} onValueChange={setFilterCourse}>
+          <SelectTrigger className="w-full sm:w-44 bg-card border-border">
+            <SelectValue placeholder="Curso" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos cursos</SelectItem>
+            {courses.map((c) => (
+              <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
+
+      {/* Bulk action bar */}
+      {selectedIds.size > 0 && (
+        <div className="bg-primary/10 border border-primary/20 rounded-lg p-3 flex items-center justify-between flex-wrap gap-2">
+          <span className="text-sm font-medium text-foreground">
+            {selectedIds.size} aluno(s) selecionado(s)
+          </span>
+          <div className="flex gap-2 flex-wrap">
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkActionDialog("block")}>
+              <Ban className="h-3 w-3" /> Bloquear
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkActionDialog("unblock")}>
+              <ShieldOff className="h-3 w-3" /> Desbloquear
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkActionDialog("change_plan")}>
+              <Shield className="h-3 w-3" /> Alterar Plano
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkActionDialog("add_course")}>
+              <BookOpen className="h-3 w-3" /> Adicionar Curso
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkActionDialog("remove_course")}>
+              <BookOpen className="h-3 w-3" /> Remover Curso
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkActionDialog("reset_passwords")}>
+              <KeyRound className="h-3 w-3" /> Redefinir Senhas
+            </Button>
+            <Button size="sm" variant="destructive" className="h-8 text-xs gap-1" onClick={() => setConfirmBulkDelete(true)}>
+              <Trash2 className="h-3 w-3" /> Excluir
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Student List */}
       {loading ? (
@@ -401,16 +612,31 @@ const AdminStudents = () => {
           {[1, 2, 3].map((i) => <div key={i} className="h-20 rounded-lg bg-card animate-pulse" />)}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
+          {/* Select all header */}
+          {filtered.length > 0 && (
+            <div className="flex items-center gap-3 px-4 py-2">
+              <Checkbox
+                checked={selectedIds.size === filtered.length && filtered.length > 0}
+                onCheckedChange={toggleSelectAll}
+              />
+              <span className="text-xs text-muted-foreground">Selecionar todos ({filtered.length})</span>
+            </div>
+          )}
+
           {filtered.map((student) => (
-            <div key={student.id} className={`bg-card border rounded-xl p-4 ${isExpired(student) ? "border-orange-500/40" : "border-border"}`}>
-              <div className="flex items-start justify-between gap-3">
+            <div key={student.id} className={`bg-card border rounded-xl p-4 transition-colors ${isExpired(student) ? "border-orange-500/40" : selectedIds.has(student.id) ? "border-primary/50 bg-primary/5" : "border-border"}`}>
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  checked={selectedIds.has(student.id)}
+                  onCheckedChange={() => toggleSelect(student.id)}
+                  className="mt-1"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-foreground text-sm truncate">{student.name}</p>
                   {student.email && <p className="text-xs text-muted-foreground truncate">{student.email}</p>}
-                  {student.phone && <p className="text-xs text-muted-foreground">{student.phone}</p>}
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${statusColors[student.status] || ""}`}>
+                    <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${statusColors[student.status] || "bg-muted text-muted-foreground"}`}>
                       {student.status}
                     </span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary">
@@ -424,38 +650,39 @@ const AdminStudents = () => {
                     )}
                   </div>
                 </div>
-                {/* Quick plan change */}
-                <Select value={student.plan_type} onValueChange={(v) => updatePlan(student, v)}>
+                {/* Quick plan */}
+                <Select value={["mensal", "semestral", "anual"].includes(student.plan_type) ? student.plan_type : "mensal"} onValueChange={(v) => updatePlan(student, v)}>
                   <SelectTrigger className="w-28 h-8 text-xs bg-muted/30 border-border">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="free">Gratuito</SelectItem>
                     <SelectItem value="mensal">Mensal</SelectItem>
                     <SelectItem value="semestral">Semestral</SelectItem>
                     <SelectItem value="anual">Anual</SelectItem>
-                    <SelectItem value="vitalicio">Vitalício</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex flex-wrap gap-2 mt-3">
+              <div className="flex flex-wrap gap-2 mt-3 ml-7">
                 {student.status !== "aprovado" && (
-                  <Button size="sm" className="h-8 text-xs gap-1" onClick={() => updateStatus(student.id, "aprovado")}>
+                  <Button size="sm" className="h-7 text-xs gap-1" onClick={() => updateStatus(student.id, "aprovado")}>
                     <Check className="h-3 w-3" /> Aprovar
                   </Button>
                 )}
                 {student.status !== "bloqueado" && (
-                  <Button size="sm" variant="destructive" className="h-8 text-xs gap-1" onClick={() => updateStatus(student.id, "bloqueado")}>
+                  <Button size="sm" variant="destructive" className="h-7 text-xs gap-1" onClick={() => updateStatus(student.id, "bloqueado")}>
                     <Ban className="h-3 w-3" /> Bloquear
                   </Button>
                 )}
-                <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => openEnrollments(student)}>
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openEnrollments(student)}>
                   <BookOpen className="h-3 w-3" /> Cursos
                 </Button>
-                <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => openEditForm(student)}>
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openEditForm(student)}>
                   <Pencil className="h-3 w-3" /> Editar
                 </Button>
-                <Button size="sm" variant="ghost" className="h-8 text-xs gap-1 text-destructive hover:text-destructive" onClick={() => deleteStudent(student)}>
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setConfirmResetPassword(student)}>
+                  <KeyRound className="h-3 w-3" /> Redefinir Senha
+                </Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(student)}>
                   <Trash2 className="h-3 w-3" /> Remover
                 </Button>
               </div>
@@ -467,9 +694,9 @@ const AdminStudents = () => {
         </div>
       )}
 
-      {/* Add/Edit Dialog */}
+      {/* ── Add/Edit Dialog ── */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="bg-card border-border max-w-md">
+        <DialogContent className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-foreground">
               {editingStudent ? "Editar Aluno" : "Adicionar Aluno"}
@@ -481,9 +708,15 @@ const AdminStudents = () => {
               <Input value={formName} onChange={(e) => setFormName(e.target.value)} className="bg-muted/30 border-border" />
             </div>
             <div>
-              <Label>Email *</Label>
-              <Input value={formEmail} onChange={(e) => setFormEmail(e.target.value)} type="email" className="bg-muted/30 border-border" />
+              <Label>Email {!editingStudent && "*"}</Label>
+              <Input value={formEmail} onChange={(e) => setFormEmail(e.target.value)} type="email" className="bg-muted/30 border-border" disabled={!!editingStudent} />
             </div>
+            {!editingStudent && (
+              <div>
+                <Label>Senha *</Label>
+                <Input value={formPassword} onChange={(e) => setFormPassword(e.target.value)} type="password" className="bg-muted/30 border-border" placeholder="Mínimo 6 caracteres" />
+              </div>
+            )}
             <div>
               <Label>Telefone</Label>
               <Input value={formPhone} onChange={(e) => setFormPhone(e.target.value)} className="bg-muted/30 border-border" />
@@ -493,40 +726,53 @@ const AdminStudents = () => {
                 <Label>Plano</Label>
                 <Select value={formPlanType} onValueChange={(v) => {
                   setFormPlanType(v);
-                  if (v !== "free" && v !== "vitalicio" && !formPlanExpires) {
+                  if (!formPlanExpires) {
                     const exp = calcExpiration(v);
                     if (exp) setFormPlanExpires(exp.split("T")[0]);
                   }
                 }}>
-                  <SelectTrigger className="bg-muted/30 border-border">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="free">Gratuito</SelectItem>
                     <SelectItem value="mensal">Mensal</SelectItem>
                     <SelectItem value="semestral">Semestral</SelectItem>
                     <SelectItem value="anual">Anual</SelectItem>
-                    <SelectItem value="vitalicio">Vitalício</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div>
                 <Label>Expira em</Label>
-                <Input
-                  type="date"
-                  value={formPlanExpires}
-                  onChange={(e) => setFormPlanExpires(e.target.value)}
-                  className="bg-muted/30 border-border"
-                  disabled={formPlanType === "free" || formPlanType === "vitalicio"}
-                />
+                <Input type="date" value={formPlanExpires} onChange={(e) => setFormPlanExpires(e.target.value)} className="bg-muted/30 border-border" />
               </div>
             </div>
-            {!editingStudent && (
-              <div>
-                <Label>Senha *</Label>
-                <Input value={formPassword} onChange={(e) => setFormPassword(e.target.value)} type="password" className="bg-muted/30 border-border" />
+            <div>
+              <Label>Status</Label>
+              <Select value={formStatus} onValueChange={setFormStatus}>
+                <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="aprovado">Aprovado</SelectItem>
+                  <SelectItem value="pendente">Pendente</SelectItem>
+                  <SelectItem value="bloqueado">Bloqueado</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Cursos</Label>
+              <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
+                {courses.map((course) => (
+                  <label key={course.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox
+                      checked={formEnrollCourses.includes(course.id)}
+                      onCheckedChange={() =>
+                        setFormEnrollCourses((prev) =>
+                          prev.includes(course.id) ? prev.filter((id) => id !== course.id) : [...prev, course.id]
+                        )
+                      }
+                    />
+                    {course.title}
+                  </label>
+                ))}
               </div>
-            )}
+            </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowForm(false)}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSaveStudent} disabled={saving}>
@@ -537,13 +783,11 @@ const AdminStudents = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Enrollment Dialog */}
+      {/* ── Enrollment Dialog ── */}
       <Dialog open={!!enrollStudent} onOpenChange={() => setEnrollStudent(null)}>
         <DialogContent className="bg-card border-border max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-foreground">
-              Cursos de {enrollStudent?.name}
-            </DialogTitle>
+            <DialogTitle className="text-foreground">Cursos de {enrollStudent?.name}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 max-h-64 overflow-y-auto">
             {courses.length === 0 ? (
@@ -551,10 +795,7 @@ const AdminStudents = () => {
             ) : (
               courses.map((course) => (
                 <label key={course.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-muted/50 cursor-pointer">
-                  <Checkbox
-                    checked={enrollments.includes(course.id)}
-                    onCheckedChange={() => toggleEnrollment(course.id)}
-                  />
+                  <Checkbox checked={enrollments.includes(course.id)} onCheckedChange={() => toggleEnrollment(course.id)} />
                   <span className="text-sm text-foreground">{course.title}</span>
                 </label>
               ))
@@ -569,82 +810,47 @@ const AdminStudents = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Bulk Import Dialog */}
+      {/* ── Bulk Import Dialog ── */}
       <Dialog open={showBulkImport} onOpenChange={setShowBulkImport}>
         <DialogContent className="bg-card border-border max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-foreground">Importar / Atualizar Alunos em Massa</DialogTitle>
+            <DialogTitle className="text-foreground">Importar / Atualizar em Massa</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            {/* Mode selector */}
             <div className="flex gap-2">
-              <Button
-                variant={bulkMode === "import" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setBulkMode("import")}
-                className="flex-1"
-              >
-                <Upload className="h-4 w-4 mr-1" />
-                Importar Novos
+              <Button variant={bulkMode === "import" ? "default" : "outline"} size="sm" onClick={() => setBulkMode("import")} className="flex-1">
+                <Upload className="h-4 w-4 mr-1" /> Importar Novos
               </Button>
-              <Button
-                variant={bulkMode === "update" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setBulkMode("update")}
-                className="flex-1"
-              >
-                <Pencil className="h-4 w-4 mr-1" />
-                Atualizar Existentes
+              <Button variant={bulkMode === "update" ? "default" : "outline"} size="sm" onClick={() => setBulkMode("update")} className="flex-1">
+                <Pencil className="h-4 w-4 mr-1" /> Atualizar Existentes
               </Button>
             </div>
-
             <p className="text-sm text-muted-foreground">
-              {bulkMode === "import"
-                ? "Cria contas novas para emails que não existem e atualiza os que já existem. Sem limite de quantidade!"
-                : "Atualiza o plano de alunas já cadastradas."}
+              {bulkMode === "import" ? "Cria contas novas e atualiza existentes." : "Atualiza plano de alunas já cadastradas."}
             </p>
-
             <div>
-              <Label>Tipo de Plano</Label>
+              <Label>Plano</Label>
               <Select value={bulkPlanType} onValueChange={setBulkPlanType}>
-                <SelectTrigger className="bg-muted/30 border-border">
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="mensal">Mensal (30 dias)</SelectItem>
-                  <SelectItem value="semestral">Semestral (6 meses)</SelectItem>
-                  <SelectItem value="anual">Anual (12 meses)</SelectItem>
-                  <SelectItem value="vitalicio">Vitalício (sem expiração)</SelectItem>
+                  <SelectItem value="mensal">Mensal</SelectItem>
+                  <SelectItem value="semestral">Semestral</SelectItem>
+                  <SelectItem value="anual">Anual</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-
             {bulkMode === "import" && (
               <>
                 <div>
                   <Label>Senha padrão</Label>
-                  <Input
-                    value={bulkDefaultPassword}
-                    onChange={(e) => setBulkDefaultPassword(e.target.value)}
-                    className="bg-muted/30 border-border"
-                    placeholder="Senha para novos usuários"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">Todos os novos usuários receberão esta senha. Podem alterar depois.</p>
+                  <Input value={bulkDefaultPassword} onChange={(e) => setBulkDefaultPassword(e.target.value)} className="bg-muted/30 border-border" />
                 </div>
-
                 <div>
                   <Label>Matricular nos cursos</Label>
                   <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
                     {courses.map((course) => (
                       <label key={course.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                        <Checkbox
-                          checked={bulkEnrollCourses.includes(course.id)}
-                          onCheckedChange={() =>
-                            setBulkEnrollCourses((prev) =>
-                              prev.includes(course.id) ? prev.filter((id) => id !== course.id) : [...prev, course.id]
-                            )
-                          }
-                        />
+                        <Checkbox checked={bulkEnrollCourses.includes(course.id)} onCheckedChange={() => setBulkEnrollCourses((prev) => prev.includes(course.id) ? prev.filter((id) => id !== course.id) : [...prev, course.id])} />
                         {course.title}
                       </label>
                     ))}
@@ -652,33 +858,135 @@ const AdminStudents = () => {
                 </div>
               </>
             )}
-
             <div>
               <Label>Emails (um por linha)</Label>
               <textarea
-                value={bulkText}
-                onChange={(e) => setBulkText(e.target.value)}
-                placeholder={bulkMode === "import"
-                  ? "aluna1@email.com\naluna2@email.com, Maria\naluna3@email.com, Ana, anual"
-                  : "aluna1@email.com\naluna2@email.com"}
-                className="w-full min-h-[200px] p-3 rounded-lg bg-muted/30 border border-border text-sm text-foreground resize-y"
+                value={bulkText} onChange={(e) => setBulkText(e.target.value)}
+                placeholder={bulkMode === "import" ? "aluna1@email.com\naluna2@email.com, Maria" : "aluna1@email.com"}
+                className="w-full min-h-[160px] p-3 rounded-lg bg-muted/30 border border-border text-sm text-foreground resize-y"
                 disabled={bulkProcessing}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {bulkText.split("\n").filter((l) => l.trim().includes("@")).length} email(s) detectado(s)
-                {bulkMode === "import" && " • Formato: email ou email,nome ou email,nome,plano"}
               </p>
             </div>
-
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowBulkImport(false)}>Cancelar</Button>
               <Button className="flex-1" onClick={handleBulkAction} disabled={bulkProcessing}>
-                {bulkProcessing ? "Processando..." : bulkMode === "import" ? "Importar Todos" : "Atualizar Todos"}
+                {bulkProcessing ? "Processando..." : bulkMode === "import" ? "Importar" : "Atualizar"}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ── Bulk Action Dialogs ── */}
+      <Dialog open={!!bulkActionDialog && bulkActionDialog !== "block" && bulkActionDialog !== "unblock" && bulkActionDialog !== "reset_passwords"} onOpenChange={() => setBulkActionDialog(null)}>
+        <DialogContent className="bg-card border-border max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">
+              {bulkActionDialog === "change_plan" && "Alterar Plano em Massa"}
+              {bulkActionDialog === "add_course" && "Adicionar Curso em Massa"}
+              {bulkActionDialog === "remove_course" && "Remover Curso em Massa"}
+            </DialogTitle>
+            <DialogDescription>{selectedIds.size} aluno(s) selecionado(s)</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {bulkActionDialog === "change_plan" && (
+              <Select value={bulkPlanChange} onValueChange={setBulkPlanChange}>
+                <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mensal">Mensal</SelectItem>
+                  <SelectItem value="semestral">Semestral</SelectItem>
+                  <SelectItem value="anual">Anual</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            {(bulkActionDialog === "add_course" || bulkActionDialog === "remove_course") && (
+              <Select value={bulkCourseId} onValueChange={setBulkCourseId}>
+                <SelectTrigger className="bg-muted/30 border-border"><SelectValue placeholder="Selecione o curso" /></SelectTrigger>
+                <SelectContent>
+                  {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setBulkActionDialog(null)}>Cancelar</Button>
+              <Button className="flex-1" onClick={executeBulkAction} disabled={bulkActing}>
+                {bulkActing ? "Processando..." : "Confirmar"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Simple bulk confirm dialogs */}
+      <AlertDialog open={bulkActionDialog === "block" || bulkActionDialog === "unblock" || bulkActionDialog === "reset_passwords"} onOpenChange={() => setBulkActionDialog(null)}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {bulkActionDialog === "block" && `Bloquear ${selectedIds.size} aluno(s)?`}
+              {bulkActionDialog === "unblock" && `Desbloquear ${selectedIds.size} aluno(s)?`}
+              {bulkActionDialog === "reset_passwords" && `Enviar redefinição de senha para ${selectedIds.size} aluno(s)?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>Essa ação será aplicada aos alunos selecionados.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={executeBulkAction} disabled={bulkActing}>
+              {bulkActing ? "Processando..." : "Confirmar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ── Confirm delete single ── */}
+      <AlertDialog open={!!confirmDelete} onOpenChange={() => setConfirmDelete(null)}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover aluno "{confirmDelete?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>Essa ação é irreversível. O aluno será removido do sistema completamente.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => confirmDelete && handleDeleteStudent(confirmDelete)}>
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ── Confirm bulk delete ── */}
+      <AlertDialog open={confirmBulkDelete} onOpenChange={setConfirmBulkDelete}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir {selectedIds.size} aluno(s)?</AlertDialogTitle>
+            <AlertDialogDescription>Essa ação é IRREVERSÍVEL. Todos os dados dos alunos selecionados serão removidos permanentemente.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={handleBulkDelete} disabled={bulkActing}>
+              {bulkActing ? "Removendo..." : "Excluir Todos"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ── Confirm reset password ── */}
+      <AlertDialog open={!!confirmResetPassword} onOpenChange={() => setConfirmResetPassword(null)}>
+        <AlertDialogContent className="bg-card border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Redefinir senha?</AlertDialogTitle>
+            <AlertDialogDescription>Será enviado um email de redefinição de senha para {confirmResetPassword?.email}.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => confirmResetPassword && handleResetPassword(confirmResetPassword)}>
+              Enviar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
