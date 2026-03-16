@@ -16,6 +16,14 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Only accept POST requests (MP sends webhooks via POST)
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ ok: true, message: "Webhook endpoint active. Use POST." }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 200,
+    });
+  }
+
   const supabaseClient = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",

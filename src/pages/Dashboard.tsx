@@ -41,13 +41,32 @@ const Dashboard = () => {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
-  // Handle checkout return
+  // Handle checkout return with polling
   useEffect(() => {
-    if (searchParams.get("checkout") === "success") {
-      toast.success("Pagamento iniciado! Seu acesso será liberado em breve.");
-      checkSubscription();
-    }
-  }, [searchParams]);
+    if (searchParams.get("checkout") !== "success") return;
+
+    toast.success("Pagamento iniciado! Verificando seu acesso...");
+    let attempts = 0;
+    const maxAttempts = 24;
+
+    const poll = async () => {
+      attempts++;
+      try {
+        await checkSubscription();
+      } catch (e) {
+        console.error("Polling error:", e);
+      }
+      if (attempts >= maxAttempts) {
+        clearInterval(interval);
+        toast.info("Seu pagamento está sendo processado. O acesso será liberado automaticamente.");
+      }
+    };
+
+    poll();
+    const interval = setInterval(poll, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
