@@ -324,7 +324,7 @@ const PublicPricing = () => {
                     {discountAmount > 0 && (
                       <p
                         className="text-xs font-medium"
-                        style={{ color: isHighlight ? '#FFE0EB' : '#D81B60' }}
+                        style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                       >
                         Economia de R$ {discountAmount.toFixed(2).replace(".", ",")}
                       </p>
