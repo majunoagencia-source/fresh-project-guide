@@ -21,6 +21,7 @@ import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
 import FirstAccess from "./pages/FirstAccess";
 import Calculator from "./pages/Calculator";
+import PaymentProcessing from "./pages/PaymentProcessing";
 
 const queryClient = new QueryClient();
 
@@ -54,6 +55,7 @@ const App = () => (
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
             <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
+            <Route path="/payment-processing" element={<ProtectedRoute><PaymentProcessing /></ProtectedRoute>} />
             <Route path="/calculadora" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
             {/* Redirect old individual pages to course */}
             <Route path="/kit-agenda-crista" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />

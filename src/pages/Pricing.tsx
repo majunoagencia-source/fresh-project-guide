@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { PLANS, PlanKey } from "@/lib/stripe";
@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Check, Crown, Sparkles, ArrowLeft, Loader2, Tag, X } from "lucide-react";
 import { toast } from "sonner";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 const features = [
   "Acesso a todos os cursos",
@@ -41,82 +41,15 @@ const calculateDiscount = (amount: number, coupon: AppliedCoupon | null) => {
 };
 
 const Pricing = () => {
-  const { user, profile, checkSubscription, refreshProfile } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
-  const [verifying, setVerifying] = useState(false);
-  const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
   // Coupon state
   const [couponInput, setCouponInput] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
 
-  // Polling: check subscription status after checkout
-  useEffect(() => {
-    const isSuccess = searchParams.get("checkout") === "success";
-    const isCancelled = searchParams.get("checkout") === "cancelled";
-
-    if (isCancelled) {
-      toast.info("Checkout cancelado. Escolha um plano quando estiver pronta!");
-      searchParams.delete("checkout");
-      setSearchParams(searchParams, { replace: true });
-    }
-
-    if (isSuccess) {
-      setVerifying(true);
-      toast.success("Pagamento iniciado! Verificando seu acesso...");
-      searchParams.delete("checkout");
-      setSearchParams(searchParams, { replace: true });
-
-      let attempts = 0;
-      const maxAttempts = 24;
-      // Capture initial plan to detect any change (including upgrades)
-      const initialPlanType = profile?.plan_type || "free";
-
-      const poll = async () => {
-        attempts++;
-        try {
-          await checkSubscription();
-          await refreshProfile();
-          const { data } = await supabase
-            .from("profiles")
-            .select("plan_type, status")
-            .eq("id", user?.id ?? "")
-            .single();
-
-          if (data && data.status === "aprovado" && data.plan_type !== "free" && data.plan_type !== initialPlanType) {
-            setVerifying(false);
-            toast.success("🎉 Plano ativado com sucesso! Seu acesso foi liberado.");
-            if (pollingRef.current) clearInterval(pollingRef.current);
-            return;
-          }
-          // Also accept if status changed to aprovado (first-time activation)
-          if (data && data.status === "aprovado" && initialPlanType === "free" && data.plan_type !== "free") {
-            setVerifying(false);
-            toast.success("🎉 Plano ativado com sucesso! Seu acesso foi liberado.");
-            if (pollingRef.current) clearInterval(pollingRef.current);
-            return;
-          }
-        } catch (e) {
-          console.error("Polling error:", e);
-        }
-        if (attempts >= maxAttempts) {
-          setVerifying(false);
-          toast.info("Seu pagamento está sendo processado. O acesso será liberado automaticamente assim que confirmado.");
-          if (pollingRef.current) clearInterval(pollingRef.current);
-        }
-      };
-
-      poll();
-      pollingRef.current = setInterval(poll, 5000);
-    }
-
-    return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
-    };
-  }, []);
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();

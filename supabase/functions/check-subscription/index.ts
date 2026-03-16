@@ -11,16 +11,22 @@ const logStep = (step: string, details?: any) => {
   console.log(`[CHECK-SUBSCRIPTION] ${step}${detailsStr}`);
 };
 
+// Plan hierarchy
+const PLAN_RANK: Record<string, number> = {
+  free: 0,
+  mensal: 1,
+  semestral: 2,
+  anual: 3,
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const supabaseClient = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-    { auth: { persistSession: false } }
-  );
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 
   try {
     logStep("Function started");
@@ -31,12 +37,17 @@ serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header provided");
 
+    // Use anon key client with user's token to get authenticated user
+    const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
     const token = authHeader.replace("Bearer ", "");
     const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
     if (userError) throw new Error(`Authentication error: ${userError.message}`);
     const user = userData.user;
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { userId: user.id, email: user.email });
+
+    // Use service role for DB operations
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
 
     // Search for active subscriptions by external_reference (user ID) first
     let response = await fetch(
@@ -56,6 +67,16 @@ serve(async (req) => {
       logStep("MP search by email fallback", { status: response.status, total: result.results?.length });
     }
 
+    // Also search for pending subscriptions (recently created, not yet authorized)
+    if (!result.results || result.results.length === 0) {
+      response = await fetch(
+        `https://api.mercadopago.com/preapproval/search?external_reference=${user.id}&status=pending`,
+        { headers: { "Authorization": `Bearer ${mpToken}` } }
+      );
+      result = await response.json();
+      logStep("MP search pending by external_reference", { status: response.status, total: result.results?.length });
+    }
+
     if (!response.ok) {
       throw new Error(`Mercado Pago error [${response.status}]: ${JSON.stringify(result)}`);
     }
@@ -69,7 +90,7 @@ serve(async (req) => {
     let subscriptionEnd = null;
 
     if (hasActiveSub) {
-      // If multiple active subs, pick the one with the highest frequency (best plan)
+      // Pick the best plan (highest frequency = best plan)
       const sub = activeSubscriptions.sort((a: any, b: any) => 
         (b.auto_recurring?.frequency || 1) - (a.auto_recurring?.frequency || 1)
       )[0];
@@ -85,8 +106,20 @@ serve(async (req) => {
       
       logStep("Active subscription found", { id: sub.id, planType, frequency, subscriptionEnd });
 
-      // Update profile - always update to best active plan
-      await supabaseClient
+      // Get current profile to handle upgrades correctly
+      const { data: currentProfile } = await supabaseAdmin
+        .from("profiles")
+        .select("plan_type, status")
+        .eq("id", user.id)
+        .single();
+
+      const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
+      const newRank = PLAN_RANK[planType] || 0;
+
+      logStep("Plan comparison", { currentPlan: currentProfile?.plan_type, newPlan: planType, currentRank, newRank });
+
+      // Update profile - always update to best active plan (handles upgrades)
+      const { error: updateError } = await supabaseAdmin
         .from("profiles")
         .update({
           status: "aprovado",
@@ -95,7 +128,12 @@ serve(async (req) => {
           active: true,
         })
         .eq("id", user.id);
-      logStep("Profile updated to plan", { planType });
+
+      if (updateError) {
+        logStep("ERROR updating profile", { error: updateError });
+      } else {
+        logStep("Profile updated to plan", { planType, wasUpgrade: newRank > currentRank });
+      }
     } else {
       logStep("No active subscription found");
     }
