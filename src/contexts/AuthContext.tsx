@@ -62,6 +62,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAdmin(!!data);
   };
 
+  const checkSubscription = async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke("check-subscription");
+      if (!error && data) {
+        setIsSubscribed(!!data.subscribed);
+        if (data.subscribed) {
+          // Refresh profile since check-subscription updates it
+          if (user) await fetchProfile(user.id);
+        }
+      }
+    } catch (err) {
+      console.error("Error checking subscription:", err);
+    }
+  };
+
   const refreshProfile = async () => {
     if (user) {
       await fetchProfile(user.id);
