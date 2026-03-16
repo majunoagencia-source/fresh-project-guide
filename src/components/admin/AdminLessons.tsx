@@ -102,6 +102,7 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
   const [formDesc, setFormDesc] = useState("");
   const [formVideo, setFormVideo] = useState("");
   const [formVideo2, setFormVideo2] = useState("");
+  const [formVideo3, setFormVideo3] = useState("");
   const [formProvider, setFormProvider] = useState("youtube");
   const [formDuration, setFormDuration] = useState("");
   const [saving, setSaving] = useState(false);
