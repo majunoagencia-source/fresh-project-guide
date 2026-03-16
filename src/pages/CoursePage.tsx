@@ -108,7 +108,7 @@ const CoursePage = () => {
       const [courseRes, modulesRes, lessonsRes, progressRes] = await Promise.all([
         supabase.from("courses").select("title").eq("id", courseId).single(),
         supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
-        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
+        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
       ]);
 
