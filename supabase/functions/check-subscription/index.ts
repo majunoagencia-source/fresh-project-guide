@@ -1,5 +1,4 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 
 const corsHeaders = {
@@ -26,8 +25,8 @@ serve(async (req) => {
   try {
     logStep("Function started");
 
-    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
+    const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+    if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header provided");
@@ -39,46 +38,47 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { userId: user.id, email: user.email });
 
-    const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+    // Search for active subscriptions for this payer email
+    const response = await fetch(
+      `https://api.mercadopago.com/preapproval/search?payer_email=${encodeURIComponent(user.email)}&status=authorized`,
+      {
+        headers: {
+          "Authorization": `Bearer ${mpToken}`,
+        },
+      }
+    );
 
-    if (customers.data.length === 0) {
-      logStep("No customer found");
-      return new Response(JSON.stringify({ subscribed: false }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      });
+    const result = await response.json();
+    logStep("MP search response", { status: response.status, total: result.results?.length });
+
+    if (!response.ok) {
+      throw new Error(`Mercado Pago error [${response.status}]: ${JSON.stringify(result)}`);
     }
 
-    const customerId = customers.data[0].id;
-    logStep("Found Stripe customer", { customerId });
+    const activeSubscriptions = result.results?.filter(
+      (sub: any) => sub.status === "authorized"
+    ) || [];
 
-    const subscriptions = await stripe.subscriptions.list({
-      customer: customerId,
-      status: "active",
-      limit: 1,
-    });
-
-    const hasActiveSub = subscriptions.data.length > 0;
-    let productId = null;
-    let priceId = null;
+    const hasActiveSub = activeSubscriptions.length > 0;
+    let planType = null;
     let subscriptionEnd = null;
 
     if (hasActiveSub) {
-      const subscription = subscriptions.data[0];
-      subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
-      productId = subscription.items.data[0].price.product;
-      priceId = subscription.items.data[0].price.id;
-      logStep("Active subscription found", { subscriptionEnd, productId, priceId });
+      const sub = activeSubscriptions[0];
+      const frequency = sub.auto_recurring?.frequency || 1;
+      
+      // Determine plan type based on frequency
+      if (frequency === 1) planType = "mensal";
+      else if (frequency === 6) planType = "semestral";
+      else if (frequency === 12) planType = "anual";
+      else planType = "mensal";
 
-      // Update profile with plan info
-      const planMap: Record<string, string> = {
-        "price_1TBdhCHDvtAjcxmbVYdFmLEN": "mensal",
-        "price_1TBdiwHDvtAjcxmbYCP3bRwa": "semestral",
-        "price_1TBdkgHDvtAjcxmbvFsIeYdG": "anual",
-      };
-      const planType = planMap[priceId] || "mensal";
+      // Calculate subscription end from next_payment_date or date_created
+      subscriptionEnd = sub.next_payment_date || null;
+      
+      logStep("Active subscription found", { id: sub.id, planType, frequency, subscriptionEnd });
 
+      // Update profile
       await supabaseClient
         .from("profiles")
         .update({
@@ -87,15 +87,14 @@ serve(async (req) => {
           plan_expires_at: subscriptionEnd,
         })
         .eq("id", user.id);
-      logStep("Profile updated", { planType, subscriptionEnd });
+      logStep("Profile updated");
     } else {
       logStep("No active subscription found");
     }
 
     return new Response(JSON.stringify({
       subscribed: hasActiveSub,
-      product_id: productId,
-      price_id: priceId,
+      plan_type: planType,
       subscription_end: subscriptionEnd,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
