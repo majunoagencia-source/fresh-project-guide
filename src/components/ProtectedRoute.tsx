@@ -30,6 +30,14 @@ const ProtectedRoute = ({ children, requireAdmin = false }: Props) => {
     return <Navigate to="/pending" replace />;
   }
 
+  // Check plan expiration for non-admin users
+  if (!isAdmin && profile?.plan_expires_at) {
+    const expiresAt = new Date(profile.plan_expires_at);
+    if (expiresAt < new Date()) {
+      return <Navigate to="/pending" replace />;
+    }
+  }
+
   return <>{children}</>;
 };
 
