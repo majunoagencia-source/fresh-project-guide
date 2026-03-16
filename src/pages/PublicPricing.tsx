@@ -226,7 +226,7 @@ const PublicPricing = () => {
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   onKeyDown={(e) => e.key === "Enter" && handleApplyCoupon()}
                   className="font-mono"
-                  style={{ background: '#fff', borderColor: '#E0C0D0', color: '#2A2A2A' }}
+                  style={{ background: '#1E1E1E', borderColor: 'rgba(233,30,99,0.3)', color: '#F5F5F5' }}
                 />
                 <Button
                   variant="outline"
