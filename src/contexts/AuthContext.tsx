@@ -17,8 +17,10 @@ interface AuthContextType {
   profile: Profile | null;
   isAdmin: boolean;
   loading: boolean;
+  isSubscribed: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  checkSubscription: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -27,8 +29,10 @@ const AuthContext = createContext<AuthContextType>({
   profile: null,
   isAdmin: false,
   loading: true,
+  isSubscribed: false,
   signOut: async () => {},
   refreshProfile: async () => {},
+  checkSubscription: async () => {},
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -38,6 +42,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSubscribed, setIsSubscribed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (userId: string) => {
@@ -55,6 +60,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       _role: "admin",
     });
     setIsAdmin(!!data);
+  };
+
+  const checkSubscription = async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke("check-subscription");
+      if (!error && data) {
+        setIsSubscribed(!!data.subscribed);
+        if (data.subscribed) {
+          // Refresh profile since check-subscription updates it
+          if (user) await fetchProfile(user.id);
+        }
+      }
+    } catch (err) {
+      console.error("Error checking subscription:", err);
+    }
   };
 
   const refreshProfile = async () => {
@@ -108,12 +128,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSession(null);
       setProfile(null);
       setIsAdmin(false);
+      setIsSubscribed(false);
       window.location.replace("/login");
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, isAdmin, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, session, profile, isAdmin, loading, isSubscribed, signOut, refreshProfile, checkSubscription }}>
       {children}
     </AuthContext.Provider>
   );

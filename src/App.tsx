@@ -18,6 +18,7 @@ import Certificates from "./pages/Certificates";
 import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
 import NotFound from "./pages/NotFound";
+import Pricing from "./pages/Pricing";
 
 const queryClient = new QueryClient();
 
@@ -49,6 +50,7 @@ const App = () => (
             <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
+            <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
             {/* Redirect old individual pages to course */}
             <Route path="/kit-agenda-crista" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
             <Route path="/kit-mini-biblia" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
