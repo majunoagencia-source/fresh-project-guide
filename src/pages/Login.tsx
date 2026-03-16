@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import bgInicio from "@/assets/bg-inicio.webp";
-import logoImage from "@/assets/logo-criarte.webp";
+
 
 const Login = () => {
   const [email, setEmail] = useState("");
