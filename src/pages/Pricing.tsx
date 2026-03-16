@@ -72,6 +72,8 @@ const Pricing = () => {
 
       let attempts = 0;
       const maxAttempts = 24;
+      // Capture initial plan to detect any change (including upgrades)
+      const initialPlanType = profile?.plan_type || "free";
 
       const poll = async () => {
         attempts++;
@@ -84,7 +86,14 @@ const Pricing = () => {
             .eq("id", user?.id ?? "")
             .single();
 
-          if (data && data.status === "aprovado" && data.plan_type !== "free") {
+          if (data && data.status === "aprovado" && data.plan_type !== "free" && data.plan_type !== initialPlanType) {
+            setVerifying(false);
+            toast.success("🎉 Plano ativado com sucesso! Seu acesso foi liberado.");
+            if (pollingRef.current) clearInterval(pollingRef.current);
+            return;
+          }
+          // Also accept if status changed to aprovado (first-time activation)
+          if (data && data.status === "aprovado" && initialPlanType === "free" && data.plan_type !== "free") {
             setVerifying(false);
             toast.success("🎉 Plano ativado com sucesso! Seu acesso foi liberado.");
             if (pollingRef.current) clearInterval(pollingRef.current);

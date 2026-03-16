@@ -38,7 +38,7 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { userId: user.id, email: user.email });
 
-    // Search for active subscriptions by external_reference (user ID) first, then by email
+    // Search for active subscriptions by external_reference (user ID) first
     let response = await fetch(
       `https://api.mercadopago.com/preapproval/search?external_reference=${user.id}&status=authorized`,
       { headers: { "Authorization": `Bearer ${mpToken}` } }
@@ -56,9 +56,6 @@ serve(async (req) => {
       logStep("MP search by email fallback", { status: response.status, total: result.results?.length });
     }
 
-    const result = await response.json();
-    logStep("MP search response", { status: response.status, total: result.results?.length });
-
     if (!response.ok) {
       throw new Error(`Mercado Pago error [${response.status}]: ${JSON.stringify(result)}`);
     }
@@ -72,30 +69,33 @@ serve(async (req) => {
     let subscriptionEnd = null;
 
     if (hasActiveSub) {
-      const sub = activeSubscriptions[0];
+      // If multiple active subs, pick the one with the highest frequency (best plan)
+      const sub = activeSubscriptions.sort((a: any, b: any) => 
+        (b.auto_recurring?.frequency || 1) - (a.auto_recurring?.frequency || 1)
+      )[0];
+      
       const frequency = sub.auto_recurring?.frequency || 1;
       
-      // Determine plan type based on frequency
       if (frequency === 1) planType = "mensal";
       else if (frequency === 6) planType = "semestral";
       else if (frequency === 12) planType = "anual";
       else planType = "mensal";
 
-      // Calculate subscription end from next_payment_date or date_created
       subscriptionEnd = sub.next_payment_date || null;
       
       logStep("Active subscription found", { id: sub.id, planType, frequency, subscriptionEnd });
 
-      // Update profile
+      // Update profile - always update to best active plan
       await supabaseClient
         .from("profiles")
         .update({
           status: "aprovado",
           plan_type: planType,
           plan_expires_at: subscriptionEnd,
+          active: true,
         })
         .eq("id", user.id);
-      logStep("Profile updated");
+      logStep("Profile updated to plan", { planType });
     } else {
       logStep("No active subscription found");
     }
