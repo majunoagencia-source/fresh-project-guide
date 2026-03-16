@@ -30,11 +30,13 @@ const Pending = () => {
           <Clock className="h-8 w-8 text-primary" />
         </div>
         <h1 className="text-2xl font-bold text-foreground mb-2">
-          {isBlocked ? "Acesso Bloqueado" : "Conta Pendente"}
+          {isBlocked ? "Acesso Bloqueado" : isExpired ? "Plano Expirado" : "Conta Pendente"}
         </h1>
         <p className="text-muted-foreground mb-8">
           {isBlocked
             ? "Sua conta foi bloqueada. Entre em contato com o administrador."
+            : isExpired
+            ? "Seu plano de acesso expirou. Entre em contato com o administrador para renovar."
             : "Sua conta está aguardando aprovação do administrador. Você será notificado quando for aprovado."}
         </p>
         <Button variant="outline" onClick={signOut} className="gap-2">
