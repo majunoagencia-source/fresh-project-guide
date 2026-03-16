@@ -407,13 +407,13 @@ const PublicPricing = () => {
 
           {/* Footer note */}
           <div className="text-center mt-10 space-y-2">
-            <p className="text-sm" style={{ color: '#777' }}>
+            <p className="text-sm" style={{ color: '#888' }}>
               Pagamento seguro via Mercado Pago. Cancele quando quiser.
             </p>
             {!user && (
-              <p className="text-sm" style={{ color: '#777' }}>
+              <p className="text-sm" style={{ color: '#888' }}>
                 Já tem conta?{" "}
-                <Link to="/login" className="font-semibold hover:underline" style={{ color: '#E91E63' }}>
+                <Link to="/login" className="font-semibold hover:underline" style={{ color: '#F48FB1' }}>
                   Faça login
                 </Link>
               </p>
