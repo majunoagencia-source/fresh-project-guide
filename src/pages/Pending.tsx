@@ -18,10 +18,10 @@ const Pending = () => {
       return;
     }
 
-    if (isAdmin || profile?.status === "aprovado") {
+    if (isAdmin || (profile?.status === "aprovado" && !isExpired)) {
       navigate("/", { replace: true });
     }
-  }, [loading, user, isAdmin, profile?.status, navigate]);
+  }, [loading, user, isAdmin, profile?.status, isExpired, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
