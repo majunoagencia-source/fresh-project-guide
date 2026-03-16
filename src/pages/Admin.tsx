@@ -34,6 +34,7 @@ const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView 
   { icon: FileText, label: "Aulas", view: "lessons" },
   { icon: Bot, label: "IA Alunos", view: "ai-students" },
   { icon: Bot, label: "IA Cursos", view: "ai-courses" },
+  { icon: Tag, label: "Cupons", view: "coupons" },
 ];
 
 const Admin = () => {
