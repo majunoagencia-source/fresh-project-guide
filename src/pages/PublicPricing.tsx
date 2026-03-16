@@ -165,7 +165,7 @@ const PublicPricing = () => {
           <div className="text-center mb-10">
             <div
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium mb-4"
-              style={{ background: '#FFE0EB', color: '#C2185B' }}
+              style={{ background: 'rgba(233,30,99,0.15)', color: '#F48FB1' }}
             >
               <Crown className="h-4 w-4" />
               Criarte com Propósito
