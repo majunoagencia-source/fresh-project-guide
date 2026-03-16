@@ -295,7 +295,7 @@ const PublicPricing = () => {
                         <>
                           <span
                             className="text-base line-through"
-                            style={{ color: isHighlight ? 'rgba(255,255,255,0.7)' : '#999' }}
+                            style={{ color: isHighlight ? 'rgba(255,255,255,0.7)' : '#777' }}
                           >
                             {plan.price}
                           </span>
