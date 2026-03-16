@@ -148,7 +148,7 @@ const PublicPricing = () => {
   const isCurrentPlan = (key: string) => profile?.plan_type === key;
 
   return (
-    <div className="min-h-screen" style={{ background: '#FFF7FA' }}>
+    <div className="min-h-screen" style={{ background: '#121212' }}>
       <div className="px-4 py-8 pb-24">
         <div className="max-w-5xl mx-auto">
           {/* Back link */}
