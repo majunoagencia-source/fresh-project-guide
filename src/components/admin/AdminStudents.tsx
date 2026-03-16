@@ -73,6 +73,9 @@ const AdminStudents = () => {
   const [bulkText, setBulkText] = useState("");
   const [bulkPlanType, setBulkPlanType] = useState("mensal");
   const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [bulkDefaultPassword, setBulkDefaultPassword] = useState("CriArte2024!");
+  const [bulkEnrollCourses, setBulkEnrollCourses] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState<"update" | "import">("import");
 
   const fetchStudents = async () => {
     const { data } = await supabase
@@ -231,47 +234,84 @@ const AdminStudents = () => {
     setEnrollStudent(null);
   };
 
-  // Bulk update plans for all "aprovado" students matching filter
-  const handleBulkPlanUpdate = async () => {
-    if (!bulkPlanType) return;
+  // Bulk update/import
+  const handleBulkAction = async () => {
     setBulkProcessing(true);
 
-    // Parse emails from bulk text (one per line)
-    const emails = bulkText
+    const lines = bulkText
       .split("\n")
-      .map((l) => l.trim().toLowerCase())
+      .map((l) => l.trim())
       .filter((l) => l.includes("@"));
 
-    if (emails.length === 0) {
+    if (lines.length === 0) {
       toast.error("Cole os emails das alunas, um por linha");
       setBulkProcessing(false);
       return;
     }
 
-    const expiresAt = calcExpiration(bulkPlanType);
-    let updated = 0;
-    let notFound = 0;
+    if (bulkMode === "import") {
+      // Use edge function for bulk import (no rate limit)
+      const users = lines.map((line) => {
+        // Support format: email or email,name or email,name,plan
+        const parts = line.split(/[,;\t]/).map((p) => p.trim());
+        return {
+          email: parts[0],
+          name: parts[1] || undefined,
+          planType: parts[2] || bulkPlanType,
+        };
+      });
 
-    for (const email of emails) {
-      const { data, error } = await supabase
-        .from("profiles")
-        .update({
-          plan_type: bulkPlanType,
-          plan_expires_at: expiresAt,
-          status: "aprovado",
-          active: true,
-        })
-        .eq("email", email)
-        .select("id");
+      try {
+        const { data, error } = await supabase.functions.invoke("bulk-import-users", {
+          body: {
+            users,
+            defaultPassword: bulkDefaultPassword,
+            enrollCourseIds: bulkEnrollCourses,
+          },
+        });
 
-      if (data && data.length > 0) {
-        updated++;
-      } else {
-        notFound++;
+        if (error) throw error;
+
+        const msg = [];
+        if (data.created > 0) msg.push(`${data.created} criado(s)`);
+        if (data.updated > 0) msg.push(`${data.updated} atualizado(s)`);
+        if (data.errors?.length > 0) msg.push(`${data.errors.length} erro(s)`);
+
+        toast.success(msg.join(", "));
+
+        if (data.errors?.length > 0) {
+          console.warn("Bulk import errors:", data.errors);
+          toast.warning(`Erros: ${data.errors.slice(0, 3).join("; ")}${data.errors.length > 3 ? "..." : ""}`);
+        }
+      } catch (err: any) {
+        toast.error("Erro na importação: " + (err.message || "Tente novamente"));
       }
+    } else {
+      // Original bulk update (for existing users only)
+      const emails = lines.map((l) => l.split(/[,;\t]/)[0].trim().toLowerCase());
+      const expiresAt = calcExpiration(bulkPlanType);
+      let updated = 0;
+      let notFound = 0;
+
+      for (const email of emails) {
+        const { data } = await supabase
+          .from("profiles")
+          .update({
+            plan_type: bulkPlanType,
+            plan_expires_at: expiresAt,
+            status: "aprovado",
+            active: true,
+          })
+          .eq("email", email)
+          .select("id");
+
+        if (data && data.length > 0) updated++;
+        else notFound++;
+      }
+
+      toast.success(`${updated} atualizada(s). ${notFound > 0 ? `${notFound} não encontrada(s).` : ""}`);
     }
 
-    toast.success(`${updated} aluna(s) atualizada(s). ${notFound > 0 ? `${notFound} email(s) não encontrado(s).` : ""}`);
     setBulkProcessing(false);
     setShowBulkImport(false);
     setBulkText("");
@@ -531,14 +571,39 @@ const AdminStudents = () => {
 
       {/* Bulk Import Dialog */}
       <Dialog open={showBulkImport} onOpenChange={setShowBulkImport}>
-        <DialogContent className="bg-card border-border max-w-lg">
+        <DialogContent className="bg-card border-border max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-foreground">Atualizar Planos em Massa</DialogTitle>
+            <DialogTitle className="text-foreground">Importar / Atualizar Alunos em Massa</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {/* Mode selector */}
+            <div className="flex gap-2">
+              <Button
+                variant={bulkMode === "import" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBulkMode("import")}
+                className="flex-1"
+              >
+                <Upload className="h-4 w-4 mr-1" />
+                Importar Novos
+              </Button>
+              <Button
+                variant={bulkMode === "update" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBulkMode("update")}
+                className="flex-1"
+              >
+                <Pencil className="h-4 w-4 mr-1" />
+                Atualizar Existentes
+              </Button>
+            </div>
+
             <p className="text-sm text-muted-foreground">
-              Cole os <strong>emails</strong> das alunas (um por linha). O sistema vai aprovar e definir o plano + data de expiração automaticamente.
+              {bulkMode === "import"
+                ? "Cria contas novas para emails que não existem e atualiza os que já existem. Sem limite de quantidade!"
+                : "Atualiza o plano de alunas já cadastradas."}
             </p>
+
             <div>
               <Label>Tipo de Plano</Label>
               <Select value={bulkPlanType} onValueChange={setBulkPlanType}>
@@ -553,23 +618,62 @@ const AdminStudents = () => {
                 </SelectContent>
               </Select>
             </div>
+
+            {bulkMode === "import" && (
+              <>
+                <div>
+                  <Label>Senha padrão</Label>
+                  <Input
+                    value={bulkDefaultPassword}
+                    onChange={(e) => setBulkDefaultPassword(e.target.value)}
+                    className="bg-muted/30 border-border"
+                    placeholder="Senha para novos usuários"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">Todos os novos usuários receberão esta senha. Podem alterar depois.</p>
+                </div>
+
+                <div>
+                  <Label>Matricular nos cursos</Label>
+                  <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
+                    {courses.map((course) => (
+                      <label key={course.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <Checkbox
+                          checked={bulkEnrollCourses.includes(course.id)}
+                          onCheckedChange={() =>
+                            setBulkEnrollCourses((prev) =>
+                              prev.includes(course.id) ? prev.filter((id) => id !== course.id) : [...prev, course.id]
+                            )
+                          }
+                        />
+                        {course.title}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
             <div>
               <Label>Emails (um por linha)</Label>
               <textarea
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
-                placeholder={"aluna1@email.com\naluna2@email.com\naluna3@email.com"}
+                placeholder={bulkMode === "import"
+                  ? "aluna1@email.com\naluna2@email.com, Maria\naluna3@email.com, Ana, anual"
+                  : "aluna1@email.com\naluna2@email.com"}
                 className="w-full min-h-[200px] p-3 rounded-lg bg-muted/30 border border-border text-sm text-foreground resize-y"
                 disabled={bulkProcessing}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {bulkText.split("\n").filter((l) => l.trim().includes("@")).length} email(s) detectado(s)
+                {bulkMode === "import" && " • Formato: email ou email,nome ou email,nome,plano"}
               </p>
             </div>
+
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowBulkImport(false)}>Cancelar</Button>
-              <Button className="flex-1" onClick={handleBulkPlanUpdate} disabled={bulkProcessing}>
-                {bulkProcessing ? "Processando..." : "Atualizar Todos"}
+              <Button className="flex-1" onClick={handleBulkAction} disabled={bulkProcessing}>
+                {bulkProcessing ? "Processando..." : bulkMode === "import" ? "Importar Todos" : "Atualizar Todos"}
               </Button>
             </div>
           </div>
