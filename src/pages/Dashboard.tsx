@@ -41,6 +41,14 @@ const Dashboard = () => {
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
+  // Handle checkout return
+  useEffect(() => {
+    if (searchParams.get("checkout") === "success") {
+      toast.success("Pagamento iniciado! Seu acesso será liberado em breve.");
+      checkSubscription();
+    }
+  }, [searchParams]);
+
   useEffect(() => {
     if (!user) return;
     const fetchCourses = async () => {
