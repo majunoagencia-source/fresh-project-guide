@@ -82,7 +82,7 @@ const Login = () => {
           </p>
           <p className="text-sm text-muted-foreground">
             Ainda não é aluna?{" "}
-            <Link to="/signup" className="text-primary font-semibold hover:underline">
+            <Link to="/planos" className="text-primary font-semibold hover:underline">
               Assine agora
             </Link>
           </p>
