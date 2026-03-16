@@ -38,15 +38,23 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { userId: user.id, email: user.email });
 
-    // Search for active subscriptions for this payer email
-    const response = await fetch(
-      `https://api.mercadopago.com/preapproval/search?payer_email=${encodeURIComponent(user.email)}&status=authorized`,
-      {
-        headers: {
-          "Authorization": `Bearer ${mpToken}`,
-        },
-      }
+    // Search for active subscriptions by external_reference (user ID) first, then by email
+    let response = await fetch(
+      `https://api.mercadopago.com/preapproval/search?external_reference=${user.id}&status=authorized`,
+      { headers: { "Authorization": `Bearer ${mpToken}` } }
     );
+    let result = await response.json();
+    logStep("MP search by external_reference", { status: response.status, total: result.results?.length });
+
+    // Fallback to email search if no results
+    if (!result.results || result.results.length === 0) {
+      response = await fetch(
+        `https://api.mercadopago.com/preapproval/search?payer_email=${encodeURIComponent(user.email)}&status=authorized`,
+        { headers: { "Authorization": `Bearer ${mpToken}` } }
+      );
+      result = await response.json();
+      logStep("MP search by email fallback", { status: response.status, total: result.results?.length });
+    }
 
     const result = await response.json();
     logStep("MP search response", { status: response.status, total: result.results?.length });

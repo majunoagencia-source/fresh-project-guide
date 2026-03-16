@@ -141,6 +141,7 @@ serve(async (req) => {
         reason: couponCode
           ? `${plan.reason} (cupom: ${couponCode.toUpperCase()})`
           : plan.reason,
+        external_reference: user.id,
         auto_recurring: {
           frequency: plan.frequency,
           frequency_type: "months",
