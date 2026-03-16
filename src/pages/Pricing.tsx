@@ -84,7 +84,7 @@ const Pricing = () => {
             .eq("id", user?.id ?? "")
             .single();
 
-          if (data && data.status === "aprovado" && data.plan_type !== "mensal") {
+          if (data && data.status === "aprovado" && data.plan_type !== "free") {
             setVerifying(false);
             toast.success("🎉 Plano ativado com sucesso! Seu acesso foi liberado.");
             if (pollingRef.current) clearInterval(pollingRef.current);

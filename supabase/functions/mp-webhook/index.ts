@@ -16,7 +16,6 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  // Only accept POST requests (MP sends webhooks via POST)
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ ok: true, message: "Webhook endpoint active. Use POST." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -44,8 +43,6 @@ serve(async (req) => {
       
       if (xSignature && xRequestId) {
         logStep("Signature validation", { xRequestId, hasSignature: !!xSignature });
-        // MP sends: ts=xxx,v1=hash
-        // Validate format is present - full HMAC validation
         const parts = Object.fromEntries(
           xSignature.split(",").map((p: string) => {
             const [k, v] = p.split("=");
@@ -85,10 +82,9 @@ serve(async (req) => {
     const body = await req.json();
     logStep("Webhook body", body);
 
-    // MP sends different notification types
-    const { type, action, data: notifData } = body;
+    const { type, data: notifData } = body;
 
-    // We care about preapproval (subscription) updates
+    // Accept both subscription_preapproval and preapproval types
     if (type !== "subscription_preapproval" && type !== "preapproval") {
       logStep("Ignoring notification type", { type });
       return new Response(JSON.stringify({ ok: true }), {
@@ -112,39 +108,56 @@ serve(async (req) => {
     });
 
     const sub = await mpResponse.json();
-    logStep("Preapproval details", { id: sub.id, status: sub.status, payer_email: sub.payer_email });
+    logStep("Preapproval details", {
+      id: sub.id,
+      status: sub.status,
+      payer_email: sub.payer_email,
+      external_reference: sub.external_reference,
+    });
 
     if (!mpResponse.ok) {
       throw new Error(`MP API error: ${JSON.stringify(sub)}`);
     }
 
-    const payerEmail = sub.payer_email;
-    if (!payerEmail) {
-      logStep("No payer email found");
-      return new Response(JSON.stringify({ ok: true }), {
+    // Find user: prefer external_reference (user_id), fallback to email
+    let userId: string | null = null;
+
+    if (sub.external_reference) {
+      // external_reference contains the Supabase user ID
+      const { data: profile } = await supabaseClient
+        .from("profiles")
+        .select("id")
+        .eq("id", sub.external_reference)
+        .single();
+      
+      if (profile) {
+        userId = profile.id;
+        logStep("User found by external_reference", { userId });
+      }
+    }
+
+    // Fallback: search by email
+    if (!userId && sub.payer_email) {
+      const { data: profiles } = await supabaseClient
+        .from("profiles")
+        .select("id")
+        .eq("email", sub.payer_email);
+
+      if (profiles && profiles.length > 0) {
+        userId = profiles[0].id;
+        logStep("User found by email", { userId, email: sub.payer_email });
+      }
+    }
+
+    if (!userId) {
+      logStep("No user found", { external_reference: sub.external_reference, email: sub.payer_email });
+      return new Response(JSON.stringify({ ok: true, message: "No matching user" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
       });
     }
-
-    // Find user by email
-    const { data: profiles } = await supabaseClient
-      .from("profiles")
-      .select("id")
-      .eq("email", payerEmail);
-
-    if (!profiles || profiles.length === 0) {
-      logStep("No profile found for email", { payerEmail });
-      return new Response(JSON.stringify({ ok: true }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      });
-    }
-
-    const userId = profiles[0].id;
 
     if (sub.status === "authorized") {
-      // Active subscription - determine plan type
       const frequency = sub.auto_recurring?.frequency || 1;
       let planType = "mensal";
       if (frequency === 6) planType = "semestral";
@@ -162,10 +175,9 @@ serve(async (req) => {
         })
         .eq("id", userId);
 
-      logStep("Profile activated", { userId, planType });
+      logStep("Profile upgraded", { userId, planType, subscriptionEnd });
     } else if (sub.status === "cancelled" || sub.status === "paused") {
       logStep("Subscription inactive", { status: sub.status, userId });
-      // Optionally deactivate - but keep plan_type for reference
     }
 
     return new Response(JSON.stringify({ ok: true }), {
@@ -181,4 +193,3 @@ serve(async (req) => {
     });
   }
 });
-
