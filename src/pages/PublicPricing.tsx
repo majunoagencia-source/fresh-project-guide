@@ -286,7 +286,7 @@ const PublicPricing = () => {
                   <div className="p-6 text-center">
                     <h3
                       className="text-lg font-semibold mb-1"
-                      style={{ color: isHighlight ? '#fff' : '#2A2A2A' }}
+                      style={{ color: isHighlight ? '#fff' : '#F5F5F5' }}
                     >
                       {plan.name}
                     </h3>
