@@ -35,10 +35,9 @@ const Login = () => {
 
       {/* Login Card */}
       <div className="w-full max-w-md animate-fade-in relative z-10 bg-card/80 backdrop-blur-md rounded-2xl p-8 border border-border/50 shadow-2xl">
-        {/* Logo */}
         <div className="text-center mb-6">
-          <img src={logoImage} alt="Criarte com Propósito" className="h-20 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-foreground">Entrar</h2>
+          <h1 className="text-2xl font-bold text-foreground">Criarte com Propósito</h1>
+          <p className="text-sm text-muted-foreground mt-1">Acesse sua conta</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
