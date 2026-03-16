@@ -197,6 +197,89 @@ export type Database = {
         }
         Relationships: []
       }
+      coupon_usage: {
+        Row: {
+          coupon_id: string
+          created_at: string
+          discounted_amount: number
+          id: string
+          original_amount: number
+          plan_key: string
+          user_id: string
+        }
+        Insert: {
+          coupon_id: string
+          created_at?: string
+          discounted_amount: number
+          id?: string
+          original_amount: number
+          plan_key: string
+          user_id: string
+        }
+        Update: {
+          coupon_id?: string
+          created_at?: string
+          discounted_amount?: number
+          id?: string
+          original_amount?: number
+          plan_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupon_usage_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coupons: {
+        Row: {
+          active: boolean
+          applicable_plans: string[]
+          code: string
+          created_at: string
+          discount_type: string
+          discount_value: number
+          expires_at: string | null
+          id: string
+          max_uses: number | null
+          max_uses_per_user: number | null
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          applicable_plans?: string[]
+          code: string
+          created_at?: string
+          discount_type: string
+          discount_value: number
+          expires_at?: string | null
+          id?: string
+          max_uses?: number | null
+          max_uses_per_user?: number | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          applicable_plans?: string[]
+          code?: string
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          max_uses?: number | null
+          max_uses_per_user?: number | null
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       course_favorites: {
         Row: {
           course_id: string
