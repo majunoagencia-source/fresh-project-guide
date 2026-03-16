@@ -138,7 +138,7 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
     setEditing(null); setFormTitle(""); setFormDesc(""); setFormVideo(""); setFormVideo2(""); setFormVideo3(""); setFormProvider("youtube"); setFormDuration(""); setShowForm(true);
   };
   const openEdit = (lesson: Lesson) => {
-    setEditing(lesson); setFormTitle(lesson.title); setFormDesc(lesson.description || ""); setFormVideo(lesson.video_url); setFormVideo2(lesson.video_url_2 || ""); setFormProvider(lesson.video_provider); setFormDuration(lesson.duration_minutes?.toString() || ""); setShowForm(true);
+    setEditing(lesson); setFormTitle(lesson.title); setFormDesc(lesson.description || ""); setFormVideo(lesson.video_url); setFormVideo2(lesson.video_url_2 || ""); setFormVideo3(lesson.video_url_3 || ""); setFormProvider(lesson.video_provider); setFormDuration(lesson.duration_minutes?.toString() || ""); setShowForm(true);
   };
 
   const handleSave = async () => {
