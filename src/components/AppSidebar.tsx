@@ -17,6 +17,7 @@ import logoImage from "@/assets/logo-criarte.webp";
 
 const menuItems = [
   { icon: Home, label: "Home", href: "/" },
+  { icon: Calculator, label: "Calculadora", href: "/calculadora" },
   { icon: User, label: "Conta", href: "#conta" },
   { icon: Bookmark, label: "Salvos", href: "#salvos" },
   { icon: Award, label: "Certificados", href: "/certificates" },
