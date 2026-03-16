@@ -360,8 +360,8 @@ const PublicPricing = () => {
                         <li
                           className="flex items-start gap-2 text-sm font-semibold rounded-lg px-2 py-1.5 -mx-2"
                           style={{
-                            color: isHighlight ? '#fff' : '#D81B60',
-                            background: isHighlight ? 'rgba(255,255,255,0.2)' : '#FFE5EF',
+                            color: isHighlight ? '#fff' : '#F48FB1',
+                            background: isHighlight ? 'rgba(255,255,255,0.2)' : 'rgba(233,30,99,0.12)',
                           }}
                         >
                           <Calculator className="h-4 w-4 shrink-0 mt-0.5" />
