@@ -391,7 +391,7 @@ const CoursePage = () => {
             </p>
           )}
 
-          {/* Video(s) - show if video_url exists */}
+          {/* Video 1 */}
           {currentLesson.video_url && (
             <div className="rounded-xl overflow-hidden border border-border">
               <div className="aspect-video bg-black">
@@ -406,8 +406,23 @@ const CoursePage = () => {
             </div>
           )}
 
+          {/* Video 2 */}
+          {currentLesson.video_url_2 && (
+            <div className="rounded-xl overflow-hidden border border-border">
+              <div className="aspect-video bg-black">
+                <iframe
+                  src={getVideoEmbed(currentLesson.video_url_2, currentLesson.video_provider)}
+                  className="w-full h-full"
+                  allowFullScreen
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  title={`${currentLesson.title} - Vídeo 2`}
+                />
+              </div>
+            </div>
+          )}
+
           {/* No video placeholder */}
-          {!currentLesson.video_url && (
+          {!currentLesson.video_url && !currentLesson.video_url_2 && (
             <div className="rounded-xl border border-border bg-card/50 p-8 flex flex-col items-center justify-center gap-3">
               <FileText className="h-12 w-12 text-primary/50" />
               <p className="text-sm text-muted-foreground">Esta aula possui apenas materiais para download</p>
