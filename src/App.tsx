@@ -21,6 +21,7 @@ import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
 import FirstAccess from "./pages/FirstAccess";
 import Calculator from "./pages/Calculator";
+import PaymentProcessing from "./pages/PaymentProcessing";
 
 const queryClient = new QueryClient();
 
