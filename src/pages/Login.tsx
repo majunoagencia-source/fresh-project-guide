@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import bgInicio from "@/assets/bg-inicio.webp";
-import logoImage from "@/assets/logo-criarte.webp";
+
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -35,10 +35,9 @@ const Login = () => {
 
       {/* Login Card */}
       <div className="w-full max-w-md animate-fade-in relative z-10 bg-card/80 backdrop-blur-md rounded-2xl p-8 border border-border/50 shadow-2xl">
-        {/* Logo */}
         <div className="text-center mb-6">
-          <img src={logoImage} alt="Criarte com Propósito" className="h-20 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-foreground">Entrar</h2>
+          <h1 className="text-2xl font-bold text-foreground">Criarte com Propósito</h1>
+          <p className="text-sm text-muted-foreground mt-1">Acesse sua conta</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
@@ -74,12 +73,20 @@ const Login = () => {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          Primeira vez aqui?{" "}
-          <Link to="/signup" className="text-primary font-semibold hover:underline">
-            Assine agora.
-          </Link>
-        </p>
+        <div className="mt-6 text-center space-y-2">
+          <p className="text-sm text-muted-foreground">
+            Primeira vez aqui?{" "}
+            <Link to="/primeiro-acesso" className="text-primary font-semibold hover:underline">
+              Já sou aluna, criar minha senha
+            </Link>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Ainda não é aluna?{" "}
+            <Link to="/signup" className="text-primary font-semibold hover:underline">
+              Assine agora
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
