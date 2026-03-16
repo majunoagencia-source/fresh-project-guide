@@ -150,6 +150,7 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
       description: formDesc.trim() || null,
       video_url: formVideo.trim(),
       video_url_2: formVideo2.trim(),
+      video_url_3: formVideo3.trim(),
       video_provider: formProvider,
       duration_minutes: formDuration ? parseInt(formDuration) : null,
       module_id: moduleId,
