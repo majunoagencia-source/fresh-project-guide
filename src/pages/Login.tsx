@@ -73,12 +73,20 @@ const Login = () => {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          Primeira vez aqui?{" "}
-          <Link to="/signup" className="text-primary font-semibold hover:underline">
-            Assine agora.
-          </Link>
-        </p>
+        <div className="mt-6 text-center space-y-2">
+          <p className="text-sm text-muted-foreground">
+            Primeira vez aqui?{" "}
+            <Link to="/primeiro-acesso" className="text-primary font-semibold hover:underline">
+              Já sou aluna, criar minha senha
+            </Link>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Ainda não é aluna?{" "}
+            <Link to="/signup" className="text-primary font-semibold hover:underline">
+              Assine agora
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
