@@ -19,7 +19,7 @@ const features = [
 ];
 
 const Pricing = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, checkSubscription } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
