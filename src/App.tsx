@@ -19,6 +19,7 @@ import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
+import FirstAccess from "./pages/FirstAccess";
 
 const queryClient = new QueryClient();
 
