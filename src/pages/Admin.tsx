@@ -92,6 +92,8 @@ const Admin = () => {
         return <AdminAIStudents />;
       case "ai-courses":
         return <AdminAICourses />;
+      case "coupons":
+        return <AdminCoupons />;
       default:
         return <AdminDashboard />;
     }
