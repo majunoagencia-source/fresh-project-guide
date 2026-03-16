@@ -349,7 +349,7 @@ const PublicPricing = () => {
                         >
                           <Check
                             className="h-4 w-4 shrink-0 mt-0.5"
-                            style={{ color: isHighlight ? '#FFE0EB' : '#E91E63' }}
+                            style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                           />
                           {f}
                         </li>
