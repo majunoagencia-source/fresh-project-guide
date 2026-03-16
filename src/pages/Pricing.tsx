@@ -41,12 +41,9 @@ const calculateDiscount = (amount: number, coupon: AppliedCoupon | null) => {
 };
 
 const Pricing = () => {
-  const { user, profile, checkSubscription, refreshProfile } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
-  const [verifying, setVerifying] = useState(false);
-  const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
   // Coupon state
   const [couponInput, setCouponInput] = useState("");
