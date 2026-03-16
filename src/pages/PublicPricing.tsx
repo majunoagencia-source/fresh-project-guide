@@ -332,7 +332,7 @@ const PublicPricing = () => {
                     {"savings" in plan && plan.savings && discountAmount === 0 && (
                       <p
                         className="text-xs font-medium mt-1"
-                        style={{ color: isHighlight ? '#FFE0EB' : '#D81B60' }}
+                        style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                       >
                         {plan.savings}
                       </p>
