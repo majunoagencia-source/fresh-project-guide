@@ -8,6 +8,7 @@ const Pending = () => {
   const { user, signOut, profile, isAdmin, loading } = useAuth();
   const navigate = useNavigate();
   const isBlocked = profile?.status === "bloqueado";
+  const isExpired = profile?.plan_expires_at && new Date(profile.plan_expires_at) < new Date();
 
   useEffect(() => {
     if (loading) return;
@@ -17,10 +18,10 @@ const Pending = () => {
       return;
     }
 
-    if (isAdmin || profile?.status === "aprovado") {
+    if (isAdmin || (profile?.status === "aprovado" && !isExpired)) {
       navigate("/", { replace: true });
     }
-  }, [loading, user, isAdmin, profile?.status, navigate]);
+  }, [loading, user, isAdmin, profile?.status, isExpired, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
@@ -29,11 +30,13 @@ const Pending = () => {
           <Clock className="h-8 w-8 text-primary" />
         </div>
         <h1 className="text-2xl font-bold text-foreground mb-2">
-          {isBlocked ? "Acesso Bloqueado" : "Conta Pendente"}
+          {isBlocked ? "Acesso Bloqueado" : isExpired ? "Plano Expirado" : "Conta Pendente"}
         </h1>
         <p className="text-muted-foreground mb-8">
           {isBlocked
             ? "Sua conta foi bloqueada. Entre em contato com o administrador."
+            : isExpired
+            ? "Seu plano de acesso expirou. Entre em contato com o administrador para renovar."
             : "Sua conta está aguardando aprovação do administrador. Você será notificado quando for aprovado."}
         </p>
         <Button variant="outline" onClick={signOut} className="gap-2">

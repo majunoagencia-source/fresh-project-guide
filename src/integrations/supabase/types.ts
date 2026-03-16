@@ -443,6 +443,7 @@ export type Database = {
           id: string
           name: string
           phone: string | null
+          plan_expires_at: string | null
           plan_type: string
           status: string
           updated_at: string
@@ -455,6 +456,7 @@ export type Database = {
           id: string
           name?: string
           phone?: string | null
+          plan_expires_at?: string | null
           plan_type?: string
           status?: string
           updated_at?: string
@@ -467,6 +469,7 @@ export type Database = {
           id?: string
           name?: string
           phone?: string | null
+          plan_expires_at?: string | null
           plan_type?: string
           status?: string
           updated_at?: string
