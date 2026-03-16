@@ -32,8 +32,9 @@ interface CourseWithProgress extends Course {
 }
 
 const Dashboard = () => {
-  const { user, profile, isAdmin } = useAuth();
+  const { user, profile, isAdmin, checkSubscription } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [lockedCourses, setLockedCourses] = useState<Course[]>([]);
