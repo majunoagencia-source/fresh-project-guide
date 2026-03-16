@@ -353,6 +353,10 @@ const CoursePage = () => {
   const noModuleLessons = getLessonsByModule(null);
 
   // For Arquivos course, render a clean single-page detail without sidebar
+  const moduleLessons = selectedModuleId ? lessons.filter(l => l.module_id === selectedModuleId) : lessons;
+  const moduleCompletedCount = moduleLessons.filter(l => completedLessons.has(l.id)).length;
+  const moduleProgressPercent = moduleLessons.length > 0 ? Math.round((moduleCompletedCount / moduleLessons.length) * 100) : 0;
+
   if (isArquivosCourse) {
     return (
       <div className="min-h-screen bg-background">
@@ -363,13 +367,13 @@ const CoursePage = () => {
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="min-w-0">
-              <h1 className="text-sm font-semibold text-foreground truncate">{currentLesson.title}</h1>
+              <h1 className="text-sm font-semibold text-foreground truncate">{selectedModuleInfo?.title || currentLesson.title}</h1>
               <p className="text-xs text-muted-foreground">
-                {progressPercent}% concluído · {completedLessons.size}/{lessons.length} itens
+                {moduleProgressPercent}% concluído
               </p>
             </div>
           </div>
-          <Progress value={progressPercent} className="h-1 rounded-none" />
+          <Progress value={moduleProgressPercent} className="h-1 rounded-none" />
         </header>
 
         <main className="max-w-3xl mx-auto px-4 py-6 pb-28 space-y-5">
