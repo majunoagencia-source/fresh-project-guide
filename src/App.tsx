@@ -44,6 +44,7 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<AuthRedirect><Login /></AuthRedirect>} />
+            <Route path="/planos" element={<PublicPricing />} />
             <Route path="/signup" element={<AuthRedirect><Signup /></AuthRedirect>} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/primeiro-acesso" element={<FirstAccess />} />
