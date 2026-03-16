@@ -370,7 +370,7 @@ const PublicPricing = () => {
                       ) : (
                         <li
                           className="flex items-start gap-2 text-sm line-through"
-                          style={{ color: '#bbb' }}
+                          style={{ color: '#666' }}
                         >
                           <Lock className="h-4 w-4 shrink-0 mt-0.5" />
                           Calculadora Artesã
