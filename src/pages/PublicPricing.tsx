@@ -232,7 +232,7 @@ const PublicPricing = () => {
                   variant="outline"
                   onClick={handleApplyCoupon}
                   disabled={couponLoading || !couponInput.trim()}
-                  style={{ borderColor: '#E0C0D0', color: '#C2185B' }}
+                  style={{ borderColor: 'rgba(233,30,99,0.3)', color: '#F48FB1' }}
                 >
                   {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
                 </Button>
