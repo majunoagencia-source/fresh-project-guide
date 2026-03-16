@@ -301,7 +301,7 @@ const PublicPricing = () => {
                           </span>
                           <div
                             className="text-3xl font-bold"
-                            style={{ color: isHighlight ? '#fff' : '#111' }}
+                            style={{ color: isHighlight ? '#fff' : '#F5F5F5' }}
                           >
                             R$ {finalAmount.toFixed(2).replace(".", ",")}
                           </div>
