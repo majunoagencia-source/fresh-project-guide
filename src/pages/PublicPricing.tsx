@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import bgInicio from "@/assets/bg-inicio.webp";
+
 
 interface AppliedCoupon {
   code: string;
@@ -148,19 +148,14 @@ const PublicPricing = () => {
   const isCurrentPlan = (key: string) => profile?.plan_type === key;
 
   return (
-    <div className="min-h-screen relative">
-      {/* Background */}
-      <div className="fixed inset-0 z-0">
-        <img src={bgInicio} alt="" className="w-full h-full object-cover blur-sm opacity-30" />
-        <div className="absolute inset-0 bg-gradient-to-b from-pink-50/90 via-rose-50/80 to-pink-100/90" />
-      </div>
-
-      <div className="relative z-10 px-4 py-8 pb-24">
+    <div className="min-h-screen" style={{ background: '#FFF7FA' }}>
+      <div className="px-4 py-8 pb-24">
         <div className="max-w-5xl mx-auto">
           {/* Back link */}
           <Link
             to="/login"
-            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground mb-8 transition-colors text-sm"
+            className="inline-flex items-center gap-2 mb-8 transition-colors text-sm"
+            style={{ color: '#888' }}
           >
             <ArrowLeft className="h-4 w-4" />
             Voltar ao login
@@ -168,43 +163,52 @@ const PublicPricing = () => {
 
           {/* Header */}
           <div className="text-center mb-10">
-            <div className="inline-flex items-center gap-2 bg-pink-200/60 text-pink-700 px-4 py-1.5 rounded-full text-sm font-medium mb-4">
+            <div
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium mb-4"
+              style={{ background: '#FFE0EB', color: '#C2185B' }}
+            >
               <Crown className="h-4 w-4" />
               Criarte com Propósito
             </div>
-            <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
+            <h1 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: '#2A2A2A' }}>
               Escolha o plano ideal para você
             </h1>
-            <p className="text-muted-foreground max-w-lg mx-auto text-base">
+            <p className="max-w-lg mx-auto text-base" style={{ color: '#555' }}>
               Tenha acesso a todos os cursos, materiais exclusivos e a comunidade CriArte.
-              Planos Semestral e Anual incluem a <strong className="text-pink-600">Calculadora Artesã</strong>.
+              Planos Semestral e Anual incluem a <strong style={{ color: '#C2185B' }}>Calculadora Artesã</strong>.
             </p>
           </div>
 
           {/* Calculator highlight banner */}
-          <div className="max-w-2xl mx-auto mb-8 bg-gradient-to-r from-pink-100/80 to-rose-100/80 backdrop-blur-sm border border-pink-200/60 rounded-2xl p-5 flex items-center gap-4">
-            <div className="bg-pink-200/80 rounded-xl p-3 shrink-0">
-              <Calculator className="h-6 w-6 text-pink-600" />
+          <div
+            className="max-w-2xl mx-auto mb-8 rounded-2xl p-5 flex items-center gap-4"
+            style={{ background: '#FFE5EF', border: '1px solid #FFD0E0' }}
+          >
+            <div className="rounded-xl p-3 shrink-0" style={{ background: '#FFD0E0' }}>
+              <Calculator className="h-6 w-6" style={{ color: '#D81B60' }} />
             </div>
             <div>
-              <p className="font-semibold text-foreground text-sm">Calculadora Artesã — Benefício Premium</p>
-              <p className="text-muted-foreground text-xs mt-0.5">
+              <p className="font-semibold text-sm" style={{ color: '#2A2A2A' }}>Calculadora Artesã — Benefício Premium</p>
+              <p className="text-xs mt-0.5" style={{ color: '#666' }}>
                 Precifique seus produtos com precisão. Disponível nos planos <strong>Semestral</strong> e <strong>Anual</strong>.
               </p>
             </div>
-            <Badge className="bg-pink-500 text-white shrink-0 ml-auto hidden sm:flex">Premium</Badge>
+            <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#D81B60', color: '#fff' }}>Premium</Badge>
           </div>
 
           {/* Coupon */}
           <div className="max-w-md mx-auto mb-8">
             {appliedCoupon ? (
-              <div className="flex items-center gap-2 bg-pink-100/80 border border-pink-200/60 rounded-xl px-4 py-3">
-                <Tag className="h-4 w-4 text-pink-600 shrink-0" />
+              <div
+                className="flex items-center gap-2 rounded-xl px-4 py-3"
+                style={{ background: '#FFE5EF', border: '1px solid #FFD0E0' }}
+              >
+                <Tag className="h-4 w-4 shrink-0" style={{ color: '#D81B60' }} />
                 <div className="flex-1">
-                  <span className="text-sm font-medium text-foreground">
+                  <span className="text-sm font-medium" style={{ color: '#2A2A2A' }}>
                     Cupom <span className="font-mono font-bold">{appliedCoupon.code}</span> aplicado
                   </span>
-                  <span className="text-xs text-muted-foreground block">
+                  <span className="text-xs block" style={{ color: '#666' }}>
                     {appliedCoupon.discount_type === "percentage"
                       ? `${appliedCoupon.discount_value}% de desconto`
                       : `R$ ${appliedCoupon.discount_value.toFixed(2)} de desconto`}
@@ -221,13 +225,14 @@ const PublicPricing = () => {
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   onKeyDown={(e) => e.key === "Enter" && handleApplyCoupon()}
-                  className="font-mono bg-white/70 border-pink-200/60"
+                  className="font-mono"
+                  style={{ background: '#fff', borderColor: '#E0C0D0', color: '#2A2A2A' }}
                 />
                 <Button
                   variant="outline"
                   onClick={handleApplyCoupon}
                   disabled={couponLoading || !couponInput.trim()}
-                  className="border-pink-200/60 hover:bg-pink-50"
+                  style={{ borderColor: '#E0C0D0', color: '#C2185B' }}
                 >
                   {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
                 </Button>
@@ -249,67 +254,124 @@ const PublicPricing = () => {
                 <div
                   key={key}
                   className={`relative rounded-2xl overflow-hidden transition-all duration-300 ${
-                    isHighlight
-                      ? "bg-white/95 shadow-xl shadow-pink-200/40 ring-2 ring-pink-400 scale-[1.03] md:scale-105"
-                      : "bg-white/80 shadow-lg shadow-pink-100/30 border border-pink-100/60 hover:shadow-xl hover:shadow-pink-200/30"
-                  } backdrop-blur-sm`}
+                    isHighlight ? "scale-[1.03] md:scale-105" : "hover:-translate-y-1"
+                  }`}
+                  style={{
+                    background: isHighlight ? 'linear-gradient(135deg, #ff4d8d, #ff7aa8)' : '#FFFFFF',
+                    boxShadow: isHighlight
+                      ? '0 15px 40px rgba(255,77,141,0.25)'
+                      : '0 10px 30px rgba(0,0,0,0.08)',
+                  }}
                 >
                   {/* Highlight badge */}
                   {isHighlight && (
-                    <div className="bg-gradient-to-r from-pink-500 to-rose-400 text-white text-center py-2 text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5">
+                    <div
+                      className="text-center py-2 text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5"
+                      style={{ background: 'rgba(0,0,0,0.15)', color: '#fff' }}
+                    >
                       <Star className="h-3.5 w-3.5 fill-current" />
                       MAIS POPULAR
                     </div>
                   )}
 
                   {current && (
-                    <Badge className="absolute top-3 right-3 bg-pink-100 text-pink-700 border-pink-200">
+                    <Badge
+                      className="absolute top-3 right-3 border-0"
+                      style={{ background: '#FFE5EF', color: '#C2185B' }}
+                    >
                       Seu Plano
                     </Badge>
                   )}
 
                   <div className="p-6 text-center">
-                    <h3 className="text-lg font-semibold text-foreground mb-1">{plan.name}</h3>
+                    <h3
+                      className="text-lg font-semibold mb-1"
+                      style={{ color: isHighlight ? '#fff' : '#2A2A2A' }}
+                    >
+                      {plan.name}
+                    </h3>
                     <div className="mt-3 mb-1">
                       {discountAmount > 0 ? (
                         <>
-                          <span className="text-base line-through text-muted-foreground">{plan.price}</span>
-                          <div className="text-3xl font-bold text-foreground">
+                          <span
+                            className="text-base line-through"
+                            style={{ color: isHighlight ? 'rgba(255,255,255,0.7)' : '#999' }}
+                          >
+                            {plan.price}
+                          </span>
+                          <div
+                            className="text-3xl font-bold"
+                            style={{ color: isHighlight ? '#fff' : '#111' }}
+                          >
                             R$ {finalAmount.toFixed(2).replace(".", ",")}
                           </div>
                         </>
                       ) : (
-                        <div className="text-3xl font-bold text-foreground">{plan.price}</div>
+                        <div
+                          className="text-3xl font-bold"
+                          style={{ color: isHighlight ? '#fff' : '#111' }}
+                        >
+                          {plan.price}
+                        </div>
                       )}
-                      <span className="text-muted-foreground text-sm">/{plan.interval}</span>
+                      <span
+                        className="text-sm"
+                        style={{ color: isHighlight ? 'rgba(255,255,255,0.8)' : '#777' }}
+                      >
+                        /{plan.interval}
+                      </span>
                     </div>
                     {discountAmount > 0 && (
-                      <p className="text-xs text-pink-600 font-medium">
+                      <p
+                        className="text-xs font-medium"
+                        style={{ color: isHighlight ? '#FFE0EB' : '#D81B60' }}
+                      >
                         Economia de R$ {discountAmount.toFixed(2).replace(".", ",")}
                       </p>
                     )}
                     {"savings" in plan && plan.savings && discountAmount === 0 && (
-                      <p className="text-xs text-pink-600 font-medium mt-1">{plan.savings}</p>
+                      <p
+                        className="text-xs font-medium mt-1"
+                        style={{ color: isHighlight ? '#FFE0EB' : '#D81B60' }}
+                      >
+                        {plan.savings}
+                      </p>
                     )}
                   </div>
 
                   <div className="px-6 pb-6">
                     <ul className="space-y-2.5 mb-5">
                       {features.map((f) => (
-                        <li key={f} className="flex items-start gap-2 text-sm text-muted-foreground">
-                          <Check className="h-4 w-4 text-pink-500 shrink-0 mt-0.5" />
+                        <li
+                          key={f}
+                          className="flex items-start gap-2 text-sm"
+                          style={{ color: isHighlight ? 'rgba(255,255,255,0.9)' : '#555' }}
+                        >
+                          <Check
+                            className="h-4 w-4 shrink-0 mt-0.5"
+                            style={{ color: isHighlight ? '#FFE0EB' : '#E91E63' }}
+                          />
                           {f}
                         </li>
                       ))}
 
                       {/* Calculator row */}
                       {hasCalculator ? (
-                        <li className="flex items-start gap-2 text-sm font-semibold text-pink-600 bg-pink-50/80 rounded-lg px-2 py-1.5 -mx-2">
+                        <li
+                          className="flex items-start gap-2 text-sm font-semibold rounded-lg px-2 py-1.5 -mx-2"
+                          style={{
+                            color: isHighlight ? '#fff' : '#D81B60',
+                            background: isHighlight ? 'rgba(255,255,255,0.2)' : '#FFE5EF',
+                          }}
+                        >
                           <Calculator className="h-4 w-4 shrink-0 mt-0.5" />
                           Calculadora Artesã inclusa
                         </li>
                       ) : (
-                        <li className="flex items-start gap-2 text-sm text-muted-foreground/60 line-through">
+                        <li
+                          className="flex items-start gap-2 text-sm line-through"
+                          style={{ color: '#bbb' }}
+                        >
                           <Lock className="h-4 w-4 shrink-0 mt-0.5" />
                           Calculadora Artesã
                         </li>
@@ -317,11 +379,12 @@ const PublicPricing = () => {
                     </ul>
 
                     <Button
-                      className={`w-full h-11 rounded-xl font-semibold text-sm ${
+                      className="w-full h-11 rounded-xl font-semibold text-sm border-0"
+                      style={
                         isHighlight
-                          ? "bg-gradient-to-r from-pink-500 to-rose-400 hover:from-pink-600 hover:to-rose-500 text-white shadow-md shadow-pink-300/30"
-                          : "bg-pink-100 text-pink-700 hover:bg-pink-200 border-0"
-                      }`}
+                          ? { background: '#fff', color: '#E91E63' }
+                          : { background: '#ff4d8d', color: '#fff' }
+                      }
                       disabled={current || loadingPlan !== null}
                       onClick={() => handleCheckout(key)}
                     >
@@ -344,13 +407,13 @@ const PublicPricing = () => {
 
           {/* Footer note */}
           <div className="text-center mt-10 space-y-2">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm" style={{ color: '#777' }}>
               Pagamento seguro via Mercado Pago. Cancele quando quiser.
             </p>
             {!user && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm" style={{ color: '#777' }}>
                 Já tem conta?{" "}
-                <Link to="/login" className="text-pink-600 font-semibold hover:underline">
+                <Link to="/login" className="font-semibold hover:underline" style={{ color: '#E91E63' }}>
                   Faça login
                 </Link>
               </p>
