@@ -6,7 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   BookOpen, Sparkles, Lock, Play, Heart, Award, ChevronLeft, ChevronRight, Menu,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
@@ -32,13 +32,22 @@ interface CourseWithProgress extends Course {
 }
 
 const Dashboard = () => {
-  const { user, profile, isAdmin } = useAuth();
+  const { user, profile, isAdmin, checkSubscription } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
   const [lockedCourses, setLockedCourses] = useState<Course[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+
+  // Handle checkout return
+  useEffect(() => {
+    if (searchParams.get("checkout") === "success") {
+      toast.success("Pagamento iniciado! Seu acesso será liberado em breve.");
+      checkSubscription();
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!user) return;

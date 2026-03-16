@@ -19,7 +19,7 @@ const features = [
 ];
 
 const Pricing = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, checkSubscription } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
@@ -27,6 +27,10 @@ const Pricing = () => {
   useEffect(() => {
     if (searchParams.get("checkout") === "cancelled") {
       toast.info("Checkout cancelado. Escolha um plano quando estiver pronta!");
+    }
+    if (searchParams.get("checkout") === "success") {
+      toast.success("Pagamento iniciado! Seu acesso será liberado assim que o pagamento for confirmado.");
+      checkSubscription();
     }
   }, [searchParams]);
 
@@ -44,7 +48,7 @@ const Pricing = () => {
 
       if (error) throw error;
       if (data?.url) {
-        window.open(data.url, "_blank");
+        window.location.href = data.url;
       }
     } catch (err: any) {
       console.error("Checkout error:", err);

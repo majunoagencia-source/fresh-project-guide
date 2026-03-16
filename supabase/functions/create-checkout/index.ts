@@ -66,7 +66,7 @@ serve(async (req) => {
           currency_id: "BRL",
         },
         payer_email: user.email,
-        back_url: `${origin}/?checkout=success`,
+        back_url: `${origin}/pricing?checkout=success`,
         status: "pending",
       }),
     });
