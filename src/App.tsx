@@ -43,6 +43,7 @@ const App = () => (
             <Route path="/login" element={<AuthRedirect><Login /></AuthRedirect>} />
             <Route path="/signup" element={<AuthRedirect><Signup /></AuthRedirect>} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/primeiro-acesso" element={<FirstAccess />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/pending" element={<Pending />} />
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
