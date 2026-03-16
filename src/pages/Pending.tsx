@@ -8,6 +8,7 @@ const Pending = () => {
   const { user, signOut, profile, isAdmin, loading } = useAuth();
   const navigate = useNavigate();
   const isBlocked = profile?.status === "bloqueado";
+  const isExpired = profile?.plan_expires_at && new Date(profile.plan_expires_at) < new Date();
 
   useEffect(() => {
     if (loading) return;
