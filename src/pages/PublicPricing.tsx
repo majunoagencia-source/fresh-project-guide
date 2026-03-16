@@ -345,7 +345,7 @@ const PublicPricing = () => {
                         <li
                           key={f}
                           className="flex items-start gap-2 text-sm"
-                          style={{ color: isHighlight ? 'rgba(255,255,255,0.9)' : '#555' }}
+                          style={{ color: isHighlight ? 'rgba(255,255,255,0.9)' : '#ccc' }}
                         >
                           <Check
                             className="h-4 w-4 shrink-0 mt-0.5"
