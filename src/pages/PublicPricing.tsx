@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import bgInicio from "@/assets/bg-inicio.webp";
+
 
 interface AppliedCoupon {
   code: string;
