@@ -73,6 +73,9 @@ const AdminStudents = () => {
   const [bulkText, setBulkText] = useState("");
   const [bulkPlanType, setBulkPlanType] = useState("mensal");
   const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [bulkDefaultPassword, setBulkDefaultPassword] = useState("CriArte2024!");
+  const [bulkEnrollCourses, setBulkEnrollCourses] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState<"update" | "import">("import");
 
   const fetchStudents = async () => {
     const { data } = await supabase
