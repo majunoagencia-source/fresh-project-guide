@@ -6,7 +6,7 @@ import { Progress } from "@/components/ui/progress";
 import {
   BookOpen, Sparkles, Lock, Play, Heart, Award, ChevronLeft, ChevronRight, Menu,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
