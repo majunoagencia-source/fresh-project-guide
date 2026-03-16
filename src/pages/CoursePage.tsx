@@ -36,6 +36,7 @@ interface Lesson {
   description: string | null;
   video_url: string;
   video_url_2: string;
+  video_url_3: string;
   video_provider: string;
   duration_minutes: number | null;
   position: number;
@@ -107,7 +108,7 @@ const CoursePage = () => {
       const [courseRes, modulesRes, lessonsRes, progressRes] = await Promise.all([
         supabase.from("courses").select("title").eq("id", courseId).single(),
         supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
-        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
+        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
       ]);
 
@@ -425,8 +426,23 @@ const CoursePage = () => {
             </div>
           )}
 
+          {/* Video 3 */}
+          {currentLesson.video_url_3 && (
+            <div className="rounded-xl overflow-hidden border border-border">
+              <div className="aspect-video bg-black">
+                <iframe
+                  src={getVideoEmbed(currentLesson.video_url_3, currentLesson.video_provider)}
+                  className="w-full h-full"
+                  allowFullScreen
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  title={`${currentLesson.title} - Vídeo 3`}
+                />
+              </div>
+            </div>
+          )}
+
           {/* No video placeholder */}
-          {!currentLesson.video_url && !currentLesson.video_url_2 && (
+          {!currentLesson.video_url && !currentLesson.video_url_2 && !currentLesson.video_url_3 && (
             <div className="rounded-xl border border-border bg-card/50 p-8 flex flex-col items-center justify-center gap-3">
               <FileText className="h-12 w-12 text-primary/50" />
               <p className="text-sm text-muted-foreground">Esta aula possui apenas materiais para download</p>
@@ -634,6 +650,19 @@ const CoursePage = () => {
                 allowFullScreen
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 title={`${currentLesson.title} - Vídeo 2`}
+              />
+            </div>
+          )}
+
+          {/* Video 3 for default layout */}
+          {currentLesson.video_url_3 && (
+            <div className="aspect-video bg-black">
+              <iframe
+                src={getVideoEmbed(currentLesson.video_url_3, currentLesson.video_provider)}
+                className="w-full h-full"
+                allowFullScreen
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                title={`${currentLesson.title} - Vídeo 3`}
               />
             </div>
           )}

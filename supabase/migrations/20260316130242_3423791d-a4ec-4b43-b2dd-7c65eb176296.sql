@@ -1,0 +1,1 @@
+ALTER TABLE public.lessons ADD COLUMN video_url_3 text NOT NULL DEFAULT ''::text;
