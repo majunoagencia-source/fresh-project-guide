@@ -11,6 +11,7 @@ import {
   PanelLeftClose,
   PanelLeft,
   ArrowLeft,
+  Tag,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
