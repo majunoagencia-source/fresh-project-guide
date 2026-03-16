@@ -316,7 +316,7 @@ const PublicPricing = () => {
                       )}
                       <span
                         className="text-sm"
-                        style={{ color: isHighlight ? 'rgba(255,255,255,0.8)' : '#777' }}
+                        style={{ color: isHighlight ? 'rgba(255,255,255,0.8)' : '#aaa' }}
                       >
                         /{plan.interval}
                       </span>
