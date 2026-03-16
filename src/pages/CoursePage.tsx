@@ -654,6 +654,19 @@ const CoursePage = () => {
             </div>
           )}
 
+          {/* Video 3 for default layout */}
+          {currentLesson.video_url_3 && (
+            <div className="aspect-video bg-black">
+              <iframe
+                src={getVideoEmbed(currentLesson.video_url_3, currentLesson.video_provider)}
+                className="w-full h-full"
+                allowFullScreen
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                title={`${currentLesson.title} - Vídeo 3`}
+              />
+            </div>
+          )}
+
           <div className="px-4 py-5 space-y-4">
             <div>
               <h2 className="text-lg font-bold text-foreground">{currentLesson.title}</h2>
