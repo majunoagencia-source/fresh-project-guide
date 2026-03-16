@@ -201,7 +201,7 @@ const PublicPricing = () => {
             {appliedCoupon ? (
               <div
                 className="flex items-center gap-2 rounded-xl px-4 py-3"
-                style={{ background: '#FFE5EF', border: '1px solid #FFD0E0' }}
+                style={{ background: 'rgba(233,30,99,0.1)', border: '1px solid rgba(233,30,99,0.2)' }}
               >
                 <Tag className="h-4 w-4 shrink-0" style={{ color: '#D81B60' }} />
                 <div className="flex-1">
