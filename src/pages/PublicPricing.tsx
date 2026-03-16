@@ -155,7 +155,7 @@ const PublicPricing = () => {
           <Link
             to="/login"
             className="inline-flex items-center gap-2 mb-8 transition-colors text-sm"
-            style={{ color: '#888' }}
+            style={{ color: '#aaa' }}
           >
             <ArrowLeft className="h-4 w-4" />
             Voltar ao login
