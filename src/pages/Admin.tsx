@@ -22,8 +22,9 @@ import AdminModules from "@/components/admin/AdminModules";
 import AdminLessons from "@/components/admin/AdminLessons";
 import AdminAIStudents from "@/components/admin/AdminAIStudents";
 import AdminAICourses from "@/components/admin/AdminAICourses";
+import AdminCoupons from "@/components/admin/AdminCoupons";
 
-type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "settings";
+type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "settings";
 
 const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView }[] = [
   { icon: LayoutDashboard, label: "Dashboard", view: "dashboard" },
