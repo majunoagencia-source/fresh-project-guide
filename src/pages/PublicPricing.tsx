@@ -170,12 +170,12 @@ const PublicPricing = () => {
               <Crown className="h-4 w-4" />
               Criarte com Propósito
             </div>
-            <h1 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: '#2A2A2A' }}>
+            <h1 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: '#F5F5F5' }}>
               Escolha o plano ideal para você
             </h1>
-            <p className="max-w-lg mx-auto text-base" style={{ color: '#555' }}>
+            <p className="max-w-lg mx-auto text-base" style={{ color: '#aaa' }}>
               Tenha acesso a todos os cursos, materiais exclusivos e a comunidade CriArte.
-              Planos Semestral e Anual incluem a <strong style={{ color: '#C2185B' }}>Calculadora Artesã</strong>.
+              Planos Semestral e Anual incluem a <strong style={{ color: '#F48FB1' }}>Calculadora Artesã</strong>.
             </p>
           </div>
 
