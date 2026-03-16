@@ -11,6 +11,14 @@ const logStep = (step: string, details?: any) => {
   console.log(`[MP-WEBHOOK] ${step}${detailsStr}`);
 };
 
+// Plan hierarchy for upgrade detection
+const PLAN_RANK: Record<string, number> = {
+  free: 0,
+  mensal: 1,
+  semestral: 2,
+  anual: 3,
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -30,7 +38,7 @@ serve(async (req) => {
   );
 
   try {
-    logStep("Webhook received", { method: req.method });
+    logStep("Webhook received", { method: req.method, url: req.url });
 
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
     if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
@@ -82,11 +90,12 @@ serve(async (req) => {
     const body = await req.json();
     logStep("Webhook body", body);
 
-    const { type, data: notifData } = body;
+    const { type, data: notifData, action } = body;
 
-    // Accept both subscription_preapproval and preapproval types
-    if (type !== "subscription_preapproval" && type !== "preapproval") {
-      logStep("Ignoring notification type", { type });
+    // Accept subscription_preapproval, preapproval, and payment types
+    const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment"];
+    if (!acceptedTypes.includes(type)) {
+      logStep("Ignoring notification type", { type, action });
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
@@ -113,6 +122,7 @@ serve(async (req) => {
       status: sub.status,
       payer_email: sub.payer_email,
       external_reference: sub.external_reference,
+      frequency: sub.auto_recurring?.frequency,
     });
 
     if (!mpResponse.ok) {
@@ -123,16 +133,15 @@ serve(async (req) => {
     let userId: string | null = null;
 
     if (sub.external_reference) {
-      // external_reference contains the Supabase user ID
       const { data: profile } = await supabaseClient
         .from("profiles")
-        .select("id")
+        .select("id, plan_type, status")
         .eq("id", sub.external_reference)
         .single();
       
       if (profile) {
         userId = profile.id;
-        logStep("User found by external_reference", { userId });
+        logStep("User found by external_reference", { userId, currentPlan: profile.plan_type, currentStatus: profile.status });
       }
     }
 
@@ -140,7 +149,7 @@ serve(async (req) => {
     if (!userId && sub.payer_email) {
       const { data: profiles } = await supabaseClient
         .from("profiles")
-        .select("id")
+        .select("id, plan_type, status")
         .eq("email", sub.payer_email);
 
       if (profiles && profiles.length > 0) {
@@ -159,25 +168,53 @@ serve(async (req) => {
 
     if (sub.status === "authorized") {
       const frequency = sub.auto_recurring?.frequency || 1;
-      let planType = "mensal";
-      if (frequency === 6) planType = "semestral";
-      else if (frequency === 12) planType = "anual";
+      let newPlanType = "mensal";
+      if (frequency === 6) newPlanType = "semestral";
+      else if (frequency === 12) newPlanType = "anual";
 
       const subscriptionEnd = sub.next_payment_date || null;
 
-      await supabaseClient
+      // Get current profile to check for upgrade
+      const { data: currentProfile } = await supabaseClient
         .from("profiles")
-        .update({
-          status: "aprovado",
-          plan_type: planType,
-          plan_expires_at: subscriptionEnd,
-          active: true,
-        })
-        .eq("id", userId);
+        .select("plan_type, status")
+        .eq("id", userId)
+        .single();
 
-      logStep("Profile upgraded", { userId, planType, subscriptionEnd });
+      const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
+      const newRank = PLAN_RANK[newPlanType] || 0;
+
+      logStep("Plan comparison", { 
+        currentPlan: currentProfile?.plan_type, 
+        newPlan: newPlanType,
+        currentRank, 
+        newRank,
+        isUpgrade: newRank >= currentRank 
+      });
+
+      // Always update if new plan rank >= current (handles upgrades and same-plan renewals)
+      if (newRank >= currentRank) {
+        const { error: updateError } = await supabaseClient
+          .from("profiles")
+          .update({
+            status: "aprovado",
+            plan_type: newPlanType,
+            plan_expires_at: subscriptionEnd,
+            active: true,
+          })
+          .eq("id", userId);
+
+        if (updateError) {
+          logStep("ERROR updating profile", { error: updateError });
+        } else {
+          logStep("Profile upgraded successfully", { userId, from: currentProfile?.plan_type, to: newPlanType, subscriptionEnd });
+        }
+      } else {
+        logStep("Skipping downgrade", { current: currentProfile?.plan_type, new: newPlanType });
+      }
     } else if (sub.status === "cancelled" || sub.status === "paused") {
       logStep("Subscription inactive", { status: sub.status, userId });
+      // Optionally downgrade - but don't immediately remove access
     }
 
     return new Response(JSON.stringify({ ok: true }), {

@@ -66,17 +66,14 @@ serve(async (req) => {
         throw new Error("Cupom inválido ou inativo");
       }
 
-      // Check applicable plans
       if (!coupon.applicable_plans.includes(planKey)) {
         throw new Error("Cupom não válido para este plano");
       }
 
-      // Check expiry
       if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
         throw new Error("Cupom expirado");
       }
 
-      // Check max uses
       if (coupon.max_uses) {
         const { count } = await supabaseAdmin
           .from("coupon_usage")
@@ -87,7 +84,6 @@ serve(async (req) => {
         }
       }
 
-      // Check max uses per user
       if (coupon.max_uses_per_user) {
         const { count } = await supabaseAdmin
           .from("coupon_usage")
@@ -99,7 +95,6 @@ serve(async (req) => {
         }
       }
 
-      // Calculate discount
       if (coupon.discount_type === "percentage") {
         finalAmount = plan.amount * (1 - coupon.discount_value / 100);
       } else {
@@ -129,8 +124,14 @@ serve(async (req) => {
     }
 
     const origin = req.headers.get("origin") || "https://fresh-project-guide.lovable.app";
+    
+    // Build the notification URL for webhooks
+    const notificationUrl = `${supabaseUrl}/functions/v1/mp-webhook`;
 
-    // Create subscription with possibly discounted amount
+    logStep("Notification URL", { notificationUrl });
+    logStep("Back URL", { backUrl: `${origin}/payment-processing?plan=${planKey}` });
+
+    // Create subscription with notification_url and correct back_url
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
       headers: {
@@ -142,6 +143,7 @@ serve(async (req) => {
           ? `${plan.reason} (cupom: ${couponCode.toUpperCase()})`
           : plan.reason,
         external_reference: user.id,
+        notification_url: notificationUrl,
         auto_recurring: {
           frequency: plan.frequency,
           frequency_type: "months",
@@ -149,7 +151,7 @@ serve(async (req) => {
           currency_id: "BRL",
         },
         payer_email: user.email,
-        back_url: `${origin}/pricing?checkout=success`,
+        back_url: `${origin}/payment-processing?plan=${planKey}`,
         status: "pending",
       }),
     });
