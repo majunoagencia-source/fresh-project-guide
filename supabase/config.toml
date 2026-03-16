@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.bulk-import-users]
 verify_jwt = false
+
+[functions.seed-users]
+verify_jwt = false
