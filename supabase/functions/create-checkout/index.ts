@@ -16,10 +16,12 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const supabaseClient = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? ""
-  );
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+  const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
+  const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
   try {
     logStep("Function started");
@@ -34,9 +36,9 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { email: user.email });
 
-    const { planKey } = await req.json();
+    const { planKey, couponCode } = await req.json();
     if (!planKey) throw new Error("planKey is required");
-    logStep("Plan key received", { planKey });
+    logStep("Plan key received", { planKey, couponCode });
 
     // Plan configuration
     const plans: Record<string, { reason: string; amount: number; frequency: number; frequencyType: string }> = {
@@ -48,9 +50,87 @@ serve(async (req) => {
     const plan = plans[planKey];
     if (!plan) throw new Error("Invalid plan key");
 
+    let finalAmount = plan.amount;
+    let couponId: string | null = null;
+
+    // Validate coupon server-side
+    if (couponCode) {
+      const { data: coupon, error: couponError } = await supabaseAdmin
+        .from("coupons")
+        .select("*")
+        .eq("code", couponCode.toUpperCase().trim())
+        .eq("active", true)
+        .single();
+
+      if (couponError || !coupon) {
+        throw new Error("Cupom inválido ou inativo");
+      }
+
+      // Check applicable plans
+      if (!coupon.applicable_plans.includes(planKey)) {
+        throw new Error("Cupom não válido para este plano");
+      }
+
+      // Check expiry
+      if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
+        throw new Error("Cupom expirado");
+      }
+
+      // Check max uses
+      if (coupon.max_uses) {
+        const { count } = await supabaseAdmin
+          .from("coupon_usage")
+          .select("*", { count: "exact", head: true })
+          .eq("coupon_id", coupon.id);
+        if ((count || 0) >= coupon.max_uses) {
+          throw new Error("Cupom atingiu o limite de uso");
+        }
+      }
+
+      // Check max uses per user
+      if (coupon.max_uses_per_user) {
+        const { count } = await supabaseAdmin
+          .from("coupon_usage")
+          .select("*", { count: "exact", head: true })
+          .eq("coupon_id", coupon.id)
+          .eq("user_id", user.id);
+        if ((count || 0) >= coupon.max_uses_per_user) {
+          throw new Error("Você já usou este cupom o máximo de vezes permitido");
+        }
+      }
+
+      // Calculate discount
+      if (coupon.discount_type === "percentage") {
+        finalAmount = plan.amount * (1 - coupon.discount_value / 100);
+      } else {
+        finalAmount = plan.amount - coupon.discount_value;
+      }
+      finalAmount = Math.max(0, Math.round(finalAmount * 100) / 100);
+      couponId = coupon.id;
+
+      logStep("Coupon applied", {
+        code: coupon.code,
+        type: coupon.discount_type,
+        value: coupon.discount_value,
+        originalAmount: plan.amount,
+        finalAmount,
+      });
+    }
+
+    // Record coupon usage
+    if (couponId) {
+      await supabaseAdmin.from("coupon_usage").insert({
+        coupon_id: couponId,
+        user_id: user.id,
+        plan_key: planKey,
+        original_amount: plan.amount,
+        discounted_amount: finalAmount,
+      });
+    }
+
     const origin = req.headers.get("origin") || "https://fresh-project-guide.lovable.app";
 
-    // Create a subscription (preapproval) directly without a plan
+    // Create subscription with possibly discounted amount
     const response = await fetch("https://api.mercadopago.com/preapproval", {
       method: "POST",
       headers: {
@@ -58,11 +138,13 @@ serve(async (req) => {
         "Authorization": `Bearer ${mpToken}`,
       },
       body: JSON.stringify({
-        reason: plan.reason,
+        reason: couponCode
+          ? `${plan.reason} (cupom: ${couponCode.toUpperCase()})`
+          : plan.reason,
         auto_recurring: {
           frequency: plan.frequency,
           frequency_type: "months",
-          transaction_amount: plan.amount,
+          transaction_amount: finalAmount,
           currency_id: "BRL",
         },
         payer_email: user.email,
@@ -72,7 +154,7 @@ serve(async (req) => {
     });
 
     const result = await response.json();
-    logStep("MP response", { status: response.status, id: result.id });
+    logStep("MP response", { status: response.status, id: result.id, finalAmount });
 
     if (!response.ok) {
       throw new Error(`Mercado Pago error [${response.status}]: ${JSON.stringify(result)}`);
