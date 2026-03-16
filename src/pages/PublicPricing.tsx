@@ -182,18 +182,18 @@ const PublicPricing = () => {
           {/* Calculator highlight banner */}
           <div
             className="max-w-2xl mx-auto mb-8 rounded-2xl p-5 flex items-center gap-4"
-            style={{ background: '#FFE5EF', border: '1px solid #FFD0E0' }}
+            style={{ background: 'rgba(233,30,99,0.1)', border: '1px solid rgba(233,30,99,0.2)' }}
           >
-            <div className="rounded-xl p-3 shrink-0" style={{ background: '#FFD0E0' }}>
-              <Calculator className="h-6 w-6" style={{ color: '#D81B60' }} />
+            <div className="rounded-xl p-3 shrink-0" style={{ background: 'rgba(233,30,99,0.15)' }}>
+              <Calculator className="h-6 w-6" style={{ color: '#F48FB1' }} />
             </div>
             <div>
-              <p className="font-semibold text-sm" style={{ color: '#2A2A2A' }}>Calculadora Artesã — Benefício Premium</p>
-              <p className="text-xs mt-0.5" style={{ color: '#666' }}>
+              <p className="font-semibold text-sm" style={{ color: '#F5F5F5' }}>Calculadora Artesã — Benefício Premium</p>
+              <p className="text-xs mt-0.5" style={{ color: '#aaa' }}>
                 Precifique seus produtos com precisão. Disponível nos planos <strong>Semestral</strong> e <strong>Anual</strong>.
               </p>
             </div>
-            <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#D81B60', color: '#fff' }}>Premium</Badge>
+            <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#E91E63', color: '#fff' }}>Premium</Badge>
           </div>
 
           {/* Coupon */}
