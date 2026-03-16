@@ -148,14 +148,14 @@ const PublicPricing = () => {
   const isCurrentPlan = (key: string) => profile?.plan_type === key;
 
   return (
-    <div className="min-h-screen" style={{ background: '#FFF7FA' }}>
+    <div className="min-h-screen" style={{ background: '#121212' }}>
       <div className="px-4 py-8 pb-24">
         <div className="max-w-5xl mx-auto">
           {/* Back link */}
           <Link
             to="/login"
             className="inline-flex items-center gap-2 mb-8 transition-colors text-sm"
-            style={{ color: '#888' }}
+            style={{ color: '#aaa' }}
           >
             <ArrowLeft className="h-4 w-4" />
             Voltar ao login
@@ -165,35 +165,35 @@ const PublicPricing = () => {
           <div className="text-center mb-10">
             <div
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium mb-4"
-              style={{ background: '#FFE0EB', color: '#C2185B' }}
+              style={{ background: 'rgba(233,30,99,0.15)', color: '#F48FB1' }}
             >
               <Crown className="h-4 w-4" />
               Criarte com Propósito
             </div>
-            <h1 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: '#2A2A2A' }}>
+            <h1 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: '#F5F5F5' }}>
               Escolha o plano ideal para você
             </h1>
-            <p className="max-w-lg mx-auto text-base" style={{ color: '#555' }}>
+            <p className="max-w-lg mx-auto text-base" style={{ color: '#aaa' }}>
               Tenha acesso a todos os cursos, materiais exclusivos e a comunidade CriArte.
-              Planos Semestral e Anual incluem a <strong style={{ color: '#C2185B' }}>Calculadora Artesã</strong>.
+              Planos Semestral e Anual incluem a <strong style={{ color: '#F48FB1' }}>Calculadora Artesã</strong>.
             </p>
           </div>
 
           {/* Calculator highlight banner */}
           <div
             className="max-w-2xl mx-auto mb-8 rounded-2xl p-5 flex items-center gap-4"
-            style={{ background: '#FFE5EF', border: '1px solid #FFD0E0' }}
+            style={{ background: 'rgba(233,30,99,0.1)', border: '1px solid rgba(233,30,99,0.2)' }}
           >
-            <div className="rounded-xl p-3 shrink-0" style={{ background: '#FFD0E0' }}>
-              <Calculator className="h-6 w-6" style={{ color: '#D81B60' }} />
+            <div className="rounded-xl p-3 shrink-0" style={{ background: 'rgba(233,30,99,0.15)' }}>
+              <Calculator className="h-6 w-6" style={{ color: '#F48FB1' }} />
             </div>
             <div>
-              <p className="font-semibold text-sm" style={{ color: '#2A2A2A' }}>Calculadora Artesã — Benefício Premium</p>
-              <p className="text-xs mt-0.5" style={{ color: '#666' }}>
+              <p className="font-semibold text-sm" style={{ color: '#F5F5F5' }}>Calculadora Artesã — Benefício Premium</p>
+              <p className="text-xs mt-0.5" style={{ color: '#aaa' }}>
                 Precifique seus produtos com precisão. Disponível nos planos <strong>Semestral</strong> e <strong>Anual</strong>.
               </p>
             </div>
-            <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#D81B60', color: '#fff' }}>Premium</Badge>
+            <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#E91E63', color: '#fff' }}>Premium</Badge>
           </div>
 
           {/* Coupon */}
@@ -201,14 +201,14 @@ const PublicPricing = () => {
             {appliedCoupon ? (
               <div
                 className="flex items-center gap-2 rounded-xl px-4 py-3"
-                style={{ background: '#FFE5EF', border: '1px solid #FFD0E0' }}
+                style={{ background: 'rgba(233,30,99,0.1)', border: '1px solid rgba(233,30,99,0.2)' }}
               >
-                <Tag className="h-4 w-4 shrink-0" style={{ color: '#D81B60' }} />
+                <Tag className="h-4 w-4 shrink-0" style={{ color: '#F48FB1' }} />
                 <div className="flex-1">
-                  <span className="text-sm font-medium" style={{ color: '#2A2A2A' }}>
+                  <span className="text-sm font-medium" style={{ color: '#F5F5F5' }}>
                     Cupom <span className="font-mono font-bold">{appliedCoupon.code}</span> aplicado
                   </span>
-                  <span className="text-xs block" style={{ color: '#666' }}>
+                  <span className="text-xs block" style={{ color: '#aaa' }}>
                     {appliedCoupon.discount_type === "percentage"
                       ? `${appliedCoupon.discount_value}% de desconto`
                       : `R$ ${appliedCoupon.discount_value.toFixed(2)} de desconto`}
@@ -226,13 +226,13 @@ const PublicPricing = () => {
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   onKeyDown={(e) => e.key === "Enter" && handleApplyCoupon()}
                   className="font-mono"
-                  style={{ background: '#fff', borderColor: '#E0C0D0', color: '#2A2A2A' }}
+                  style={{ background: '#1E1E1E', borderColor: 'rgba(233,30,99,0.3)', color: '#F5F5F5' }}
                 />
                 <Button
                   variant="outline"
                   onClick={handleApplyCoupon}
                   disabled={couponLoading || !couponInput.trim()}
-                  style={{ borderColor: '#E0C0D0', color: '#C2185B' }}
+                  style={{ borderColor: 'rgba(233,30,99,0.3)', color: '#F48FB1' }}
                 >
                   {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Aplicar"}
                 </Button>
@@ -257,10 +257,10 @@ const PublicPricing = () => {
                     isHighlight ? "scale-[1.03] md:scale-105" : "hover:-translate-y-1"
                   }`}
                   style={{
-                    background: isHighlight ? 'linear-gradient(135deg, #ff4d8d, #ff7aa8)' : '#FFFFFF',
+                    background: isHighlight ? 'linear-gradient(135deg, #ff4d8d, #ff7aa8)' : '#1E1E1E',
                     boxShadow: isHighlight
                       ? '0 15px 40px rgba(255,77,141,0.25)'
-                      : '0 10px 30px rgba(0,0,0,0.08)',
+                      : '0 10px 30px rgba(0,0,0,0.3)',
                   }}
                 >
                   {/* Highlight badge */}
@@ -277,7 +277,7 @@ const PublicPricing = () => {
                   {current && (
                     <Badge
                       className="absolute top-3 right-3 border-0"
-                      style={{ background: '#FFE5EF', color: '#C2185B' }}
+                      style={{ background: 'rgba(233,30,99,0.15)', color: '#F48FB1' }}
                     >
                       Seu Plano
                     </Badge>
@@ -286,7 +286,7 @@ const PublicPricing = () => {
                   <div className="p-6 text-center">
                     <h3
                       className="text-lg font-semibold mb-1"
-                      style={{ color: isHighlight ? '#fff' : '#2A2A2A' }}
+                      style={{ color: isHighlight ? '#fff' : '#F5F5F5' }}
                     >
                       {plan.name}
                     </h3>
@@ -295,13 +295,13 @@ const PublicPricing = () => {
                         <>
                           <span
                             className="text-base line-through"
-                            style={{ color: isHighlight ? 'rgba(255,255,255,0.7)' : '#999' }}
+                            style={{ color: isHighlight ? 'rgba(255,255,255,0.7)' : '#777' }}
                           >
                             {plan.price}
                           </span>
                           <div
                             className="text-3xl font-bold"
-                            style={{ color: isHighlight ? '#fff' : '#111' }}
+                            style={{ color: isHighlight ? '#fff' : '#F5F5F5' }}
                           >
                             R$ {finalAmount.toFixed(2).replace(".", ",")}
                           </div>
@@ -309,14 +309,14 @@ const PublicPricing = () => {
                       ) : (
                         <div
                           className="text-3xl font-bold"
-                          style={{ color: isHighlight ? '#fff' : '#111' }}
+                          style={{ color: isHighlight ? '#fff' : '#F5F5F5' }}
                         >
                           {plan.price}
                         </div>
                       )}
                       <span
                         className="text-sm"
-                        style={{ color: isHighlight ? 'rgba(255,255,255,0.8)' : '#777' }}
+                        style={{ color: isHighlight ? 'rgba(255,255,255,0.8)' : '#aaa' }}
                       >
                         /{plan.interval}
                       </span>
@@ -324,7 +324,7 @@ const PublicPricing = () => {
                     {discountAmount > 0 && (
                       <p
                         className="text-xs font-medium"
-                        style={{ color: isHighlight ? '#FFE0EB' : '#D81B60' }}
+                        style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                       >
                         Economia de R$ {discountAmount.toFixed(2).replace(".", ",")}
                       </p>
@@ -332,7 +332,7 @@ const PublicPricing = () => {
                     {"savings" in plan && plan.savings && discountAmount === 0 && (
                       <p
                         className="text-xs font-medium mt-1"
-                        style={{ color: isHighlight ? '#FFE0EB' : '#D81B60' }}
+                        style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                       >
                         {plan.savings}
                       </p>
@@ -345,11 +345,11 @@ const PublicPricing = () => {
                         <li
                           key={f}
                           className="flex items-start gap-2 text-sm"
-                          style={{ color: isHighlight ? 'rgba(255,255,255,0.9)' : '#555' }}
+                          style={{ color: isHighlight ? 'rgba(255,255,255,0.9)' : '#ccc' }}
                         >
                           <Check
                             className="h-4 w-4 shrink-0 mt-0.5"
-                            style={{ color: isHighlight ? '#FFE0EB' : '#E91E63' }}
+                            style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                           />
                           {f}
                         </li>
@@ -360,8 +360,8 @@ const PublicPricing = () => {
                         <li
                           className="flex items-start gap-2 text-sm font-semibold rounded-lg px-2 py-1.5 -mx-2"
                           style={{
-                            color: isHighlight ? '#fff' : '#D81B60',
-                            background: isHighlight ? 'rgba(255,255,255,0.2)' : '#FFE5EF',
+                            color: isHighlight ? '#fff' : '#F48FB1',
+                            background: isHighlight ? 'rgba(255,255,255,0.2)' : 'rgba(233,30,99,0.12)',
                           }}
                         >
                           <Calculator className="h-4 w-4 shrink-0 mt-0.5" />
@@ -370,7 +370,7 @@ const PublicPricing = () => {
                       ) : (
                         <li
                           className="flex items-start gap-2 text-sm line-through"
-                          style={{ color: '#bbb' }}
+                          style={{ color: '#666' }}
                         >
                           <Lock className="h-4 w-4 shrink-0 mt-0.5" />
                           Calculadora Artesã
@@ -407,13 +407,13 @@ const PublicPricing = () => {
 
           {/* Footer note */}
           <div className="text-center mt-10 space-y-2">
-            <p className="text-sm" style={{ color: '#777' }}>
+            <p className="text-sm" style={{ color: '#888' }}>
               Pagamento seguro via Mercado Pago. Cancele quando quiser.
             </p>
             {!user && (
-              <p className="text-sm" style={{ color: '#777' }}>
+              <p className="text-sm" style={{ color: '#888' }}>
                 Já tem conta?{" "}
-                <Link to="/login" className="font-semibold hover:underline" style={{ color: '#E91E63' }}>
+                <Link to="/login" className="font-semibold hover:underline" style={{ color: '#F48FB1' }}>
                   Faça login
                 </Link>
               </p>
