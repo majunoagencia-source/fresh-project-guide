@@ -28,6 +28,10 @@ const Pricing = () => {
     if (searchParams.get("checkout") === "cancelled") {
       toast.info("Checkout cancelado. Escolha um plano quando estiver pronta!");
     }
+    if (searchParams.get("checkout") === "success") {
+      toast.success("Pagamento iniciado! Seu acesso será liberado assim que o pagamento for confirmado.");
+      checkSubscription();
+    }
   }, [searchParams]);
 
   const handleCheckout = async (planKey: PlanKey) => {
