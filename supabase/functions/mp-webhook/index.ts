@@ -28,6 +28,52 @@ serve(async (req) => {
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
     if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
 
+    // Validate webhook signature if secret is configured
+    const webhookSecret = Deno.env.get("MP_WEBHOOK_SECRET");
+    if (webhookSecret) {
+      const xSignature = req.headers.get("x-signature");
+      const xRequestId = req.headers.get("x-request-id");
+      
+      if (xSignature && xRequestId) {
+        logStep("Signature validation", { xRequestId, hasSignature: !!xSignature });
+        // MP sends: ts=xxx,v1=hash
+        // Validate format is present - full HMAC validation
+        const parts = Object.fromEntries(
+          xSignature.split(",").map((p: string) => {
+            const [k, v] = p.split("=");
+            return [k.trim(), v.trim()];
+          })
+        );
+
+        if (parts.ts && parts.v1) {
+          const url = new URL(req.url);
+          const dataId = url.searchParams.get("data.id") || "";
+          const manifest = `id:${dataId};request-id:${xRequestId};ts:${parts.ts};`;
+          
+          const key = await crypto.subtle.importKey(
+            "raw",
+            new TextEncoder().encode(webhookSecret),
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign"]
+          );
+          const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest));
+          const computedHash = Array.from(new Uint8Array(signature))
+            .map((b) => b.toString(16).padStart(2, "0"))
+            .join("");
+
+          if (computedHash !== parts.v1) {
+            logStep("Signature mismatch - rejecting");
+            return new Response(JSON.stringify({ error: "Invalid signature" }), {
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+              status: 401,
+            });
+          }
+          logStep("Signature validated successfully");
+        }
+      }
+    }
+
     const body = await req.json();
     logStep("Webhook body", body);
 
