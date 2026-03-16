@@ -277,7 +277,7 @@ const PublicPricing = () => {
                   {current && (
                     <Badge
                       className="absolute top-3 right-3 border-0"
-                      style={{ background: '#FFE5EF', color: '#C2185B' }}
+                      style={{ background: 'rgba(233,30,99,0.15)', color: '#F48FB1' }}
                     >
                       Seu Plano
                     </Badge>
