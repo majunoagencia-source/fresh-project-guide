@@ -25,14 +25,12 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  // Admin-only: use service role to create users
   const supabaseAdmin = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     { auth: { persistSession: false } }
   );
 
-  // Verify caller is admin
   const supabaseAnon = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_ANON_KEY") ?? ""
@@ -48,13 +46,12 @@ serve(async (req) => {
     const { data: userData, error: userError } = await supabaseAnon.auth.getUser(token);
     if (userError || !userData.user) throw new Error("Not authenticated");
 
-    // Check admin role
     const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
       _user_id: userData.user.id,
       _role: "admin",
     });
     if (!isAdmin) throw new Error("Admin access required");
-    logStep("Admin verified", { userId: userData.user.id });
+    logStep("Admin verified");
 
     const { users, defaultPassword, enrollCourseIds } = await req.json();
     if (!users || !Array.isArray(users) || users.length === 0) {
@@ -78,10 +75,12 @@ serve(async (req) => {
       const planType = entry.planType || "mensal";
       const name = entry.name || email.split("@")[0];
       const password = entry.password || defaultPassword || Math.random().toString(36).slice(-10) + "A1!";
-      const expiresAt = calcExpiration(planType);
+      const status = entry.status || "aprovado";
+      // Use custom expiresAt if provided, otherwise calculate
+      const expiresAt = entry.expiresAt || calcExpiration(planType);
 
       try {
-        // Check if user already exists by email in profiles
+        // Check if user already exists
         const { data: existingProfile } = await supabaseAdmin
           .from("profiles")
           .select("id")
@@ -89,19 +88,17 @@ serve(async (req) => {
           .maybeSingle();
 
         if (existingProfile) {
-          // User exists, just update plan
           await supabaseAdmin
             .from("profiles")
             .update({
               plan_type: planType,
               plan_expires_at: expiresAt,
-              status: "aprovado",
-              active: true,
-              name: name || undefined,
+              status,
+              active: status === "aprovado",
+              ...(entry.name ? { name } : {}),
             })
             .eq("id", existingProfile.id);
 
-          // Enroll in courses if specified
           if (enrollCourseIds && enrollCourseIds.length > 0) {
             for (const courseId of enrollCourseIds) {
               await supabaseAdmin
@@ -111,9 +108,8 @@ serve(async (req) => {
           }
 
           results.updated++;
-          logStep("Updated existing user", { email });
+          logStep("Updated", { email });
         } else {
-          // Create new user via Admin API (no rate limit)
           const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
             email,
             password,
@@ -123,13 +119,11 @@ serve(async (req) => {
 
           if (createError) {
             results.errors.push(`${email}: ${createError.message}`);
-            logStep("Error creating user", { email, error: createError.message });
             continue;
           }
 
           if (newUser.user) {
-            // Update profile (trigger should have created it)
-            await new Promise((r) => setTimeout(r, 200)); // Wait for trigger
+            await new Promise((r) => setTimeout(r, 150));
 
             await supabaseAdmin
               .from("profiles")
@@ -137,12 +131,11 @@ serve(async (req) => {
                 name,
                 plan_type: planType,
                 plan_expires_at: expiresAt,
-                status: "aprovado",
-                active: true,
+                status,
+                active: status === "aprovado",
               })
               .eq("id", newUser.user.id);
 
-            // Enroll in courses
             if (enrollCourseIds && enrollCourseIds.length > 0) {
               for (const courseId of enrollCourseIds) {
                 await supabaseAdmin
@@ -152,17 +145,16 @@ serve(async (req) => {
             }
 
             results.created++;
-            logStep("Created new user", { email, userId: newUser.user.id });
+            logStep("Created", { email });
           }
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         results.errors.push(`${email}: ${msg}`);
-        logStep("Error processing user", { email, error: msg });
       }
     }
 
-    logStep("Bulk import complete", results);
+    logStep("Complete", results);
 
     return new Response(JSON.stringify(results), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
