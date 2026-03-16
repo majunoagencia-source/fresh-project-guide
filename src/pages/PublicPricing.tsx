@@ -257,10 +257,10 @@ const PublicPricing = () => {
                     isHighlight ? "scale-[1.03] md:scale-105" : "hover:-translate-y-1"
                   }`}
                   style={{
-                    background: isHighlight ? 'linear-gradient(135deg, #ff4d8d, #ff7aa8)' : '#FFFFFF',
+                    background: isHighlight ? 'linear-gradient(135deg, #ff4d8d, #ff7aa8)' : '#1E1E1E',
                     boxShadow: isHighlight
                       ? '0 15px 40px rgba(255,77,141,0.25)'
-                      : '0 10px 30px rgba(0,0,0,0.08)',
+                      : '0 10px 30px rgba(0,0,0,0.3)',
                   }}
                 >
                   {/* Highlight badge */}
