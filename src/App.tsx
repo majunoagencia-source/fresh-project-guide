@@ -20,6 +20,7 @@ import Community from "./pages/Community";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
 import FirstAccess from "./pages/FirstAccess";
+import Calculator from "./pages/Calculator";
 
 const queryClient = new QueryClient();
 
