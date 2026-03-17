@@ -64,7 +64,7 @@ const App = () => (
             <Route path="/pending" element={<Pending />} />
             <Route path="/expired" element={<Pending />} />
             <Route path="/planos-auth" element={<Pending />} />
-            <Route path="/" element={<ProtectedRoute allowUnpaid><Dashboard /></ProtectedRoute>} />
+            <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/course/:courseId" element={<ProtectedRoute><CoursePage /></ProtectedRoute>} />
             <Route path="/certificates" element={<ProtectedRoute><Certificates /></ProtectedRoute>} />
             <Route path="/conta" element={<ProtectedRoute><Account /></ProtectedRoute>} />
