@@ -1,4 +1,4 @@
-import { Home, User, Bookmark, Award, CreditCard, LogOut, Sparkles, PanelLeftClose, PanelLeft, Calculator } from "lucide-react";
+import { Home, User, CreditCard, LogOut, Sparkles, PanelLeftClose, PanelLeft, Calculator } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
