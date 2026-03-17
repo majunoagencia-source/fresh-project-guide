@@ -7,6 +7,8 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import BottomNav from "@/components/BottomNav";
 import Login from "./pages/Login";
+import Account from "./pages/Account";
+import Subscription from "./pages/Subscription";
 import Signup from "./pages/Signup";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
@@ -15,7 +17,6 @@ import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
 import CoursePage from "./pages/CoursePage";
 import Certificates from "./pages/Certificates";
-import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
@@ -66,7 +67,8 @@ const App = () => (
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/course/:courseId" element={<ProtectedRoute><CoursePage /></ProtectedRoute>} />
             <Route path="/certificates" element={<ProtectedRoute><Certificates /></ProtectedRoute>} />
-            <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
+            <Route path="/conta" element={<ProtectedRoute><Account /></ProtectedRoute>} />
+            <Route path="/assinatura" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
             <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />

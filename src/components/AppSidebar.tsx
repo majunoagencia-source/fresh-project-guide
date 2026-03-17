@@ -1,4 +1,4 @@
-import { Home, User, Bookmark, Award, CreditCard, LogOut, Sparkles, PanelLeftClose, PanelLeft, Calculator } from "lucide-react";
+import { Home, User, CreditCard, LogOut, Sparkles, PanelLeftClose, PanelLeft, Calculator } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -18,10 +18,8 @@ import logoImage from "@/assets/logo-criarte.webp";
 const menuItems = [
   { icon: Home, label: "Home", href: "/" },
   { icon: Calculator, label: "Calculadora", href: "/calculadora" },
-  { icon: User, label: "Conta", href: "#conta" },
-  { icon: Bookmark, label: "Salvos", href: "#salvos" },
-  { icon: Award, label: "Certificados", href: "/certificates" },
-  { icon: CreditCard, label: "Assinatura", href: "#assinatura" },
+  { icon: User, label: "Conta", href: "/conta" },
+  { icon: CreditCard, label: "Assinatura", href: "/assinatura" },
 ];
 
 const AppSidebar = () => {
