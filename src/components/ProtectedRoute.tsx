@@ -31,7 +31,7 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
     const isExpired = profile.plan_expires_at && new Date(profile.plan_expires_at) < new Date();
 
     if (!hasPaidPlan || isExpired) {
-      return <Navigate to="/expired" replace />;
+      return <Navigate to="/planos" replace />;
     }
   }
 
