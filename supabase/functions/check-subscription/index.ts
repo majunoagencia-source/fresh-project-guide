@@ -134,6 +134,24 @@ serve(async (req) => {
       } else {
         logStep("Profile updated to plan", { planType, wasUpgrade: newRank > currentRank });
       }
+
+      // Auto-enroll user in all published courses
+      const { data: publishedCourses } = await supabaseAdmin
+        .from("courses")
+        .select("id")
+        .eq("published", true);
+
+      if (publishedCourses && publishedCourses.length > 0) {
+        for (const course of publishedCourses) {
+          await supabaseAdmin
+            .from("enrollments")
+            .upsert(
+              { user_id: user.id, course_id: course.id },
+              { onConflict: "user_id,course_id", ignoreDuplicates: true }
+            );
+        }
+        logStep("Auto-enrolled user in all courses", { userId: user.id, courseCount: publishedCourses.length });
+      }
     } else {
       logStep("No active subscription found");
     }

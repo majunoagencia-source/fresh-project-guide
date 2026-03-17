@@ -269,6 +269,27 @@ serve(async (req) => {
         } else {
           logStep("Profile upgraded successfully", { userId, from: currentProfile?.plan_type, to: newPlanType, subscriptionEnd });
         }
+
+        // Auto-enroll user in all published courses
+        const { data: publishedCourses } = await supabaseClient
+          .from("courses")
+          .select("id")
+          .eq("published", true);
+
+        if (publishedCourses && publishedCourses.length > 0) {
+          for (const course of publishedCourses) {
+            const { error: enrollError } = await supabaseClient
+              .from("enrollments")
+              .upsert(
+                { user_id: userId, course_id: course.id },
+                { onConflict: "user_id,course_id", ignoreDuplicates: true }
+              );
+            if (enrollError) {
+              logStep("Enrollment insert error (may already exist)", { courseId: course.id, error: enrollError.message });
+            }
+          }
+          logStep("Auto-enrolled user in all courses", { userId, courseCount: publishedCourses.length });
+        }
       } else {
         logStep("Skipping downgrade", { current: currentProfile?.plan_type, new: newPlanType });
       }
