@@ -14,10 +14,12 @@ export const buildPlanSelectionPath = (planKey?: PlanKey | null) => {
   return planKey ? `/planos?plan=${planKey}` : "/planos";
 };
 
-export const buildCheckoutRedirectPath = (planKey: PlanKey) => {
-  return `${buildPlanSelectionPath(planKey)}&${AUTO_CHECKOUT_PARAM}=1`;
+export const buildCheckoutRedirectPath = (planKey?: PlanKey | null) => {
+  const basePath = buildPlanSelectionPath(planKey);
+  return basePath.includes("?") ? `${basePath}&${AUTO_CHECKOUT_PARAM}=1` : `${basePath}?${AUTO_CHECKOUT_PARAM}=1`;
 };
 
 export const shouldAutoStartCheckout = (searchParams: URLSearchParams) => {
   return searchParams.get(AUTO_CHECKOUT_PARAM) === "1";
 };
+

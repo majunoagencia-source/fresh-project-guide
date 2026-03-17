@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { PLANS, PlanKey } from "@/lib/stripe";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-
+import { buildAuthPlanPath, buildCheckoutRedirectPath, isValidPlanKey, shouldAutoStartCheckout } from "@/lib/checkout";
 
 interface AppliedCoupon {
   code: string;
@@ -70,10 +70,15 @@ const planFeatures: Record<string, { features: string[]; hasCalculator: boolean 
 const PublicPricing = () => {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [couponInput, setCouponInput] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const autoCheckoutStarted = useRef(false);
+
+  const selectedPlan = searchParams.get("plan");
+  const hasSelectedPlan = isValidPlanKey(selectedPlan);
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
@@ -117,8 +122,7 @@ const PublicPricing = () => {
 
   const handleCheckout = async (planKey: PlanKey) => {
     if (!user) {
-      // Redirect to signup with plan info
-      navigate(`/signup?plan=${planKey}`);
+      navigate(buildAuthPlanPath("/signup", planKey));
       return;
     }
 
@@ -145,15 +149,23 @@ const PublicPricing = () => {
     }
   };
 
+  useEffect(() => {
+    if (!user || !hasSelectedPlan || !shouldAutoStartCheckout(searchParams) || autoCheckoutStarted.current) {
+      return;
+    }
+
+    autoCheckoutStarted.current = true;
+    void handleCheckout(selectedPlan);
+  }, [user, hasSelectedPlan, searchParams, selectedPlan]);
+
   const isCurrentPlan = (key: string) => profile?.plan_type === key;
 
   return (
     <div className="min-h-screen" style={{ background: '#121212' }}>
       <div className="px-4 py-8 pb-24">
         <div className="max-w-5xl mx-auto">
-          {/* Back link */}
           <Link
-            to="/login"
+            to={hasSelectedPlan ? buildAuthPlanPath("/login", selectedPlan) : "/login"}
             className="inline-flex items-center gap-2 mb-8 transition-colors text-sm"
             style={{ color: '#aaa' }}
           >
@@ -161,7 +173,6 @@ const PublicPricing = () => {
             Voltar ao login
           </Link>
 
-          {/* Header */}
           <div className="text-center mb-10">
             <div
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-medium mb-4"
@@ -179,7 +190,6 @@ const PublicPricing = () => {
             </p>
           </div>
 
-          {/* Calculator highlight banner */}
           <div
             className="max-w-2xl mx-auto mb-8 rounded-2xl p-5 flex items-center gap-4"
             style={{ background: 'rgba(233,30,99,0.1)', border: '1px solid rgba(233,30,99,0.2)' }}
@@ -196,7 +206,6 @@ const PublicPricing = () => {
             <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#E91E63', color: '#fff' }}>Premium</Badge>
           </div>
 
-          {/* Coupon */}
           <div className="max-w-md mx-auto mb-8">
             {appliedCoupon ? (
               <div
@@ -240,7 +249,6 @@ const PublicPricing = () => {
             )}
           </div>
 
-          {/* Plan cards */}
           <div className="grid gap-6 md:grid-cols-3 max-w-4xl mx-auto">
             {(Object.keys(PLANS) as PlanKey[]).map((key) => {
               const plan = PLANS[key];
@@ -263,7 +271,6 @@ const PublicPricing = () => {
                       : '0 10px 30px rgba(0,0,0,0.3)',
                   }}
                 >
-                  {/* Highlight badge */}
                   {isHighlight && (
                     <div
                       className="text-center py-2 text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5"
@@ -303,7 +310,7 @@ const PublicPricing = () => {
                             className="text-3xl font-bold"
                             style={{ color: isHighlight ? '#fff' : '#F5F5F5' }}
                           >
-                            R$ {finalAmount.toFixed(2).replace(".", ",")}
+                            R$ {finalAmount.toFixed(2).replace('.', ',')}
                           </div>
                         </>
                       ) : (
@@ -326,7 +333,7 @@ const PublicPricing = () => {
                         className="text-xs font-medium"
                         style={{ color: isHighlight ? '#FFE0EB' : '#F48FB1' }}
                       >
-                        Economia de R$ {discountAmount.toFixed(2).replace(".", ",")}
+                        Economia de R$ {discountAmount.toFixed(2).replace('.', ',')}
                       </p>
                     )}
                     {"savings" in plan && plan.savings && discountAmount === 0 && (
@@ -355,7 +362,6 @@ const PublicPricing = () => {
                         </li>
                       ))}
 
-                      {/* Calculator row */}
                       {hasCalculator ? (
                         <li
                           className="flex items-start gap-2 text-sm font-semibold rounded-lg px-2 py-1.5 -mx-2"
@@ -405,7 +411,6 @@ const PublicPricing = () => {
             })}
           </div>
 
-          {/* Footer note */}
           <div className="text-center mt-10 space-y-2">
             <p className="text-sm" style={{ color: '#888' }}>
               Pagamento seguro via Mercado Pago. Cancele quando quiser.
@@ -413,7 +418,11 @@ const PublicPricing = () => {
             {!user && (
               <p className="text-sm" style={{ color: '#888' }}>
                 Já tem conta?{" "}
-                <Link to="/login" className="font-semibold hover:underline" style={{ color: '#F48FB1' }}>
+                <Link
+                  to={hasSelectedPlan ? buildCheckoutRedirectPath(selectedPlan) : "/login"}
+                  className="font-semibold hover:underline"
+                  style={{ color: '#F48FB1' }}
+                >
                   Faça login
                 </Link>
               </p>
