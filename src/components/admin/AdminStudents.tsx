@@ -457,7 +457,17 @@ const AdminStudents = () => {
     if (bulkMode === "import") {
       const users = lines.map((line) => {
         const parts = line.split(/[,;\t]/).map((p) => p.trim());
-        return { email: parts[0], name: parts[1] || undefined, planType: parts[2] || bulkPlanType };
+        const rawPlan = parts[2]?.toLowerCase();
+        const rawStatus = parts[3]?.toLowerCase();
+        const normalizedPlan = ["mensal", "semestral", "anual"].includes(rawPlan || "") ? rawPlan : bulkPlanType;
+        const normalizedStatus = ["aprovado", "pendente", "bloqueado"].includes(rawStatus || "") ? rawStatus : undefined;
+
+        return {
+          email: parts[0],
+          name: parts[1] || undefined,
+          planType: normalizedPlan,
+          status: normalizedStatus,
+        };
       });
 
       try {
