@@ -43,6 +43,11 @@ serve(async (req) => {
         const { email, password, name, planType, status, enrollCourseIds } = params;
         if (!email || !password) throw new Error("Email and password required");
 
+        const normalizedEmail = email.trim().toLowerCase();
+        const resolvedName = name || normalizedEmail.split("@")[0];
+        const resolvedPlanType = planType || "mensal";
+        const resolvedStatus = status || "aprovado";
+
         const calcExp = (pt: string): string | null => {
           const now = new Date();
           if (pt === "mensal") now.setMonth(now.getMonth() + 1);
@@ -53,22 +58,24 @@ serve(async (req) => {
         };
 
         const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
-          email: email.trim().toLowerCase(),
+          email: normalizedEmail,
           password,
           email_confirm: true,
-          user_metadata: { name: name || email.split("@")[0] },
+          user_metadata: { name: resolvedName },
         });
         if (createError) throw new Error(createError.message);
 
-        await new Promise((r) => setTimeout(r, 200));
+        const { error: profileError } = await supabaseAdmin.from("profiles").upsert({
+          id: newUser.user!.id,
+          email: normalizedEmail,
+          name: resolvedName,
+          plan_type: resolvedPlanType,
+          plan_expires_at: calcExp(resolvedPlanType),
+          status: resolvedStatus,
+          active: resolvedStatus === "aprovado",
+        }, { onConflict: "id" });
 
-        await supabaseAdmin.from("profiles").update({
-          name: name || email.split("@")[0],
-          plan_type: planType || "mensal",
-          plan_expires_at: calcExp(planType || "mensal"),
-          status: status || "aprovado",
-          active: (status || "aprovado") === "aprovado",
-        }).eq("id", newUser.user!.id);
+        if (profileError) throw new Error(profileError.message);
 
         if (enrollCourseIds?.length > 0) {
           for (const courseId of enrollCourseIds) {

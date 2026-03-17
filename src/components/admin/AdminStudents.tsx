@@ -457,7 +457,17 @@ const AdminStudents = () => {
     if (bulkMode === "import") {
       const users = lines.map((line) => {
         const parts = line.split(/[,;\t]/).map((p) => p.trim());
-        return { email: parts[0], name: parts[1] || undefined, planType: parts[2] || bulkPlanType };
+        const rawPlan = parts[2]?.toLowerCase();
+        const rawStatus = parts[3]?.toLowerCase();
+        const normalizedPlan = ["mensal", "semestral", "anual"].includes(rawPlan || "") ? rawPlan : bulkPlanType;
+        const normalizedStatus = ["aprovado", "pendente", "bloqueado"].includes(rawStatus || "") ? rawStatus : undefined;
+
+        return {
+          email: parts[0],
+          name: parts[1] || undefined,
+          planType: normalizedPlan,
+          status: normalizedStatus,
+        };
       });
 
       try {
@@ -862,13 +872,18 @@ const AdminStudents = () => {
               <Label>Emails (um por linha)</Label>
               <textarea
                 value={bulkText} onChange={(e) => setBulkText(e.target.value)}
-                placeholder={bulkMode === "import" ? "aluna1@email.com\naluna2@email.com, Maria" : "aluna1@email.com"}
+                placeholder={bulkMode === "import" ? "aluna1@email.com\naluna2@email.com, Maria, anual, bloqueado" : "aluna1@email.com"}
                 className="w-full min-h-[160px] p-3 rounded-lg bg-muted/30 border border-border text-sm text-foreground resize-y"
                 disabled={bulkProcessing}
               />
               <p className="text-xs text-muted-foreground mt-1">
                 {bulkText.split("\n").filter((l) => l.trim().includes("@")).length} email(s) detectado(s)
               </p>
+              {bulkMode === "import" && (
+                <p className="text-xs text-muted-foreground">
+                  Formato opcional: email, nome, plano, status. Plano aceita mensal/semestral/anual e status aceita aprovado/pendente/bloqueado.
+                </p>
+              )}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setShowBulkImport(false)}>Cancelar</Button>
