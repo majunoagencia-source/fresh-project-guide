@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import bgInicio from "@/assets/bg-inicio.webp";
 
-
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const planKey = searchParams.get("plan");
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,23 +22,44 @@ const Login = () => {
     if (error) {
       toast.error("Email ou senha inválidos");
     } else {
+      if (planKey) {
+        // User came from plan selection, redirect to checkout
+        toast.loading("Redirecionando para o pagamento...");
+        try {
+          const { data, error: checkoutError } = await supabase.functions.invoke("create-checkout", {
+            body: { planKey, couponCode: null },
+          });
+          if (checkoutError) throw checkoutError;
+          if (data?.error) throw new Error(data.error);
+          if (data?.url) {
+            window.location.href = data.url;
+            return;
+          }
+        } catch (err: any) {
+          console.error("Checkout error after login:", err);
+          toast.dismiss();
+          toast.error("Erro ao iniciar checkout. Redirecionando para planos...");
+          navigate("/planos");
+          return;
+        }
+      }
       navigate("/");
     }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 relative">
-      {/* Background */}
       <div className="fixed inset-0 z-0">
         <img src={bgInicio} alt="" className="w-full h-full object-cover blur-sm" />
         <div className="absolute inset-0 bg-pink-900/40" />
       </div>
 
-      {/* Login Card */}
       <div className="w-full max-w-md animate-fade-in relative z-10 bg-card/80 backdrop-blur-md rounded-2xl p-8 border border-border/50 shadow-2xl">
         <div className="text-center mb-6">
           <h1 className="text-2xl font-bold text-foreground">Criarte com Propósito</h1>
-          <p className="text-sm text-muted-foreground mt-1">Acesse sua conta</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {planKey ? "Faça login para finalizar sua assinatura" : "Acesse sua conta"}
+          </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
@@ -69,7 +91,7 @@ const Login = () => {
           </div>
 
           <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={loading}>
-            {loading ? "Entrando..." : "Entrar"}
+            {loading ? "Entrando..." : planKey ? "Entrar e Assinar" : "Entrar"}
           </Button>
         </form>
 
@@ -82,7 +104,7 @@ const Login = () => {
           </p>
           <p className="text-sm text-muted-foreground">
             Ainda não é aluna?{" "}
-            <Link to="/planos" className="text-primary font-semibold hover:underline">
+            <Link to={planKey ? `/planos` : "/planos"} className="text-primary font-semibold hover:underline">
               Assine agora
             </Link>
           </p>
