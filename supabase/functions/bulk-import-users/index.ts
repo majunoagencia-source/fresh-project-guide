@@ -76,11 +76,9 @@ serve(async (req) => {
       const name = entry.name || email.split("@")[0];
       const password = entry.password || defaultPassword || Math.random().toString(36).slice(-10) + "A1!";
       const status = entry.status || "aprovado";
-      // Use custom expiresAt if provided, otherwise calculate
       const expiresAt = entry.expiresAt || calcExpiration(planType);
 
       try {
-        // Check if user already exists
         const { data: existingProfile } = await supabaseAdmin
           .from("profiles")
           .select("id")
@@ -88,9 +86,10 @@ serve(async (req) => {
           .maybeSingle();
 
         if (existingProfile) {
-          await supabaseAdmin
+          const { error: updateError } = await supabaseAdmin
             .from("profiles")
             .update({
+              email,
               plan_type: planType,
               plan_expires_at: expiresAt,
               status,
@@ -98,6 +97,11 @@ serve(async (req) => {
               ...(entry.name ? { name } : {}),
             })
             .eq("id", existingProfile.id);
+
+          if (updateError) {
+            results.errors.push(`${email}: ${updateError.message}`);
+            continue;
+          }
 
           if (enrollCourseIds && enrollCourseIds.length > 0) {
             for (const courseId of enrollCourseIds) {
@@ -108,7 +112,7 @@ serve(async (req) => {
           }
 
           results.updated++;
-          logStep("Updated", { email });
+          logStep("Updated", { email, planType, status });
         } else {
           const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
             email,
@@ -123,18 +127,22 @@ serve(async (req) => {
           }
 
           if (newUser.user) {
-            await new Promise((r) => setTimeout(r, 150));
-
-            await supabaseAdmin
+            const { error: upsertError } = await supabaseAdmin
               .from("profiles")
-              .update({
+              .upsert({
+                id: newUser.user.id,
+                email,
                 name,
                 plan_type: planType,
                 plan_expires_at: expiresAt,
                 status,
                 active: status === "aprovado",
-              })
-              .eq("id", newUser.user.id);
+              }, { onConflict: "id" });
+
+            if (upsertError) {
+              results.errors.push(`${email}: ${upsertError.message}`);
+              continue;
+            }
 
             if (enrollCourseIds && enrollCourseIds.length > 0) {
               for (const courseId of enrollCourseIds) {
@@ -145,7 +153,7 @@ serve(async (req) => {
             }
 
             results.created++;
-            logStep("Created", { email });
+            logStep("Created", { email, planType, status });
           }
         }
       } catch (err) {
