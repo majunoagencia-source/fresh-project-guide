@@ -54,27 +54,18 @@ serve(async (req) => {
       });
     }
 
-    // Profile exists and is not blocked — send reset password email
-    const { error: resetError } = await supabaseAdmin.auth.admin.generateLink({
-      type: "recovery",
-      email: normalizedEmail,
-      options: {
-        redirectTo: `${req.headers.get("origin") || "https://criartecomproposito.com.br"}/reset-password`,
-      },
+    // Use resetPasswordForEmail which actually sends the email
+    const siteUrl = req.headers.get("origin") || "https://criartecomproposito.com.br";
+    const { error: resetError } = await supabaseAdmin.auth.resetPasswordForEmail(normalizedEmail, {
+      redirectTo: `${siteUrl}/reset-password`,
     });
 
     if (resetError) {
       console.error("Error sending reset email:", resetError);
-      // Fallback to regular resetPasswordForEmail
-      const { error: fallbackError } = await supabaseAdmin.auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: `${req.headers.get("origin") || "https://criartecomproposito.com.br"}/reset-password`,
+      return new Response(JSON.stringify({ error: "Não conseguimos enviar o email. Tente novamente." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-      if (fallbackError) {
-        return new Response(JSON.stringify({ error: "Não conseguimos enviar o email" }), {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
     }
 
     return new Response(JSON.stringify({ exists: true, sent: true }), {
