@@ -25,10 +25,16 @@ const ProtectedRoute = ({ children, requireAdmin = false }: Props) => {
     return <Navigate to="/" replace />;
   }
 
-  // Check plan expiration for non-admin users
-  if (!isAdmin && profile?.plan_expires_at) {
-    const expiresAt = new Date(profile.plan_expires_at);
-    if (expiresAt < new Date()) {
+  // Non-admin users without a paid plan go to /planos
+  if (!isAdmin && profile) {
+    const hasPaidPlan = profile.plan_type && profile.plan_type !== "free";
+    const isExpired = profile.plan_expires_at && new Date(profile.plan_expires_at) < new Date();
+
+    if (!hasPaidPlan) {
+      return <Navigate to="/expired" replace />;
+    }
+
+    if (isExpired) {
       return <Navigate to="/expired" replace />;
     }
   }

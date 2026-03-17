@@ -317,8 +317,8 @@ const CourseCarousel = ({
                       </div>
                     )}
 
-                    {locked && (
-                      <div className="absolute inset-0 bg-background/60 flex flex-col items-center justify-center gap-2">
+                {locked && (
+                      <div className="absolute inset-0 bg-background/60 flex flex-col items-center justify-center gap-2 cursor-pointer" onClick={() => navigate("/planos")}>
                         <div className="h-10 w-10 rounded-full bg-background/80 flex items-center justify-center">
                           <Lock className="h-5 w-5 text-muted-foreground" />
                         </div>
@@ -364,7 +364,7 @@ const CourseCarousel = ({
 
                     <div className="mt-3">
                       {locked ? (
-                        <Button size="sm" variant="outline" className="w-full text-xs h-9 gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+                        <Button size="sm" variant="outline" className="w-full text-xs h-9 gap-1.5 border-primary/30 text-primary hover:bg-primary/10" onClick={(e) => { e.stopPropagation(); navigate("/planos"); }}>
                           <Lock className="h-3 w-3" />
                           Comprar acesso
                         </Button>
