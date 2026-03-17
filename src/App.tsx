@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -23,14 +23,25 @@ import FirstAccess from "./pages/FirstAccess";
 import Calculator from "./pages/Calculator";
 import PaymentProcessing from "./pages/PaymentProcessing";
 import PublicPricing from "./pages/PublicPricing";
+import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 
 const queryClient = new QueryClient();
 
 const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
+  const location = useLocation();
+
   if (loading) return null;
-  if (user) return <Navigate to="/" replace />;
-  return <>{children}</>;
+  if (!user) return <>{children}</>;
+
+  const searchParams = new URLSearchParams(location.search);
+  const planKey = searchParams.get("plan");
+
+  if (isValidPlanKey(planKey)) {
+    return <Navigate to={`${buildPlanSelectionPath(planKey)}&startCheckout=1`} replace />;
+  }
+
+  return <Navigate to="/" replace />;
 };
 
 const COURSE_ARQUIVOS_ID = "a1000000-0000-0000-0000-000000000001";
@@ -58,7 +69,7 @@ const App = () => (
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
             <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
-            <Route path="/payment-processing" element={<ProtectedRoute><PaymentProcessing /></ProtectedRoute>} />
+            <Route path="/payment-processing" element={<ProtectedRoute allowUnpaid><PaymentProcessing /></ProtectedRoute>} />
             <Route path="/calculadora" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
             {/* Redirect old individual pages to course */}
             <Route path="/kit-agenda-crista" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />

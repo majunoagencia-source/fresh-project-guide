@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
+import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 
 type Status = "verifying" | "success" | "timeout";
 
@@ -16,32 +17,29 @@ const PaymentProcessing = () => {
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const attemptRef = useRef(0);
   const planParam = searchParams.get("plan");
+  const returnToPlansPath = isValidPlanKey(planParam) ? buildPlanSelectionPath(planParam) : "/planos";
 
   useEffect(() => {
     if (!user) return;
 
-    // Capture initial plan to detect changes
     let initialPlanType = "free";
-    
+
     const startPolling = async () => {
-      // Get initial plan
       const { data: initialProfile } = await supabase
         .from("profiles")
         .select("plan_type")
         .eq("id", user.id)
         .single();
-      
+
       initialPlanType = initialProfile?.plan_type || "free";
 
       const poll = async () => {
         attemptRef.current++;
-        
+
         try {
-          // Call check-subscription to sync with Mercado Pago
           await checkSubscription();
           await refreshProfile();
 
-          // Read fresh profile data
           const { data } = await supabase
             .from("profiles")
             .select("plan_type, status, active")
@@ -49,16 +47,14 @@ const PaymentProcessing = () => {
             .single();
 
           if (data && data.status === "aprovado" && data.plan_type !== "free") {
-            // Plan was activated or upgraded
             const isUpgradeOrNew = data.plan_type !== initialPlanType;
             if (isUpgradeOrNew || data.active) {
               setActivatedPlan(data.plan_type);
               setStatus("success");
               if (pollingRef.current) clearInterval(pollingRef.current);
-              
+
               toast.success("🎉 Plano ativado com sucesso!");
-              
-              // Redirect after showing success
+
               setTimeout(() => {
                 navigate("/", { replace: true });
               }, 3000);
@@ -69,14 +65,12 @@ const PaymentProcessing = () => {
           console.error("Polling error:", e);
         }
 
-        // Timeout after ~2 minutes (24 attempts * 5s)
         if (attemptRef.current >= 24) {
           setStatus("timeout");
           if (pollingRef.current) clearInterval(pollingRef.current);
         }
       };
 
-      // First poll immediately
       await poll();
       pollingRef.current = setInterval(poll, 5000);
     };
@@ -86,7 +80,7 @@ const PaymentProcessing = () => {
     return () => {
       if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, [user]);
+  }, [user, checkSubscription, refreshProfile, navigate]);
 
   const handleRetry = async () => {
     setStatus("verifying");
@@ -109,7 +103,7 @@ const PaymentProcessing = () => {
         setTimeout(() => navigate("/", { replace: true }), 3000);
       } else {
         setStatus("timeout");
-        toast.info("Pagamento ainda sendo processado. Tente novamente em alguns minutos.");
+        toast.info("Pagamento ainda sendo processado. Você pode voltar aos planos ou tentar novamente em alguns minutos.");
       }
     } catch {
       setStatus("timeout");
@@ -132,7 +126,7 @@ const PaymentProcessing = () => {
               Confirmando seu pagamento...
             </h1>
             <p className="text-muted-foreground">
-              Estamos verificando a confirmação do seu pagamento junto ao Mercado Pago. 
+              Estamos verificando a confirmação do seu pagamento junto ao Mercado Pago.
               Isso pode levar alguns segundos.
             </p>
             <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -166,7 +160,7 @@ const PaymentProcessing = () => {
               Pagamento em processamento
             </h1>
             <p className="text-muted-foreground">
-              Seu pagamento foi recebido mas ainda está sendo processado pelo Mercado Pago. 
+              Seu pagamento foi recebido mas ainda está sendo processado pelo Mercado Pago.
               O acesso será liberado automaticamente assim que confirmado.
             </p>
             <div className="flex flex-col gap-3 pt-4">
@@ -177,10 +171,10 @@ const PaymentProcessing = () => {
                 Verificar novamente
               </button>
               <button
-                onClick={() => navigate("/", { replace: true })}
+                onClick={() => navigate(returnToPlansPath, { replace: true })}
                 className="w-full px-4 py-3 rounded-lg border border-border text-foreground font-medium hover:bg-muted transition-colors"
               >
-                Ir para área de membros
+                Voltar para planos
               </button>
             </div>
           </>

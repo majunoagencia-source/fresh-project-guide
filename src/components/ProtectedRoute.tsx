@@ -4,9 +4,10 @@ import { useAuth } from "@/contexts/AuthContext";
 interface Props {
   children: React.ReactNode;
   requireAdmin?: boolean;
+  allowUnpaid?: boolean;
 }
 
-const ProtectedRoute = ({ children, requireAdmin = false }: Props) => {
+const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }: Props) => {
   const { user, profile, isAdmin, loading } = useAuth();
 
   if (loading) {
@@ -25,16 +26,11 @@ const ProtectedRoute = ({ children, requireAdmin = false }: Props) => {
     return <Navigate to="/" replace />;
   }
 
-  // Non-admin users without a paid plan go to /planos
-  if (!isAdmin && profile) {
+  if (!allowUnpaid && !isAdmin && profile) {
     const hasPaidPlan = profile.plan_type && profile.plan_type !== "free";
     const isExpired = profile.plan_expires_at && new Date(profile.plan_expires_at) < new Date();
 
-    if (!hasPaidPlan) {
-      return <Navigate to="/expired" replace />;
-    }
-
-    if (isExpired) {
+    if (!hasPaidPlan || isExpired) {
       return <Navigate to="/expired" replace />;
     }
   }

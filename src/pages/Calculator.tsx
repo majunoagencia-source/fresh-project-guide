@@ -100,11 +100,11 @@ const UpgradeModal = ({ open, onClose }: { open: boolean; onClose: () => void })
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 pt-2">
-          <Button className="w-full gap-2" onClick={() => navigate("/pricing")}>
+          <Button className="w-full gap-2" onClick={() => navigate("/planos?plan=semestral")}> 
             <Crown className="h-4 w-4" />
             Quero o plano semestral
           </Button>
-          <Button variant="secondary" className="w-full gap-2" onClick={() => navigate("/pricing")}>
+          <Button variant="secondary" className="w-full gap-2" onClick={() => navigate("/planos?plan=anual")}>
             <Sparkles className="h-4 w-4" />
             Quero o plano anual
           </Button>

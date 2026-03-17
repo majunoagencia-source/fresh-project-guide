@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Sparkles } from "lucide-react";
+import { buildAuthPlanPath, buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 
 const Signup = () => {
   const [name, setName] = useState("");
@@ -17,6 +18,7 @@ const Signup = () => {
   const isSubmitting = useRef(false);
 
   const planKey = searchParams.get("plan");
+  const hasSelectedPlan = isValidPlanKey(planKey);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,38 +53,22 @@ const Signup = () => {
         return;
       }
 
-      // Auto-login happened (session exists)
       if (data.session) {
         toast.success("Conta criada com sucesso!");
-
-        if (planKey) {
-          // Redirect directly to checkout
-          toast.loading("Redirecionando para o pagamento...");
-          try {
-            const { data: checkoutData, error: checkoutError } = await supabase.functions.invoke("create-checkout", {
-              body: { planKey, couponCode: null },
-            });
-            if (checkoutError) throw checkoutError;
-            if (checkoutData?.error) throw new Error(checkoutData.error);
-            if (checkoutData?.url) {
-              window.location.href = checkoutData.url;
-              return;
-            }
-          } catch (err: any) {
-            console.error("Checkout error after signup:", err);
-            toast.dismiss();
-            toast.error("Erro ao iniciar checkout. Redirecionando para planos...");
-            navigate("/planos");
-          }
-        } else {
-          // No plan selected, send to plans page
-          navigate("/planos");
+        if (hasSelectedPlan) {
+          navigate(`${buildPlanSelectionPath(planKey)}&startCheckout=1`, { replace: true });
+          return;
         }
-      } else {
-        // No auto-login (email confirmation required)
-        toast.success("Conta criada! Verifique seu email para confirmar.");
-        navigate("/login");
+        navigate("/planos", { replace: true });
+        return;
       }
+
+      toast.success(
+        hasSelectedPlan
+          ? "Conta criada! Faça login para continuar ao checkout."
+          : "Conta criada! Verifique seu email para confirmar."
+      );
+      navigate(hasSelectedPlan ? buildAuthPlanPath("/login", planKey) : "/login", { replace: true });
     } finally {
       setLoading(false);
       isSubmitting.current = false;
@@ -98,7 +84,7 @@ const Signup = () => {
           </div>
           <h1 className="text-2xl font-bold text-foreground">Criar Conta</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            {planKey ? "Crie sua conta para finalizar a assinatura" : "Junte-se à comunidade"}
+            {hasSelectedPlan ? "Crie sua conta para seguir ao checkout" : "Junte-se à comunidade"}
           </p>
         </div>
 
@@ -135,13 +121,13 @@ const Signup = () => {
             className="bg-card border-border h-12"
           />
           <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={loading}>
-            {loading ? "Criando..." : planKey ? "Criar Conta e Assinar" : "Criar Conta"}
+            {loading ? "Criando..." : hasSelectedPlan ? "Criar conta e continuar" : "Criar Conta"}
           </Button>
         </form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Já tem conta?{" "}
-          <Link to={planKey ? `/login?plan=${planKey}` : "/login"} className="text-primary font-medium hover:underline">
+          <Link to={hasSelectedPlan ? buildAuthPlanPath("/login", planKey) : "/login"} className="text-primary font-medium hover:underline">
             Entrar
           </Link>
         </p>
