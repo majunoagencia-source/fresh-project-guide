@@ -317,8 +317,8 @@ const CourseCarousel = ({
                       </div>
                     )}
 
-                    {locked && (
-                      <div className="absolute inset-0 bg-background/60 flex flex-col items-center justify-center gap-2">
+                {locked && (
+                      <div className="absolute inset-0 bg-background/60 flex flex-col items-center justify-center gap-2 cursor-pointer" onClick={() => navigate("/planos")}>
                         <div className="h-10 w-10 rounded-full bg-background/80 flex items-center justify-center">
                           <Lock className="h-5 w-5 text-muted-foreground" />
                         </div>
