@@ -40,7 +40,7 @@ const BottomNav = () => {
     { icon: BookOpen, label: "Cursos", href: "/#cursos" },
     { icon: MessageCircle, label: "Comunidade", href: "/community" },
     { icon: Trophy, label: "Progresso", href: "/achievements" },
-    { icon: User, label: "Conta", href: "/certificates" },
+    { icon: User, label: "Conta", href: "/conta" },
   ];
 
   // Hide on certain pages
