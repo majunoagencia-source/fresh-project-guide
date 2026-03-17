@@ -84,19 +84,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    let initialLoadDone = false;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          setTimeout(async () => {
+          // Only re-fetch on subsequent events (not initial load, handled by getSession)
+          if (initialLoadDone) {
+            setLoading(true);
             await fetchProfile(session.user.id);
             await checkAdmin(session.user.id);
             setLoading(false);
-          }, 0);
+          }
         } else {
           setProfile(null);
           setIsAdmin(false);
+          setIsSubscribed(false);
           setLoading(false);
         }
       }
@@ -105,6 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
         setLoading(false);
+        initialLoadDone = true;
         return;
       }
       setSession(session);
@@ -112,7 +118,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       Promise.all([
         fetchProfile(session.user.id),
         checkAdmin(session.user.id),
-      ]).then(() => setLoading(false));
+      ]).then(() => {
+        setLoading(false);
+        initialLoadDone = true;
+      });
     });
 
     return () => subscription.unsubscribe();
