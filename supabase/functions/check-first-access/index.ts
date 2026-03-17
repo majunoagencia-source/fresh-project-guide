@@ -59,7 +59,7 @@ serve(async (req) => {
       type: "recovery",
       email: normalizedEmail,
       options: {
-        redirectTo: `${req.headers.get("origin") || "https://fresh-project-guide.lovable.app"}/reset-password`,
+        redirectTo: `${req.headers.get("origin") || "https://criartecomproposito.com.br"}/reset-password`,
       },
     });
 
