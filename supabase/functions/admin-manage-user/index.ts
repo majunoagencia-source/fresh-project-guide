@@ -57,13 +57,54 @@ serve(async (req) => {
           return now.toISOString();
         };
 
+        // Try to create user; handle "already exists" gracefully
         const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
           email: normalizedEmail,
           password,
           email_confirm: true,
           user_metadata: { name: resolvedName },
         });
-        if (createError) throw new Error(createError.message);
+
+        if (createError) {
+          // If user already exists, find and update them instead
+          if (createError.message?.includes("already been registered")) {
+            const { data: { users } } = await supabaseAdmin.auth.admin.listUsers();
+            const existingUser = users?.find(u => u.email?.toLowerCase() === normalizedEmail);
+            if (!existingUser) throw new Error("Usuário existe no auth mas não foi encontrado");
+
+            // Update password and profile
+            await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
+              password,
+              email_confirm: true,
+              user_metadata: { name: resolvedName },
+            });
+
+            const { error: profileError } = await supabaseAdmin.from("profiles").upsert({
+              id: existingUser.id,
+              email: normalizedEmail,
+              name: resolvedName,
+              plan_type: resolvedPlanType,
+              plan_expires_at: calcExp(resolvedPlanType),
+              status: resolvedStatus,
+              active: resolvedStatus === "aprovado",
+            }, { onConflict: "id" });
+            if (profileError) throw new Error(profileError.message);
+
+            if (enrollCourseIds?.length > 0) {
+              for (const courseId of enrollCourseIds) {
+                await supabaseAdmin.from("enrollments").upsert(
+                  { user_id: existingUser.id, course_id: courseId },
+                  { onConflict: "user_id,course_id", ignoreDuplicates: true }
+                );
+              }
+            }
+
+            return new Response(JSON.stringify({ success: true, userId: existingUser.id, updated: true }), {
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+          throw new Error(createError.message);
+        }
 
         const { error: profileError } = await supabaseAdmin.from("profiles").upsert({
           id: newUser.user!.id,
