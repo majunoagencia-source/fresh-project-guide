@@ -17,39 +17,35 @@ const FirstAccess = () => {
     setLoading(true);
 
     try {
-      // Check if this email exists as an enrolled student
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("id, plan_type, status")
-        .eq("email", email.trim().toLowerCase())
-        .maybeSingle();
+      const { data, error } = await supabase.functions.invoke("check-first-access", {
+        body: { email: email.trim().toLowerCase() },
+      });
 
-      if (profileError) {
+      if (error) {
         toast.error("Erro ao verificar email. Tente novamente.");
         setLoading(false);
         return;
       }
 
-      if (!profile) {
+      if (data.error) {
+        toast.error(data.error);
+        setLoading(false);
+        return;
+      }
+
+      if (!data.exists && data.reason === "not_found") {
         toast.error("Este email não está cadastrado na plataforma. Fale com a administração ou assine um plano.");
         setLoading(false);
         return;
       }
 
-      if (profile.status === "bloqueado") {
+      if (!data.exists && data.reason === "blocked") {
         toast.error("Este acesso está bloqueado. Entre em contato com a administração.");
         setLoading(false);
         return;
       }
 
-      // Email exists and is not blocked — send reset link
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-
-      if (error) {
-        toast.error("Não conseguimos enviar o email. Tente novamente em alguns minutos.");
-      } else {
+      if (data.sent) {
         setSent(true);
       }
     } catch {
