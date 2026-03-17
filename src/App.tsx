@@ -17,7 +17,6 @@ import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
 import CoursePage from "./pages/CoursePage";
 import Certificates from "./pages/Certificates";
-import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
