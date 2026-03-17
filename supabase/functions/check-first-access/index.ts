@@ -59,7 +59,7 @@ serve(async (req) => {
       type: "recovery",
       email: normalizedEmail,
       options: {
-        redirectTo: `${req.headers.get("origin") || "https://fresh-project-guide.lovable.app"}/reset-password`,
+        redirectTo: `${req.headers.get("origin") || "https://criartecomproposito.com.br"}/reset-password`,
       },
     });
 
@@ -67,7 +67,7 @@ serve(async (req) => {
       console.error("Error sending reset email:", resetError);
       // Fallback to regular resetPasswordForEmail
       const { error: fallbackError } = await supabaseAdmin.auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: `${req.headers.get("origin") || "https://fresh-project-guide.lovable.app"}/reset-password`,
+        redirectTo: `${req.headers.get("origin") || "https://criartecomproposito.com.br"}/reset-password`,
       });
       if (fallbackError) {
         return new Response(JSON.stringify({ error: "Não conseguimos enviar o email" }), {
