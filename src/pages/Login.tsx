@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
 import bgInicio from "@/assets/bg-inicio.webp";
 import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 
@@ -11,10 +12,33 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const planKey = searchParams.get("plan");
   const hasSelectedPlan = isValidPlanKey(planKey);
+
+  const startCheckout = async (selectedPlan: string) => {
+    setCheckoutLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
+        body: { planKey: selectedPlan },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.url) {
+        window.location.href = data.url;
+        return;
+      }
+      throw new Error("URL de checkout não recebida");
+    } catch (err: any) {
+      console.error("Checkout error after login:", err);
+      toast.error("Erro ao iniciar checkout. Redirecionando para os planos...");
+      navigate(buildPlanSelectionPath(selectedPlan as any), { replace: true });
+    } finally {
+      setCheckoutLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,12 +54,22 @@ const Login = () => {
     }
 
     if (hasSelectedPlan) {
-      navigate(`${buildPlanSelectionPath(planKey)}&startCheckout=1`, { replace: true });
+      await startCheckout(planKey);
       return;
     }
 
     navigate("/", { replace: true });
   };
+
+  if (checkoutLoading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-background gap-4">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-foreground font-semibold">Redirecionando para o pagamento...</p>
+        <p className="text-sm text-muted-foreground">Aguarde, você será levada ao checkout do Mercado Pago.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 relative">
