@@ -95,13 +95,12 @@ serve(async (req) => {
         const { email } = params;
         if (!email) throw new Error("Email required");
 
-        const siteUrl = Deno.env.get("SITE_URL") || req.headers.get("origin") || "https://fresh-project-guide.lovable.app";
+        const siteUrl = "https://criartecomproposito.com.br";
 
-        const { error } = await supabaseAdmin.auth.admin.generateLink({
-          type: "recovery",
-          email: email.trim().toLowerCase(),
-          options: { redirectTo: `${siteUrl}/reset-password` },
-        });
+        const { error } = await supabaseAdmin.auth.resetPasswordForEmail(
+          email.trim().toLowerCase(),
+          { redirectTo: `${siteUrl}/reset-password` }
+        );
         if (error) throw new Error(error.message);
 
         return new Response(JSON.stringify({ success: true }), {
