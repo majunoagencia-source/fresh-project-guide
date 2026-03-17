@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import bgInicio from "@/assets/bg-inicio.webp";
+import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -13,38 +14,27 @@ const Login = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const planKey = searchParams.get("plan");
+  const hasSelectedPlan = isValidPlanKey(planKey);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
+
     if (error) {
       toast.error("Email ou senha inválidos");
-    } else {
-      if (planKey) {
-        // User came from plan selection, redirect to checkout
-        toast.loading("Redirecionando para o pagamento...");
-        try {
-          const { data, error: checkoutError } = await supabase.functions.invoke("create-checkout", {
-            body: { planKey, couponCode: null },
-          });
-          if (checkoutError) throw checkoutError;
-          if (data?.error) throw new Error(data.error);
-          if (data?.url) {
-            window.location.href = data.url;
-            return;
-          }
-        } catch (err: any) {
-          console.error("Checkout error after login:", err);
-          toast.dismiss();
-          toast.error("Erro ao iniciar checkout. Redirecionando para planos...");
-          navigate("/planos");
-          return;
-        }
-      }
-      navigate("/");
+      return;
     }
+
+    if (hasSelectedPlan) {
+      navigate(`${buildPlanSelectionPath(planKey)}&startCheckout=1`, { replace: true });
+      return;
+    }
+
+    navigate("/", { replace: true });
   };
 
   return (
@@ -58,7 +48,7 @@ const Login = () => {
         <div className="text-center mb-6">
           <h1 className="text-2xl font-bold text-foreground">Criarte com Propósito</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {planKey ? "Faça login para finalizar sua assinatura" : "Acesse sua conta"}
+            {hasSelectedPlan ? "Faça login para seguir ao checkout" : "Acesse sua conta"}
           </p>
         </div>
 
@@ -91,7 +81,7 @@ const Login = () => {
           </div>
 
           <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={loading}>
-            {loading ? "Entrando..." : planKey ? "Entrar e Assinar" : "Entrar"}
+            {loading ? "Entrando..." : hasSelectedPlan ? "Entrar e ir ao pagamento" : "Entrar"}
           </Button>
         </form>
 
@@ -104,7 +94,7 @@ const Login = () => {
           </p>
           <p className="text-sm text-muted-foreground">
             Ainda não é aluna?{" "}
-            <Link to={planKey ? `/planos` : "/planos"} className="text-primary font-semibold hover:underline">
+            <Link to={hasSelectedPlan ? buildPlanSelectionPath(planKey) : "/planos"} className="text-primary font-semibold hover:underline">
               Assine agora
             </Link>
           </p>
