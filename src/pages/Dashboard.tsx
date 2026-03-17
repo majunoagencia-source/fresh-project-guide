@@ -364,7 +364,7 @@ const CourseCarousel = ({
 
                     <div className="mt-3">
                       {locked ? (
-                        <Button size="sm" variant="outline" className="w-full text-xs h-9 gap-1.5 border-primary/30 text-primary hover:bg-primary/10">
+                        <Button size="sm" variant="outline" className="w-full text-xs h-9 gap-1.5 border-primary/30 text-primary hover:bg-primary/10" onClick={(e) => { e.stopPropagation(); navigate("/planos"); }}>
                           <Lock className="h-3 w-3" />
                           Comprar acesso
                         </Button>
