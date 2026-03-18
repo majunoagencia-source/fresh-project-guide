@@ -351,10 +351,10 @@ const CoursePage = () => {
   }
 
   // --- LEVEL 1: OVERVIEW (Arquivos course only) ---
-  if (isArquivosCourse && showOverview) {
+  if (isArquivosCourse && showOverview && resolvedId) {
     return (
       <CourseOverview
-        courseId={courseId!}
+        courseId={resolvedId}
         courseTitle={courseTitle}
         onSelectModule={handleSelectModule}
       />
