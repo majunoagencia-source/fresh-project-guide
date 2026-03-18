@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { canAccessProtectedContent, getAccessBlockReason } from "@/lib/access";
 
 interface Props {
   children: React.ReactNode;
@@ -26,13 +27,9 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
     return <Navigate to="/" replace />;
   }
 
-  if (!allowUnpaid && !isAdmin && profile) {
-    const hasPaidPlan = profile.plan_type && profile.plan_type !== "free";
-    const isExpired = profile.plan_expires_at && new Date(profile.plan_expires_at) < new Date();
-
-    if (!hasPaidPlan || isExpired) {
-      return <Navigate to="/planos" replace />;
-    }
+  if (!allowUnpaid && !canAccessProtectedContent(profile, isAdmin)) {
+    const blockReason = getAccessBlockReason(profile);
+    return <Navigate to={blockReason === "missing_plan" ? "/planos" : "/pending"} replace />;
   }
 
   return <>{children}</>;

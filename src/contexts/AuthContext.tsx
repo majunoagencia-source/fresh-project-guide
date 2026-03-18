@@ -6,6 +6,7 @@ interface Profile {
   id: string;
   name: string;
   status: string;
+  active: boolean;
   avatar_url: string | null;
   plan_type: string;
   plan_expires_at: string | null;
@@ -48,7 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const fetchProfile = async (userId: string) => {
     const { data } = await supabase
       .from("profiles")
-      .select("id, name, status, avatar_url, plan_type, plan_expires_at")
+      .select("id, name, status, active, avatar_url, plan_type, plan_expires_at")
       .eq("id", userId)
       .single();
     setProfile(data as Profile | null);
@@ -68,7 +69,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!error && data) {
         setIsSubscribed(!!data.subscribed);
         if (data.subscribed) {
-          // Refresh profile since check-subscription updates it
           if (user) await fetchProfile(user.id);
         }
       }
@@ -91,7 +91,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          // Only re-fetch on subsequent events (not initial load, handled by getSession)
           if (initialLoadDone) {
             setLoading(true);
             await fetchProfile(session.user.id);
