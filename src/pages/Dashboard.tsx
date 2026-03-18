@@ -22,6 +22,7 @@ interface Course {
   description: string | null;
   cover_image: string | null;
   category: string | null;
+  slug: string;
 }
 
 interface CourseWithProgress extends Course {
