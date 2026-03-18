@@ -1,18 +1,17 @@
 import { createRoot } from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
 import App from "./App.tsx";
 import "./index.css";
 
-registerSW({
-  immediate: true,
-  onRegisteredSW: (_swUrl, registration) => {
-    registration?.update().catch((error) => {
-      console.error("Service worker update failed:", error);
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").then((registration) => {
+      registration.update().catch((error) => {
+        console.error("Service worker update failed:", error);
+      });
+    }).catch((error) => {
+      console.error("Service worker registration failed:", error);
     });
-  },
-  onRegisterError: (error) => {
-    console.error("Service worker registration failed:", error);
-  },
-});
+  });
+}
 
 createRoot(document.getElementById("root")!).render(<App />);

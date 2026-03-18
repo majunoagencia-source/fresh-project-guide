@@ -408,6 +408,21 @@ const CoursePage = () => {
     );
   }
 
+  if (courseMissing) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="space-y-2">
+          <h1 className="text-xl font-semibold text-foreground">Curso não encontrado</h1>
+          <p className="text-sm text-muted-foreground">O link pode estar desatualizado ou este curso não está disponível.</p>
+        </div>
+        <Button onClick={() => navigate("/")} variant="outline">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Voltar ao dashboard
+        </Button>
+      </div>
+    );
+  }
+
   // --- LEVEL 1: OVERVIEW (Arquivos course only) ---
   if (isArquivosCourse && showOverview && resolvedId) {
     return (
