@@ -381,7 +381,7 @@ const CourseCarousel = ({
                           Concluído
                         </Button>
                       ) : (
-                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(buildCoursePath((course as any).slug || course.id)); }}>
                           <Play className="h-3 w-3" />
                           Assistir
                         </Button>
