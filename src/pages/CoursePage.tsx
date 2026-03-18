@@ -76,6 +76,7 @@ const CoursePage = () => {
   // Resolved course id (UUID) after slug/id lookup
   const [resolvedId, setResolvedId] = useState<string | null>(null);
   const [resolvedSlug, setResolvedSlug] = useState<string | null>(null);
+  const [courseMissing, setCourseMissing] = useState(false);
 
   // Two-level state for Arquivos course
   const [showOverview, setShowOverview] = useState(true);
@@ -106,109 +107,166 @@ const CoursePage = () => {
 
   // Step 1: resolve slug/id → real course UUID + slug, redirect old ID URLs
   useEffect(() => {
-    if (!rawParam || !user) return;
+    if (!rawParam || !user) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
 
     const resolve = async () => {
       setLoading(true);
+      setCourseMissing(false);
       setResolvedId(null);
       setResolvedSlug(null);
 
-      let course: { id: string; slug: string; title: string } | null = null;
+      try {
+        let course: { id: string; slug: string; title: string } | null = null;
 
-      if (isUuidLike(rawParam)) {
-        // Look up by ID
-        const { data } = await supabase
-          .from("courses")
-          .select("id, slug, title")
-          .eq("id", rawParam)
-          .maybeSingle();
-        course = data as any;
+        if (isUuidLike(rawParam)) {
+          const { data, error } = await supabase
+            .from("courses")
+            .select("id, slug, title")
+            .eq("id", rawParam)
+            .maybeSingle();
 
-        // Redirect old /course/:id → /curso/:slug
-        if (course?.slug) {
-          const canonical = buildCoursePath(course.slug);
-          if (location.pathname !== canonical) {
-            navigate(canonical, { replace: true });
-            return;
+          if (error) throw error;
+          course = data as any;
+
+          if (course?.slug) {
+            const canonical = buildCoursePath(course.slug);
+            if (location.pathname !== canonical) {
+              navigate(canonical, { replace: true });
+              return;
+            }
           }
+        } else {
+          const { data, error } = await supabase
+            .from("courses")
+            .select("id, slug, title")
+            .ilike("slug", rawParam)
+            .maybeSingle();
+
+          if (error) throw error;
+          course = data as any;
         }
-      } else {
-        // Look up by slug (case-insensitive)
-        const { data } = await supabase
-          .from("courses")
-          .select("id, slug, title")
-          .ilike("slug", rawParam)
-          .maybeSingle();
-        course = data as any;
-      }
 
-      if (!course) {
-        // Course not found → dashboard
-        navigate("/", { replace: true });
-        return;
-      }
+        if (cancelled) return;
 
-      setResolvedId(course.id);
-      setResolvedSlug(course.slug);
-      setCourseTitle(course.title);
+        if (!course) {
+          setCourseMissing(true);
+          setLoading(false);
+          return;
+        }
+
+        setResolvedId(course.id);
+        setResolvedSlug(course.slug);
+        setCourseTitle(course.title);
+      } catch (error) {
+        console.error("Error resolving course route:", error);
+        if (!cancelled) {
+          setCourseMissing(true);
+          setLoading(false);
+        }
+      }
     };
 
-    resolve();
-  }, [rawParam, user]);
+    void resolve();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname, navigate, rawParam, user]);
 
   // Step 2: fetch course data once we have a resolved ID
   useEffect(() => {
     if (!resolvedId || !user) return;
 
+    let cancelled = false;
+
     const load = async () => {
       setLoading(true);
 
-      const [modulesRes, lessonsRes, progressRes] = await Promise.all([
-        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", resolvedId).order("sort_order"),
-        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", resolvedId).order("position"),
-        supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
-      ]);
+      try {
+        const [modulesRes, lessonsRes, progressRes] = await Promise.all([
+          supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", resolvedId).order("sort_order"),
+          supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", resolvedId).order("position"),
+          supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
+        ]);
 
-      setModules(modulesRes.data || []);
-      const allLessons = lessonsRes.data || [];
-      setLessons(allLessons);
+        if (cancelled) return;
 
-      const completed = new Set((progressRes.data || []).map((p) => p.lesson_id));
-      setCompletedLessons(completed);
+        setModules(modulesRes.data || []);
+        const allLessons = lessonsRes.data || [];
+        setLessons(allLessons);
 
-      const mIds = new Set((modulesRes.data || []).map((m) => m.id));
-      mIds.add("no-module");
-      setOpenModules(mIds);
+        const completed = new Set((progressRes.data || []).map((p) => p.lesson_id));
+        setCompletedLessons(completed);
 
-      // For non-Arquivos courses, auto-select first uncompleted lesson
-      if (resolvedSlug !== COURSE_ARQUIVOS_SLUG && allLessons.length > 0) {
-        const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
-        setCurrentLesson(firstUncompleted || allLessons[0]);
+        const mIds = new Set((modulesRes.data || []).map((m) => m.id));
+        mIds.add("no-module");
+        setOpenModules(mIds);
+
+        if (resolvedSlug !== COURSE_ARQUIVOS_SLUG && allLessons.length > 0) {
+          const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
+          setCurrentLesson(firstUncompleted || allLessons[0]);
+        }
+      } catch (error) {
+        console.error("Error loading course data:", error);
+        if (!cancelled) {
+          setModules([]);
+          setLessons([]);
+          setCompletedLessons(new Set());
+          setCurrentLesson(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-
-      setLoading(false);
     };
 
-    load();
-  }, [resolvedId, user]);
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedId, resolvedSlug, user]);
 
   // Fetch lesson-specific data
   useEffect(() => {
     if (!currentLesson || !user) return;
 
-    const loadLessonData = async () => {
-      const [materialsRes, commentsRes, ratingRes] = await Promise.all([
-        supabase.from("lesson_materials").select("id, file_name, file_url, file_size").eq("lesson_id", currentLesson.id),
-        supabase.from("lesson_comments").select("id, comment_text, created_at, user_id").eq("lesson_id", currentLesson.id).order("created_at", { ascending: false }),
-        supabase.from("lesson_ratings").select("rating").eq("lesson_id", currentLesson.id).eq("user_id", user.id).maybeSingle(),
-      ]);
+    let cancelled = false;
 
-      setMaterials(materialsRes.data || []);
-      setComments(commentsRes.data || []);
-      setUserRating(ratingRes.data?.rating || 0);
+    const loadLessonData = async () => {
+      try {
+        const [materialsRes, commentsRes, ratingRes] = await Promise.all([
+          supabase.from("lesson_materials").select("id, file_name, file_url, file_size").eq("lesson_id", currentLesson.id),
+          supabase.from("lesson_comments").select("id, comment_text, created_at, user_id").eq("lesson_id", currentLesson.id).order("created_at", { ascending: false }),
+          supabase.from("lesson_ratings").select("rating").eq("lesson_id", currentLesson.id).eq("user_id", user.id).maybeSingle(),
+        ]);
+
+        if (cancelled) return;
+
+        setMaterials(materialsRes.data || []);
+        setComments(commentsRes.data || []);
+        setUserRating(ratingRes.data?.rating || 0);
+      } catch (error) {
+        console.error("Error loading lesson data:", error);
+        if (!cancelled) {
+          setMaterials([]);
+          setComments([]);
+          setUserRating(0);
+        }
+      }
     };
 
-    loadLessonData();
+    void loadLessonData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [currentLesson, user]);
 
   const getVideoEmbed = (url: string, provider: string) => {
@@ -346,6 +404,21 @@ const CoursePage = () => {
           <Sparkles className="h-8 w-8 text-primary animate-spin" />
           <p className="text-muted-foreground text-sm">Carregando curso...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (courseMissing) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="space-y-2">
+          <h1 className="text-xl font-semibold text-foreground">Curso não encontrado</h1>
+          <p className="text-sm text-muted-foreground">O link pode estar desatualizado ou este curso não está disponível.</p>
+        </div>
+        <Button onClick={() => navigate("/")} variant="outline">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Voltar ao dashboard
+        </Button>
       </div>
     );
   }
