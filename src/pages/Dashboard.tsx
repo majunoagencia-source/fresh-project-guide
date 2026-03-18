@@ -376,7 +376,7 @@ const CourseCarousel = ({
                           Continuar
                         </Button>
                       ) : cwp && cwp.progress === 100 ? (
-                        <Button size="sm" variant="secondary" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                        <Button size="sm" variant="secondary" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(buildCoursePath((course as any).slug || course.id)); }}>
                           <Award className="h-3 w-3" />
                           Concluído
                         </Button>
