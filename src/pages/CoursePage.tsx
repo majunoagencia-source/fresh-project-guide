@@ -182,55 +182,91 @@ const CoursePage = () => {
   useEffect(() => {
     if (!resolvedId || !user) return;
 
+    let cancelled = false;
+
     const load = async () => {
       setLoading(true);
 
-      const [modulesRes, lessonsRes, progressRes] = await Promise.all([
-        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", resolvedId).order("sort_order"),
-        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", resolvedId).order("position"),
-        supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
-      ]);
+      try {
+        const [modulesRes, lessonsRes, progressRes] = await Promise.all([
+          supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", resolvedId).order("sort_order"),
+          supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", resolvedId).order("position"),
+          supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
+        ]);
 
-      setModules(modulesRes.data || []);
-      const allLessons = lessonsRes.data || [];
-      setLessons(allLessons);
+        if (cancelled) return;
 
-      const completed = new Set((progressRes.data || []).map((p) => p.lesson_id));
-      setCompletedLessons(completed);
+        setModules(modulesRes.data || []);
+        const allLessons = lessonsRes.data || [];
+        setLessons(allLessons);
 
-      const mIds = new Set((modulesRes.data || []).map((m) => m.id));
-      mIds.add("no-module");
-      setOpenModules(mIds);
+        const completed = new Set((progressRes.data || []).map((p) => p.lesson_id));
+        setCompletedLessons(completed);
 
-      // For non-Arquivos courses, auto-select first uncompleted lesson
-      if (resolvedSlug !== COURSE_ARQUIVOS_SLUG && allLessons.length > 0) {
-        const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
-        setCurrentLesson(firstUncompleted || allLessons[0]);
+        const mIds = new Set((modulesRes.data || []).map((m) => m.id));
+        mIds.add("no-module");
+        setOpenModules(mIds);
+
+        if (resolvedSlug !== COURSE_ARQUIVOS_SLUG && allLessons.length > 0) {
+          const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
+          setCurrentLesson(firstUncompleted || allLessons[0]);
+        }
+      } catch (error) {
+        console.error("Error loading course data:", error);
+        if (!cancelled) {
+          setModules([]);
+          setLessons([]);
+          setCompletedLessons(new Set());
+          setCurrentLesson(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-
-      setLoading(false);
     };
 
-    load();
-  }, [resolvedId, user]);
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedId, resolvedSlug, user]);
 
   // Fetch lesson-specific data
   useEffect(() => {
     if (!currentLesson || !user) return;
 
-    const loadLessonData = async () => {
-      const [materialsRes, commentsRes, ratingRes] = await Promise.all([
-        supabase.from("lesson_materials").select("id, file_name, file_url, file_size").eq("lesson_id", currentLesson.id),
-        supabase.from("lesson_comments").select("id, comment_text, created_at, user_id").eq("lesson_id", currentLesson.id).order("created_at", { ascending: false }),
-        supabase.from("lesson_ratings").select("rating").eq("lesson_id", currentLesson.id).eq("user_id", user.id).maybeSingle(),
-      ]);
+    let cancelled = false;
 
-      setMaterials(materialsRes.data || []);
-      setComments(commentsRes.data || []);
-      setUserRating(ratingRes.data?.rating || 0);
+    const loadLessonData = async () => {
+      try {
+        const [materialsRes, commentsRes, ratingRes] = await Promise.all([
+          supabase.from("lesson_materials").select("id, file_name, file_url, file_size").eq("lesson_id", currentLesson.id),
+          supabase.from("lesson_comments").select("id, comment_text, created_at, user_id").eq("lesson_id", currentLesson.id).order("created_at", { ascending: false }),
+          supabase.from("lesson_ratings").select("rating").eq("lesson_id", currentLesson.id).eq("user_id", user.id).maybeSingle(),
+        ]);
+
+        if (cancelled) return;
+
+        setMaterials(materialsRes.data || []);
+        setComments(commentsRes.data || []);
+        setUserRating(ratingRes.data?.rating || 0);
+      } catch (error) {
+        console.error("Error loading lesson data:", error);
+        if (!cancelled) {
+          setMaterials([]);
+          setComments([]);
+          setUserRating(0);
+        }
+      }
     };
 
-    loadLessonData();
+    void loadLessonData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [currentLesson, user]);
 
   const getVideoEmbed = (url: string, provider: string) => {
