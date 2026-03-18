@@ -76,6 +76,7 @@ const CoursePage = () => {
   // Resolved course id (UUID) after slug/id lookup
   const [resolvedId, setResolvedId] = useState<string | null>(null);
   const [resolvedSlug, setResolvedSlug] = useState<string | null>(null);
+  const [courseMissing, setCourseMissing] = useState(false);
 
   // Two-level state for Arquivos course
   const [showOverview, setShowOverview] = useState(true);
@@ -106,55 +107,76 @@ const CoursePage = () => {
 
   // Step 1: resolve slug/id → real course UUID + slug, redirect old ID URLs
   useEffect(() => {
-    if (!rawParam || !user) return;
+    if (!rawParam || !user) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
 
     const resolve = async () => {
       setLoading(true);
+      setCourseMissing(false);
       setResolvedId(null);
       setResolvedSlug(null);
 
-      let course: { id: string; slug: string; title: string } | null = null;
+      try {
+        let course: { id: string; slug: string; title: string } | null = null;
 
-      if (isUuidLike(rawParam)) {
-        // Look up by ID
-        const { data } = await supabase
-          .from("courses")
-          .select("id, slug, title")
-          .eq("id", rawParam)
-          .maybeSingle();
-        course = data as any;
+        if (isUuidLike(rawParam)) {
+          const { data, error } = await supabase
+            .from("courses")
+            .select("id, slug, title")
+            .eq("id", rawParam)
+            .maybeSingle();
 
-        // Redirect old /course/:id → /curso/:slug
-        if (course?.slug) {
-          const canonical = buildCoursePath(course.slug);
-          if (location.pathname !== canonical) {
-            navigate(canonical, { replace: true });
-            return;
+          if (error) throw error;
+          course = data as any;
+
+          if (course?.slug) {
+            const canonical = buildCoursePath(course.slug);
+            if (location.pathname !== canonical) {
+              navigate(canonical, { replace: true });
+              return;
+            }
           }
+        } else {
+          const { data, error } = await supabase
+            .from("courses")
+            .select("id, slug, title")
+            .ilike("slug", rawParam)
+            .maybeSingle();
+
+          if (error) throw error;
+          course = data as any;
         }
-      } else {
-        // Look up by slug (case-insensitive)
-        const { data } = await supabase
-          .from("courses")
-          .select("id, slug, title")
-          .ilike("slug", rawParam)
-          .maybeSingle();
-        course = data as any;
-      }
 
-      if (!course) {
-        // Course not found → dashboard
-        navigate("/", { replace: true });
-        return;
-      }
+        if (cancelled) return;
 
-      setResolvedId(course.id);
-      setResolvedSlug(course.slug);
-      setCourseTitle(course.title);
+        if (!course) {
+          setCourseMissing(true);
+          setLoading(false);
+          return;
+        }
+
+        setResolvedId(course.id);
+        setResolvedSlug(course.slug);
+        setCourseTitle(course.title);
+      } catch (error) {
+        console.error("Error resolving course route:", error);
+        if (!cancelled) {
+          setCourseMissing(true);
+          setLoading(false);
+        }
+      }
     };
 
-    resolve();
-  }, [rawParam, user]);
+    void resolve();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname, navigate, rawParam, user]);
 
   // Step 2: fetch course data once we have a resolved ID
   useEffect(() => {
