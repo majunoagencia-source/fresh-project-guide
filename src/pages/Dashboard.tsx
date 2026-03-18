@@ -75,7 +75,7 @@ const Dashboard = () => {
     const fetchCourses = async () => {
       const [enrollmentsRes, allCoursesRes, progressRes, favoritesRes, lessonsRes] = await Promise.all([
         supabase.from("enrollments").select("course_id"),
-        supabase.from("courses").select("id, title, description, cover_image, category").eq("published", true).order("position"),
+        supabase.from("courses").select("id, title, description, cover_image, category, slug").eq("published", true).order("position"),
         supabase.from("lesson_progress").select("lesson_id, completed_at").eq("user_id", user.id).eq("completed", true),
         supabase.from("course_favorites").select("course_id").eq("user_id", user.id),
         supabase.from("lessons").select("id, course_id, position").order("position"),
