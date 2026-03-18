@@ -353,6 +353,7 @@ export type Database = {
           id: string
           position: number
           published: boolean
+          slug: string
           title: string
         }
         Insert: {
@@ -363,6 +364,7 @@ export type Database = {
           id?: string
           position?: number
           published?: boolean
+          slug: string
           title: string
         }
         Update: {
@@ -373,6 +375,7 @@ export type Database = {
           id?: string
           position?: number
           published?: boolean
+          slug?: string
           title?: string
         }
         Relationships: []
@@ -739,6 +742,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      slugify: { Args: { input: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
