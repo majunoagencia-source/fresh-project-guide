@@ -5,8 +5,18 @@ export interface AccessProfile {
   plan_expires_at?: string | null;
 }
 
+const PAID_PLANS = new Set(["mensal", "semestral", "anual"]);
+const CALCULATOR_PLANS = new Set(["semestral", "anual"]);
+
+const normalizePlan = (planType?: string | null) => (planType || "").trim().toLowerCase();
+
 export const hasPaidAccessPlan = (profile?: AccessProfile | null) => {
-  return Boolean(profile?.plan_type && profile.plan_type !== "free");
+  return PAID_PLANS.has(normalizePlan(profile?.plan_type));
+};
+
+export const hasCalculatorAccess = (profile?: AccessProfile | null, isAdmin = false) => {
+  if (isAdmin) return true;
+  return CALCULATOR_PLANS.has(normalizePlan(profile?.plan_type));
 };
 
 export const isApprovedActiveProfile = (profile?: AccessProfile | null) => {
@@ -15,12 +25,12 @@ export const isApprovedActiveProfile = (profile?: AccessProfile | null) => {
 
 export const canAccessProtectedContent = (profile?: AccessProfile | null, isAdmin = false) => {
   if (isAdmin) return true;
-  return hasPaidAccessPlan(profile) && isApprovedActiveProfile(profile);
+  return isApprovedActiveProfile(profile) && hasPaidAccessPlan(profile);
 };
 
 export const getAccessBlockReason = (profile?: AccessProfile | null) => {
   if (!profile) return "missing_profile" as const;
-  if (!hasPaidAccessPlan(profile)) return "missing_plan" as const;
   if (!isApprovedActiveProfile(profile)) return "inactive" as const;
+  if (!hasPaidAccessPlan(profile)) return "missing_plan" as const;
   return null;
 };

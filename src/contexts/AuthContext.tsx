@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { User, Session } from "@supabase/supabase-js";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Profile {
@@ -46,85 +46,137 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = async (userId: string) => {
-    const { data } = await supabase
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  const resetAuthState = useCallback(() => {
+    if (!mountedRef.current) return;
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+    setIsAdmin(false);
+    setIsSubscribed(false);
+    setLoading(false);
+  }, []);
+
+  const fetchProfile = useCallback(async (userId: string) => {
+    const { data, error } = await supabase
       .from("profiles")
       .select("id, name, status, active, avatar_url, plan_type, plan_expires_at")
       .eq("id", userId)
-      .single();
-    setProfile(data as Profile | null);
-  };
+      .maybeSingle();
 
-  const checkAdmin = async (userId: string) => {
-    const { data } = await supabase.rpc("has_role", {
+    if (error) {
+      console.error("Error fetching profile:", error);
+      return null;
+    }
+
+    return (data as Profile | null) ?? null;
+  }, []);
+
+  const checkAdmin = useCallback(async (userId: string) => {
+    const { data, error } = await supabase.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
-    setIsAdmin(!!data);
-  };
 
-  const checkSubscription = async () => {
+    if (error) {
+      console.error("Error checking admin role:", error);
+      return false;
+    }
+
+    return !!data;
+  }, []);
+
+  const hydrateSession = useCallback(async (nextSession: Session | null, showLoader = true) => {
+    const requestId = ++requestIdRef.current;
+
+    if (!nextSession?.user) {
+      resetAuthState();
+      return;
+    }
+
+    if (!mountedRef.current) return;
+
+    setSession(nextSession);
+    setUser(nextSession.user);
+    if (showLoader) setLoading(true);
+
+    try {
+      const [nextProfile, nextIsAdmin] = await Promise.all([
+        fetchProfile(nextSession.user.id),
+        checkAdmin(nextSession.user.id),
+      ]);
+
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+
+      setProfile(nextProfile);
+      setIsAdmin(nextIsAdmin);
+      setIsSubscribed(Boolean(nextProfile?.plan_type && nextProfile.plan_type !== "free"));
+    } catch (error) {
+      console.error("Error hydrating session:", error);
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+      setProfile(null);
+      setIsAdmin(false);
+      setIsSubscribed(false);
+    } finally {
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [checkAdmin, fetchProfile, resetAuthState]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!user) return;
+    const nextProfile = await fetchProfile(user.id);
+    if (!mountedRef.current) return;
+    setProfile(nextProfile);
+    setIsSubscribed(Boolean(nextProfile?.plan_type && nextProfile.plan_type !== "free"));
+  }, [fetchProfile, user]);
+
+  const checkSubscription = useCallback(async () => {
+    if (!user) return;
+
     try {
       const { data, error } = await supabase.functions.invoke("check-subscription");
-      if (!error && data) {
-        setIsSubscribed(!!data.subscribed);
-        if (data.subscribed) {
-          if (user) await fetchProfile(user.id);
-        }
+      if (error) throw error;
+
+      const subscribed = !!data?.subscribed;
+      if (!mountedRef.current) return;
+
+      setIsSubscribed(subscribed);
+      if (subscribed) {
+        await refreshProfile();
       }
     } catch (err) {
       console.error("Error checking subscription:", err);
     }
-  };
-
-  const refreshProfile = async () => {
-    if (user) {
-      await fetchProfile(user.id);
-    }
-  };
+  }, [refreshProfile, user]);
 
   useEffect(() => {
-    let initialLoadDone = false;
+    mountedRef.current = true;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          if (initialLoadDone) {
-            setLoading(true);
-            await fetchProfile(session.user.id);
-            await checkAdmin(session.user.id);
-            setLoading(false);
-          }
-        } else {
-          setProfile(null);
-          setIsAdmin(false);
-          setIsSubscribed(false);
-          setLoading(false);
-        }
-      }
-    );
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        setLoading(false);
-        initialLoadDone = true;
-        return;
-      }
-      setSession(session);
-      setUser(session.user);
-      Promise.all([
-        fetchProfile(session.user.id),
-        checkAdmin(session.user.id),
-      ]).then(() => {
-        setLoading(false);
-        initialLoadDone = true;
-      });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      void hydrateSession(nextSession);
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    supabase.auth
+      .getSession()
+      .then(({ data: { session: nextSession } }) => {
+        void hydrateSession(nextSession, false);
+      })
+      .catch((error) => {
+        console.error("Error getting current session:", error);
+        resetAuthState();
+      });
+
+    return () => {
+      mountedRef.current = false;
+      subscription.unsubscribe();
+    };
+  }, [hydrateSession, resetAuthState]);
 
   const signOut = async () => {
     try {
@@ -132,11 +184,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (error) {
       console.error("Erro ao sair da conta:", error);
     } finally {
-      setUser(null);
-      setSession(null);
-      setProfile(null);
-      setIsAdmin(false);
-      setIsSubscribed(false);
+      resetAuthState();
       window.location.replace("/login");
     }
   };

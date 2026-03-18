@@ -26,8 +26,10 @@ import Calculator from "./pages/Calculator";
 import PaymentProcessing from "./pages/PaymentProcessing";
 import PublicPricing from "./pages/PublicPricing";
 import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
+import { buildCoursePath } from "@/lib/course-routes";
 
 const queryClient = new QueryClient();
+const COURSE_ARQUIVOS_SLUG = "acesse-seus-arquivos";
 
 const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -45,8 +47,6 @@ const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
 
   return <Navigate to="/" replace />;
 };
-
-const COURSE_ARQUIVOS_ID = "a1000000-0000-0000-0000-000000000001";
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -68,6 +68,7 @@ const App = () => (
             <Route path="/expired" element={<Pending />} />
             <Route path="/planos-auth" element={<Pending />} />
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/curso/:courseId" element={<ProtectedRoute><CoursePage /></ProtectedRoute>} />
             <Route path="/course/:courseId" element={<ProtectedRoute><CoursePage /></ProtectedRoute>} />
             <Route path="/certificates" element={<ProtectedRoute><Certificates /></ProtectedRoute>} />
             <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
@@ -78,14 +79,14 @@ const App = () => (
             <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
             <Route path="/payment-processing" element={<ProtectedRoute allowUnpaid><PaymentProcessing /></ProtectedRoute>} />
             <Route path="/calculadora" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
-            <Route path="/kit-agenda-crista" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/kit-mini-biblia" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/colecao-florescer" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/colecao-cerejeira" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/caixinha-mana-diario" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/caixinha-floral-azul" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/caixinha-rosas-vermelhas" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
-            <Route path="/conselhos-papai" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
+            <Route path="/kit-agenda-crista" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/kit-mini-biblia" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/colecao-florescer" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/colecao-cerejeira" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/caixinha-mana-diario" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/caixinha-floral-azul" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/caixinha-rosas-vermelhas" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
+            <Route path="/conselhos-papai" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
