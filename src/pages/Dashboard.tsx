@@ -71,52 +71,79 @@ const Dashboard = () => {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
-    const fetchCourses = async () => {
-      const [enrollmentsRes, allCoursesRes, progressRes, favoritesRes, lessonsRes] = await Promise.all([
-        supabase.from("enrollments").select("course_id"),
-        supabase.from("courses").select("id, title, description, cover_image, category, slug").eq("published", true).order("position"),
-        supabase.from("lesson_progress").select("lesson_id, completed_at").eq("user_id", user.id).eq("completed", true),
-        supabase.from("course_favorites").select("course_id").eq("user_id", user.id),
-        supabase.from("lessons").select("id, course_id, position").order("position"),
-      ]);
-
-      const enrolledIds = new Set(enrollmentsRes.data?.map((e: any) => e.course_id) || []);
-      const completedSet = new Set(progressRes.data?.map((p: any) => p.lesson_id) || []);
-      const favSet = new Set(favoritesRes.data?.map((f: any) => f.course_id) || []);
-      setFavorites(favSet);
-
-      const all: Course[] = allCoursesRes.data || [];
-      const allLessons: any[] = lessonsRes.data || [];
-
-      const buildCourseWithProgress = (c: Course): CourseWithProgress => {
-        const courseLessons = allLessons.filter((l: any) => l.course_id === c.id);
-        const completed = courseLessons.filter((l: any) => completedSet.has(l.id)).length;
-        const total = courseLessons.length;
-        const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
-        const firstUncompleted = courseLessons.find((l: any) => !completedSet.has(l.id));
-
-        return {
-          ...c,
-          progress,
-          totalLessons: total,
-          completedLessons: completed,
-          lastLessonId: firstUncompleted?.id,
-          isFavorite: favSet.has(c.id),
-        };
-      };
-
-      if (isAdmin) {
-        setEnrolledCourses(all.map(buildCourseWithProgress));
-        setLockedCourses([]);
-      } else {
-        setEnrolledCourses(all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress));
-        setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
-      }
-
+    if (!user) {
       setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchCourses = async () => {
+      setLoading(true);
+
+      try {
+        const [enrollmentsRes, allCoursesRes, progressRes, favoritesRes, lessonsRes] = await Promise.all([
+          supabase.from("enrollments").select("course_id"),
+          supabase.from("courses").select("id, title, description, cover_image, category, slug").eq("published", true).order("position"),
+          supabase.from("lesson_progress").select("lesson_id, completed_at").eq("user_id", user.id).eq("completed", true),
+          supabase.from("course_favorites").select("course_id").eq("user_id", user.id),
+          supabase.from("lessons").select("id, course_id, position").order("position"),
+        ]);
+
+        if (cancelled) return;
+
+        const enrolledIds = new Set(enrollmentsRes.data?.map((e: any) => e.course_id) || []);
+        const completedSet = new Set(progressRes.data?.map((p: any) => p.lesson_id) || []);
+        const favSet = new Set(favoritesRes.data?.map((f: any) => f.course_id) || []);
+        setFavorites(favSet);
+
+        const all: Course[] = allCoursesRes.data || [];
+        const allLessons: any[] = lessonsRes.data || [];
+
+        const buildCourseWithProgress = (c: Course): CourseWithProgress => {
+          const courseLessons = allLessons.filter((l: any) => l.course_id === c.id);
+          const completed = courseLessons.filter((l: any) => completedSet.has(l.id)).length;
+          const total = courseLessons.length;
+          const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+          const firstUncompleted = courseLessons.find((l: any) => !completedSet.has(l.id));
+
+          return {
+            ...c,
+            progress,
+            totalLessons: total,
+            completedLessons: completed,
+            lastLessonId: firstUncompleted?.id,
+            isFavorite: favSet.has(c.id),
+          };
+        };
+
+        if (isAdmin) {
+          setEnrolledCourses(all.map(buildCourseWithProgress));
+          setLockedCourses([]);
+        } else {
+          setEnrolledCourses(all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress));
+          setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
+        }
+      } catch (error) {
+        console.error("Error fetching dashboard courses:", error);
+        if (!cancelled) {
+          setEnrolledCourses([]);
+          setLockedCourses([]);
+          setFavorites(new Set());
+          toast.error("Não foi possível carregar seus cursos agora.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
     };
-    fetchCourses();
+
+    void fetchCourses();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user, isAdmin]);
 
   const toggleFavorite = async (courseId: string) => {

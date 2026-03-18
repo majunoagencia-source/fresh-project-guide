@@ -50,6 +50,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const requestIdRef = useRef(0);
 
   const resetAuthState = useCallback(() => {
+    requestIdRef.current += 1;
     if (!mountedRef.current) return;
     setUser(null);
     setSession(null);
@@ -88,6 +89,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return !!data;
   }, []);
 
+  const syncSessionOnly = useCallback((nextSession: Session | null) => {
+    if (!mountedRef.current) return;
+    setSession(nextSession);
+    setUser(nextSession?.user ?? null);
+  }, []);
+
   const hydrateSession = useCallback(async (nextSession: Session | null, showLoader = true) => {
     const requestId = ++requestIdRef.current;
 
@@ -98,8 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (!mountedRef.current) return;
 
-    setSession(nextSession);
-    setUser(nextSession.user);
+    syncSessionOnly(nextSession);
     if (showLoader) setLoading(true);
 
     try {
@@ -124,14 +130,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setLoading(false);
       }
     }
-  }, [checkAdmin, fetchProfile, resetAuthState]);
+  }, [checkAdmin, fetchProfile, resetAuthState, syncSessionOnly]);
 
   const refreshProfile = useCallback(async () => {
     if (!user) return;
-    const nextProfile = await fetchProfile(user.id);
-    if (!mountedRef.current) return;
-    setProfile(nextProfile);
-    setIsSubscribed(Boolean(nextProfile?.plan_type && nextProfile.plan_type !== "free"));
+
+    try {
+      const nextProfile = await fetchProfile(user.id);
+      if (!mountedRef.current) return;
+      setProfile(nextProfile);
+      setIsSubscribed(Boolean(nextProfile?.plan_type && nextProfile.plan_type !== "free"));
+    } catch (error) {
+      console.error("Error refreshing profile:", error);
+    }
   }, [fetchProfile, user]);
 
   const checkSubscription = useCallback(async () => {
@@ -158,8 +169,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      void hydrateSession(nextSession);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "INITIAL_SESSION") return;
+
+      if (event === "SIGNED_OUT") {
+        resetAuthState();
+        return;
+      }
+
+      if (event === "TOKEN_REFRESHED") {
+        syncSessionOnly(nextSession);
+        return;
+      }
+
+      void hydrateSession(nextSession, event === "SIGNED_IN" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY");
     });
 
     supabase.auth
@@ -174,9 +197,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return () => {
       mountedRef.current = false;
+      requestIdRef.current += 1;
       subscription.unsubscribe();
     };
-  }, [hydrateSession, resetAuthState]);
+  }, [hydrateSession, resetAuthState, syncSessionOnly]);
 
   const signOut = async () => {
     try {

@@ -63,44 +63,71 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
   const [canScrollRight, setCanScrollRight] = useState(false);
 
   useEffect(() => {
-    if (!courseId || !user) return;
-    const load = async () => {
-      const [modsRes, lessonsRes, progressRes] = await Promise.all([
-        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
-        supabase.from("lessons").select("id, module_id").eq("course_id", courseId),
-        supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
-      ]);
-
-      const mods = (modsRes.data || []) as Module[];
-      setModules(mods);
-
-      const allLessons = lessonsRes.data || [];
-      const completedSet = new Set((progressRes.data || []).map((p) => p.lesson_id));
-      
-      setTotalLessons(allLessons.length);
-      setCompletedTotal(allLessons.filter(l => completedSet.has(l.id)).length);
-
-      // Check which modules have ALL their lessons completed
-      const lessonsByModule = new Map<string, string[]>();
-      allLessons.forEach((l: any) => {
-        if (l.module_id) {
-          const arr = lessonsByModule.get(l.module_id) || [];
-          arr.push(l.id);
-          lessonsByModule.set(l.module_id, arr);
-        }
-      });
-
-      const completedMods = new Set<string>();
-      mods.forEach((m) => {
-        const modLessons = lessonsByModule.get(m.id) || [];
-        if (modLessons.length > 0 && modLessons.every((lid) => completedSet.has(lid))) {
-          completedMods.add(m.id);
-        }
-      });
-      setCompletedModules(completedMods);
+    if (!courseId || !user) {
       setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+
+      try {
+        const [modsRes, lessonsRes, progressRes] = await Promise.all([
+          supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
+          supabase.from("lessons").select("id, module_id").eq("course_id", courseId),
+          supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
+        ]);
+
+        if (cancelled) return;
+
+        const mods = (modsRes.data || []) as Module[];
+        setModules(mods);
+
+        const allLessons = lessonsRes.data || [];
+        const completedSet = new Set((progressRes.data || []).map((p) => p.lesson_id));
+
+        setTotalLessons(allLessons.length);
+        setCompletedTotal(allLessons.filter((l) => completedSet.has(l.id)).length);
+
+        const lessonsByModule = new Map<string, string[]>();
+        allLessons.forEach((l: any) => {
+          if (l.module_id) {
+            const arr = lessonsByModule.get(l.module_id) || [];
+            arr.push(l.id);
+            lessonsByModule.set(l.module_id, arr);
+          }
+        });
+
+        const completedMods = new Set<string>();
+        mods.forEach((m) => {
+          const modLessons = lessonsByModule.get(m.id) || [];
+          if (modLessons.length > 0 && modLessons.every((lid) => completedSet.has(lid))) {
+            completedMods.add(m.id);
+          }
+        });
+        setCompletedModules(completedMods);
+      } catch (error) {
+        console.error("Error loading course overview:", error);
+        if (!cancelled) {
+          setModules([]);
+          setCompletedModules(new Set());
+          setTotalLessons(0);
+          setCompletedTotal(0);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
     };
-    load();
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
   }, [courseId, user]);
 
   const updateScrollButtons = () => {
