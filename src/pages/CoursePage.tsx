@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -27,8 +27,9 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import CourseOverview from "@/components/CourseOverview";
+import { isUuidLike, buildCoursePath } from "@/lib/course-routes";
 
-const COURSE_ARQUIVOS_ID = "a1000000-0000-0000-0000-000000000001";
+const COURSE_ARQUIVOS_SLUG = "acesse-seus-arquivos";
 
 interface Lesson {
   id: string;
@@ -67,9 +68,14 @@ interface Comment {
 }
 
 const CoursePage = () => {
-  const { courseId } = useParams<{ courseId: string }>();
+  const { courseId: rawParam } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+
+  // Resolved course id (UUID) after slug/id lookup
+  const [resolvedId, setResolvedId] = useState<string | null>(null);
+  const [resolvedSlug, setResolvedSlug] = useState<string | null>(null);
 
   // Two-level state for Arquivos course
   const [showOverview, setShowOverview] = useState(true);
@@ -88,7 +94,7 @@ const CoursePage = () => {
   const [openModules, setOpenModules] = useState<Set<string>>(new Set());
   const [submittingComment, setSubmittingComment] = useState(false);
 
-  const isArquivosCourse = courseId === COURSE_ARQUIVOS_ID;
+  const isArquivosCourse = resolvedSlug === COURSE_ARQUIVOS_SLUG;
 
   const progressPercent = lessons.length > 0
     ? Math.round((completedLessons.size / lessons.length) * 100)
@@ -98,21 +104,71 @@ const CoursePage = () => {
   const prevLesson = currentIndex > 0 ? lessons[currentIndex - 1] : null;
   const nextLesson = currentIndex < lessons.length - 1 ? lessons[currentIndex + 1] : null;
 
-  // Fetch course data
+  // Step 1: resolve slug/id → real course UUID + slug, redirect old ID URLs
   useEffect(() => {
-    if (!courseId || !user) return;
+    if (!rawParam || !user) return;
+
+    const resolve = async () => {
+      setLoading(true);
+      setResolvedId(null);
+      setResolvedSlug(null);
+
+      let course: { id: string; slug: string; title: string } | null = null;
+
+      if (isUuidLike(rawParam)) {
+        // Look up by ID
+        const { data } = await supabase
+          .from("courses")
+          .select("id, slug, title")
+          .eq("id", rawParam)
+          .maybeSingle();
+        course = data as any;
+
+        // Redirect old /course/:id → /curso/:slug
+        if (course?.slug) {
+          const canonical = buildCoursePath(course.slug);
+          if (location.pathname !== canonical) {
+            navigate(canonical, { replace: true });
+            return;
+          }
+        }
+      } else {
+        // Look up by slug (case-insensitive)
+        const { data } = await supabase
+          .from("courses")
+          .select("id, slug, title")
+          .ilike("slug", rawParam)
+          .maybeSingle();
+        course = data as any;
+      }
+
+      if (!course) {
+        // Course not found → dashboard
+        navigate("/", { replace: true });
+        return;
+      }
+
+      setResolvedId(course.id);
+      setResolvedSlug(course.slug);
+      setCourseTitle(course.title);
+    };
+
+    resolve();
+  }, [rawParam, user]);
+
+  // Step 2: fetch course data once we have a resolved ID
+  useEffect(() => {
+    if (!resolvedId || !user) return;
 
     const load = async () => {
       setLoading(true);
 
-      const [courseRes, modulesRes, lessonsRes, progressRes] = await Promise.all([
-        supabase.from("courses").select("title").eq("id", courseId).single(),
-        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", courseId).order("sort_order"),
-        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", courseId).order("position"),
+      const [modulesRes, lessonsRes, progressRes] = await Promise.all([
+        supabase.from("course_modules").select("id, title, description, cover_image, sort_order").eq("course_id", resolvedId).order("sort_order"),
+        supabase.from("lessons").select("id, title, description, video_url, video_url_2, video_url_3, video_provider, duration_minutes, position, module_id, course_id").eq("course_id", resolvedId).order("position"),
         supabase.from("lesson_progress").select("lesson_id").eq("user_id", user.id).eq("completed", true),
       ]);
 
-      setCourseTitle(courseRes.data?.title || "");
       setModules(modulesRes.data || []);
       const allLessons = lessonsRes.data || [];
       setLessons(allLessons);
@@ -125,7 +181,7 @@ const CoursePage = () => {
       setOpenModules(mIds);
 
       // For non-Arquivos courses, auto-select first uncompleted lesson
-      if (!isArquivosCourse && allLessons.length > 0) {
+      if (resolvedSlug !== COURSE_ARQUIVOS_SLUG && allLessons.length > 0) {
         const firstUncompleted = allLessons.find((l) => !completed.has(l.id));
         setCurrentLesson(firstUncompleted || allLessons[0]);
       }
@@ -134,7 +190,7 @@ const CoursePage = () => {
     };
 
     load();
-  }, [courseId, user]);
+  }, [resolvedId, user]);
 
   // Fetch lesson-specific data
   useEffect(() => {
@@ -295,10 +351,10 @@ const CoursePage = () => {
   }
 
   // --- LEVEL 1: OVERVIEW (Arquivos course only) ---
-  if (isArquivosCourse && showOverview) {
+  if (isArquivosCourse && showOverview && resolvedId) {
     return (
       <CourseOverview
-        courseId={courseId!}
+        courseId={resolvedId}
         courseTitle={courseTitle}
         onSelectModule={handleSelectModule}
       />

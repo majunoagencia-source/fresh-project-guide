@@ -14,6 +14,7 @@ import bannerImage from "@/assets/banner-hero.webp";
 import bannerMobile from "@/assets/banner-mobile.webp";
 import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { buildCoursePath } from "@/lib/course-routes";
 
 interface Course {
   id: string;
@@ -21,6 +22,7 @@ interface Course {
   description: string | null;
   cover_image: string | null;
   category: string | null;
+  slug: string;
 }
 
 interface CourseWithProgress extends Course {
@@ -73,7 +75,7 @@ const Dashboard = () => {
     const fetchCourses = async () => {
       const [enrollmentsRes, allCoursesRes, progressRes, favoritesRes, lessonsRes] = await Promise.all([
         supabase.from("enrollments").select("course_id"),
-        supabase.from("courses").select("id, title, description, cover_image, category").eq("published", true).order("position"),
+        supabase.from("courses").select("id, title, description, cover_image, category, slug").eq("published", true).order("position"),
         supabase.from("lesson_progress").select("lesson_id, completed_at").eq("user_id", user.id).eq("completed", true),
         supabase.from("course_favorites").select("course_id").eq("user_id", user.id),
         supabase.from("lessons").select("id, course_id, position").order("position"),
@@ -293,7 +295,7 @@ const CourseCarousel = ({
                 style={{ width: "min(326px, 75vw)" }}
               >
                 <div
-                  onClick={() => !locked && navigate(`/course/${course.id}`)}
+                  onClick={() => !locked && navigate(buildCoursePath((course as any).slug || course.id))}
                   className={`
                     rounded-2xl overflow-hidden bg-card border border-border
                     transition-all duration-200 ease-out cursor-pointer
@@ -369,17 +371,17 @@ const CourseCarousel = ({
                           Comprar acesso
                         </Button>
                       ) : cwp && cwp.progress > 0 && cwp.progress < 100 ? (
-                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(buildCoursePath((course as any).slug || course.id)); }}>
                           <Play className="h-3 w-3" />
                           Continuar
                         </Button>
                       ) : cwp && cwp.progress === 100 ? (
-                        <Button size="sm" variant="secondary" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                        <Button size="sm" variant="secondary" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(buildCoursePath((course as any).slug || course.id)); }}>
                           <Award className="h-3 w-3" />
                           Concluído
                         </Button>
                       ) : (
-                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(`/course/${course.id}`); }}>
+                        <Button size="sm" className="w-full text-xs h-9 gap-1.5" onClick={(e) => { e.stopPropagation(); navigate(buildCoursePath((course as any).slug || course.id)); }}>
                           <Play className="h-3 w-3" />
                           Assistir
                         </Button>
