@@ -17,6 +17,7 @@ import Dashboard from "./pages/Dashboard";
 import Admin from "./pages/Admin";
 import CoursePage from "./pages/CoursePage";
 import Certificates from "./pages/Certificates";
+import Achievements from "./pages/Achievements";
 import Community from "./pages/Community";
 import NotFound from "./pages/NotFound";
 import Pricing from "./pages/Pricing";
@@ -69,6 +70,7 @@ const App = () => (
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/course/:courseId" element={<ProtectedRoute><CoursePage /></ProtectedRoute>} />
             <Route path="/certificates" element={<ProtectedRoute><Certificates /></ProtectedRoute>} />
+            <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
             <Route path="/conta" element={<ProtectedRoute><Account /></ProtectedRoute>} />
             <Route path="/assinatura" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
@@ -76,7 +78,6 @@ const App = () => (
             <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
             <Route path="/payment-processing" element={<ProtectedRoute allowUnpaid><PaymentProcessing /></ProtectedRoute>} />
             <Route path="/calculadora" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
-            {/* Redirect old individual pages to course */}
             <Route path="/kit-agenda-crista" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
             <Route path="/kit-mini-biblia" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />
             <Route path="/colecao-florescer" element={<Navigate to={`/course/${COURSE_ARQUIVOS_ID}`} replace />} />

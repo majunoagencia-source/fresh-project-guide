@@ -6,6 +6,8 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const SITE_URL = "https://criartecomproposito.com.br";
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -27,7 +29,6 @@ serve(async (req) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Check if profile exists
     const { data: profile, error } = await supabaseAdmin
       .from("profiles")
       .select("id, status")
@@ -54,10 +55,8 @@ serve(async (req) => {
       });
     }
 
-    // Use resetPasswordForEmail which actually sends the email
-    const siteUrl = req.headers.get("origin") || "https://criartecomproposito.com.br";
     const { error: resetError } = await supabaseAdmin.auth.resetPasswordForEmail(normalizedEmail, {
-      redirectTo: `${siteUrl}/reset-password`,
+      redirectTo: `${SITE_URL}/reset-password`,
     });
 
     if (resetError) {
