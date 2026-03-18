@@ -295,7 +295,7 @@ const CourseCarousel = ({
                 style={{ width: "min(326px, 75vw)" }}
               >
                 <div
-                  onClick={() => !locked && navigate(`/course/${course.id}`)}
+                  onClick={() => !locked && navigate(buildCoursePath((course as any).slug || course.id))}
                   className={`
                     rounded-2xl overflow-hidden bg-card border border-border
                     transition-all duration-200 ease-out cursor-pointer
