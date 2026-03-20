@@ -113,26 +113,31 @@ serve(async (req) => {
         .eq("id", user.id)
         .single();
 
-      const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
-      const newRank = PLAN_RANK[planType] || 0;
-
-      logStep("Plan comparison", { currentPlan: currentProfile?.plan_type, newPlan: planType, currentRank, newRank });
-
-      // Update profile - always update to best active plan (handles upgrades)
-      const { error: updateError } = await supabaseAdmin
-        .from("profiles")
-        .update({
-          status: "aprovado",
-          plan_type: planType,
-          plan_expires_at: subscriptionEnd,
-          active: true,
-        })
-        .eq("id", user.id);
-
-      if (updateError) {
-        logStep("ERROR updating profile", { error: updateError });
+      // NEVER override admin blocks
+      if (currentProfile?.status === "bloqueado") {
+        logStep("User is admin-blocked, skipping profile update", { userId: user.id });
       } else {
-        logStep("Profile updated to plan", { planType, wasUpgrade: newRank > currentRank });
+        const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
+        const newRank = PLAN_RANK[planType] || 0;
+
+        logStep("Plan comparison", { currentPlan: currentProfile?.plan_type, newPlan: planType, currentRank, newRank });
+
+        // Update profile - always update to best active plan (handles upgrades)
+        const { error: updateError } = await supabaseAdmin
+          .from("profiles")
+          .update({
+            status: "aprovado",
+            plan_type: planType,
+            plan_expires_at: subscriptionEnd,
+            active: true,
+          })
+          .eq("id", user.id);
+
+        if (updateError) {
+          logStep("ERROR updating profile", { error: updateError });
+        } else {
+          logStep("Profile updated to plan", { planType, wasUpgrade: newRank > currentRank });
+        }
       }
 
       // Auto-enroll user in all published courses

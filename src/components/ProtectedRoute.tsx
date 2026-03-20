@@ -29,7 +29,9 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
 
   if (!allowUnpaid && !canAccessProtectedContent(profile, isAdmin)) {
     const blockReason = getAccessBlockReason(profile);
-    return <Navigate to={blockReason === "missing_plan" ? "/planos" : "/pending"} replace />;
+    if (blockReason === "missing_plan") return <Navigate to="/planos" replace />;
+    if (blockReason === "expired") return <Navigate to="/expired" replace />;
+    return <Navigate to="/pending" replace />;
   }
 
   return <>{children}</>;

@@ -48,9 +48,9 @@ const Pending = () => {
         <h1 className="text-2xl font-bold text-foreground mb-2">{title}</h1>
         <p className="text-muted-foreground mb-8">{description}</p>
         <div className="flex flex-col gap-3">
-          {blockReason === "missing_plan" && (
+          {(isMissingPlan || isExpired) && (
             <Button onClick={() => navigate("/planos")} className="gap-2">
-              Ver Planos e Assinar
+              {isExpired ? "Renovar Assinatura" : "Ver Planos e Assinar"}
             </Button>
           )}
           <Button variant={blockReason === "missing_plan" ? "outline" : "default"} onClick={signOut} className="gap-2">

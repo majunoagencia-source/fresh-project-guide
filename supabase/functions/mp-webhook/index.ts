@@ -294,7 +294,34 @@ serve(async (req) => {
         logStep("Skipping downgrade", { current: currentProfile?.plan_type, new: newPlanType });
       }
     } else if (sub.status === "cancelled" || sub.status === "paused") {
-      logStep("Subscription inactive", { status: sub.status, userId });
+      logStep("Subscription cancelled/paused - revoking access", { status: sub.status, userId });
+
+      // Check if user has OTHER active subscriptions before revoking
+      const searchRes = await fetch(
+        `https://api.mercadopago.com/preapproval/search?external_reference=${userId}&status=authorized`,
+        { headers: { "Authorization": `Bearer ${mpToken}` } }
+      );
+      const searchData = await searchRes.json();
+      const otherActive = (searchData.results || []).filter((s: any) => s.id !== sub.id && s.status === "authorized");
+
+      if (otherActive.length === 0) {
+        // No other active subscriptions - revoke access
+        const { error: revokeError } = await supabaseClient
+          .from("profiles")
+          .update({
+            active: false,
+            plan_type: "free",
+          })
+          .eq("id", userId);
+
+        if (revokeError) {
+          logStep("ERROR revoking access", { error: revokeError });
+        } else {
+          logStep("Access revoked - no other active subscriptions", { userId });
+        }
+      } else {
+        logStep("User has other active subscriptions, keeping access", { userId, otherActiveCount: otherActive.length });
+      }
     }
 
     return new Response(JSON.stringify({ ok: true }), {
