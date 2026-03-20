@@ -122,21 +122,27 @@ serve(async (req) => {
 
         logStep("Plan comparison", { currentPlan: currentProfile?.plan_type, newPlan: planType, currentRank, newRank });
 
-        // Update profile - always update to best active plan (handles upgrades)
-        const { error: updateError } = await supabaseAdmin
-          .from("profiles")
-          .update({
-            status: "aprovado",
-            plan_type: planType,
-            plan_expires_at: subscriptionEnd,
-            active: true,
-          })
-          .eq("id", user.id);
+        // Only update if MP plan is >= current (never downgrade admin manual changes)
+        if (newRank >= currentRank) {
+          const { error: updateError } = await supabaseAdmin
+            .from("profiles")
+            .update({
+              status: "aprovado",
+              plan_type: planType,
+              plan_expires_at: subscriptionEnd,
+              active: true,
+            })
+            .eq("id", user.id);
 
-        if (updateError) {
-          logStep("ERROR updating profile", { error: updateError });
+          if (updateError) {
+            logStep("ERROR updating profile", { error: updateError });
+          } else {
+            logStep("Profile updated to plan", { planType, wasUpgrade: newRank > currentRank });
+          }
         } else {
-          logStep("Profile updated to plan", { planType, wasUpgrade: newRank > currentRank });
+          logStep("Skipping downgrade - admin may have manually upgraded", { 
+            currentPlan: currentProfile?.plan_type, mpPlan: planType 
+          });
         }
       }
 
