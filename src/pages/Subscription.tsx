@@ -29,9 +29,6 @@ const Subscription = () => {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      // Call check-subscription to sync with MP (only upgrades, never downgrades)
-      await supabase.functions.invoke("check-subscription");
-      // Then refresh profile from DB to show latest
       await refreshProfile();
       toast.success("Dados atualizados!");
     } catch (err) {

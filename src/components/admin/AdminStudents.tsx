@@ -29,6 +29,7 @@ interface Student {
   email: string | null;
   phone: string | null;
   status: string;
+  active: boolean;
   plan_type: string;
   plan_expires_at: string | null;
   created_at: string;
