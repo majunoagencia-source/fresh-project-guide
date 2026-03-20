@@ -58,7 +58,11 @@ const calcExpiration = (planType: string): string | null => {
   else if (planType === "semestral") now.setMonth(now.getMonth() + 6);
   else if (planType === "anual") now.setFullYear(now.getFullYear() + 1);
   else return null;
-  return now.toISOString();
+  // Use noon UTC to avoid timezone day-shift
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T12:00:00.000Z`;
 };
 
 const AdminStudents = () => {
@@ -313,7 +317,7 @@ const AdminStudents = () => {
           name: formName.trim(),
           phone: formPhone.trim() || null,
           plan_type: formPlanType,
-          plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : calcExpiration(formPlanType),
+          plan_expires_at: formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType),
           status: formStatus,
           active: formStatus === "aprovado",
         };

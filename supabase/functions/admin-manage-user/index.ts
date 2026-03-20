@@ -67,7 +67,10 @@ serve(async (req) => {
           else if (pt === "semestral") now.setMonth(now.getMonth() + 6);
           else if (pt === "anual") now.setFullYear(now.getFullYear() + 1);
           else return null;
-          return now.toISOString();
+          const yyyy = now.getFullYear();
+          const mm = String(now.getMonth() + 1).padStart(2, "0");
+          const dd = String(now.getDate()).padStart(2, "0");
+          return `${yyyy}-${mm}-${dd}T12:00:00.000Z`;
         };
 
         const profilePayload = buildManualProfileUpdates({
