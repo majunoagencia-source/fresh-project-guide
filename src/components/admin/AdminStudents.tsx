@@ -543,18 +543,45 @@ const AdminStudents = () => {
     } else {
       const emails = lines.map((l) => l.split(/[,;\t]/)[0].trim().toLowerCase());
       const expiresAt = calcExpiration(bulkPlanType);
-      let updated = 0, notFound = 0;
 
-      for (const email of emails) {
-        const { data } = await supabase
+      try {
+        const { data: matchingProfiles, error: lookupError } = await supabase
           .from("profiles")
-          .update({ plan_type: bulkPlanType, plan_expires_at: expiresAt, status: "aprovado", active: true })
-          .eq("email", email)
-          .select("id");
-        if (data && data.length > 0) updated++;
-        else notFound++;
+          .select("id, email")
+          .in("email", emails);
+
+        if (lookupError) throw lookupError;
+
+        const userIds = (matchingProfiles || []).map((profile) => profile.id);
+        const foundEmails = new Set(
+          (matchingProfiles || [])
+            .map((profile) => profile.email?.toLowerCase())
+            .filter((email): email is string => Boolean(email))
+        );
+
+        if (userIds.length > 0) {
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: {
+              action: "bulk_update",
+              userIds,
+              updates: {
+                plan_type: bulkPlanType,
+                plan_expires_at: expiresAt,
+                status: "aprovado",
+                active: true,
+              },
+            },
+          });
+
+          if (error) throw error;
+          if (data?.error) throw new Error(data.error);
+        }
+
+        const notFound = emails.filter((email) => !foundEmails.has(email)).length;
+        toast.success(`${userIds.length} atualizada(s).${notFound > 0 ? ` ${notFound} não encontrada(s).` : ""}`);
+      } catch (err: any) {
+        toast.error("Erro na atualização em lote: " + (err.message || "Tente novamente"));
       }
-      toast.success(`${updated} atualizada(s).${notFound > 0 ? ` ${notFound} não encontrada(s).` : ""}`);
     }
 
     setBulkProcessing(false);
