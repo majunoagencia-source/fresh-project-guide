@@ -300,66 +300,76 @@ const AdminStudents = () => {
   };
 
   const handleSaveStudent = async () => {
-    if (!formName.trim()) { toast.error("Nome é obrigatório"); return; }
+    if (!formName.trim()) {
+      toast.error("Nome é obrigatório");
+      return;
+    }
+
     setSaving(true);
 
-    if (editingStudent) {
-      const updates: Record<string, any> = {
-        name: formName.trim(),
-        plan_type: formPlanType,
-        plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : calcExpiration(formPlanType),
-        status: formStatus,
-        active: formStatus === "aprovado",
-      };
-      if (formPhone) updates.phone = formPhone.trim();
-      if (formEmail) updates.email = formEmail.trim();
+    try {
+      if (editingStudent) {
+        const updates: Record<string, any> = {
+          name: formName.trim(),
+          phone: formPhone.trim() || null,
+          plan_type: formPlanType,
+          plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : calcExpiration(formPlanType),
+          status: formStatus,
+          active: formStatus === "aprovado",
+        };
 
-      const { error } = await supabase.from("profiles").update(updates).eq("id", editingStudent.id);
-      if (error) {
-        toast.error("Erro ao atualizar aluno");
-      } else {
-        // Update enrollments
+        const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+          body: {
+            action: "update_user",
+            userId: editingStudent.id,
+            updates,
+          },
+        });
+
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+
         await supabase.from("enrollments").delete().eq("user_id", editingStudent.id);
         if (formEnrollCourses.length > 0) {
           await supabase.from("enrollments").insert(
             formEnrollCourses.map((cid) => ({ user_id: editingStudent.id, course_id: cid }))
           );
         }
+
         toast.success("Aluno atualizado");
-        fetchStudents();
-        fetchAllEnrollments();
-      }
-    } else {
-      // Create new user via edge function
-      if (!formEmail.trim() || !formPassword.trim()) {
-        toast.error("Email e senha são obrigatórios para criar aluno");
-        setSaving(false);
+        await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+        setShowForm(false);
         return;
       }
-      try {
-        const { data, error } = await supabase.functions.invoke("admin-manage-user", {
-          body: {
-            action: "create_user",
-            email: formEmail.trim(),
-            password: formPassword,
-            name: formName.trim(),
-            planType: formPlanType,
-            status: formStatus,
-            enrollCourseIds: formEnrollCourses,
-          },
-        });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-        toast.success("Aluno criado com sucesso!");
-        fetchStudents();
-        fetchAllEnrollments();
-      } catch (err: any) {
-        toast.error("Erro ao criar: " + (err.message || "Tente novamente"));
-      }
-    }
 
-    setSaving(false);
-    setShowForm(false);
+      if (!formEmail.trim() || !formPassword.trim()) {
+        toast.error("Email e senha são obrigatórios para criar aluno");
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: {
+          action: "create_user",
+          email: formEmail.trim(),
+          password: formPassword,
+          name: formName.trim(),
+          planType: formPlanType,
+          status: formStatus,
+          enrollCourseIds: formEnrollCourses,
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success("Aluno criado com sucesso!");
+      await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+      setShowForm(false);
+    } catch (err: any) {
+      toast.error("Erro ao salvar: " + (err.message || "Tente novamente"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ── Enrollment dialog ──
