@@ -244,12 +244,24 @@ const AdminStudents = () => {
 
   const updatePlan = async (student: Student, planType: string) => {
     const expiresAt = calcExpiration(planType);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ plan_type: planType, plan_expires_at: expiresAt })
-      .eq("id", student.id);
-    if (error) toast.error("Erro ao atualizar plano");
-    else { toast.success(`Plano → ${planLabels[planType]}`); fetchStudents(); }
+
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: {
+          action: "update_user",
+          userId: student.id,
+          updates: { plan_type: planType, plan_expires_at: expiresAt },
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success(`Plano → ${planLabels[planType]}`);
+      await fetchStudents();
+    } catch (err: any) {
+      toast.error("Erro ao atualizar plano: " + (err.message || "Tente novamente"));
+    }
   };
 
   // ── Create / Edit ──
