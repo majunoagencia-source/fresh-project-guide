@@ -24,11 +24,20 @@ const Pending = () => {
     }
   }, [loading, user, hasAccess, navigate]);
 
-  const title = blockReason === "missing_plan" ? "Assine para acessar" : "Acesso indisponível";
-  const description =
-    blockReason === "missing_plan"
-      ? "Você precisa assinar um plano para acessar a plataforma. Escolha o plano ideal para você!"
-      : "Seu acesso está temporariamente indisponível. Se isso estiver incorreto, fale com a administração.";
+  const isExpired = blockReason === "expired";
+  const isMissingPlan = blockReason === "missing_plan";
+
+  const title = isMissingPlan
+    ? "Assine para acessar"
+    : isExpired
+    ? "Assinatura expirada"
+    : "Acesso indisponível";
+
+  const description = isMissingPlan
+    ? "Você precisa assinar um plano para acessar a plataforma. Escolha o plano ideal para você!"
+    : isExpired
+    ? "Sua assinatura expirou. Renove seu plano para continuar acessando o conteúdo."
+    : "Seu acesso está temporariamente indisponível. Se isso estiver incorreto, fale com a administração.";
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
@@ -39,12 +48,12 @@ const Pending = () => {
         <h1 className="text-2xl font-bold text-foreground mb-2">{title}</h1>
         <p className="text-muted-foreground mb-8">{description}</p>
         <div className="flex flex-col gap-3">
-          {blockReason === "missing_plan" && (
+          {(isMissingPlan || isExpired) && (
             <Button onClick={() => navigate("/planos")} className="gap-2">
-              Ver Planos e Assinar
+              {isExpired ? "Renovar Assinatura" : "Ver Planos e Assinar"}
             </Button>
           )}
-          <Button variant={blockReason === "missing_plan" ? "outline" : "default"} onClick={signOut} className="gap-2">
+          <Button variant={(isMissingPlan || isExpired) ? "outline" : "default"} onClick={signOut} className="gap-2">
             <LogOut className="h-4 w-4" /> Sair
           </Button>
         </div>
