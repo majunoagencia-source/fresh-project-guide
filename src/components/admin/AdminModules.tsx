@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, ImageIcon, Upload } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, FileText, GripVertical, ImageIcon, Upload, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
@@ -14,6 +14,7 @@ import {
   arrayMove, SortableContext, useSortable, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { usePersistedForm } from "@/hooks/usePersistedForm";
 
 interface Module {
   id: string;
@@ -29,6 +30,8 @@ interface Props {
   onBack: () => void;
   onManageLessons: (moduleId: string) => void;
 }
+
+const MOD_FORM_DEFAULTS = { title: "", desc: "" };
 
 const SortableModuleRow = ({
   mod, onEdit, onDelete, onLessons, onUploadCover,
@@ -84,14 +87,13 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const coverFileRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
 
-  // Module form
   const [showModForm, setShowModForm] = useState(false);
   const [editingMod, setEditingMod] = useState<Module | null>(null);
-  const [modFormTitle, setModFormTitle] = useState("");
-  const [modFormDesc, setModFormDesc] = useState("");
   const [savingMod, setSavingMod] = useState(false);
   const modCoverFileRef = useRef<HTMLInputElement>(null);
   const [pendingModCoverId, setPendingModCoverId] = useState<string | null>(null);
+
+  const { values: modForm, setField, resetForm: resetModForm, hasDraft } = usePersistedForm("admin_module", MOD_FORM_DEFAULTS);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
@@ -146,20 +148,44 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
 
   useEffect(() => { fetchData(); }, [courseId]);
 
-  const openAddMod = () => { setEditingMod(null); setModFormTitle(""); setModFormDesc(""); setShowModForm(true); };
-  const openEditMod = (mod: Module) => { setEditingMod(mod); setModFormTitle(mod.title); setModFormDesc(mod.description || ""); setShowModForm(true); };
+  // Restore draft on mount
+  useEffect(() => {
+    if (hasDraft && !showModForm) {
+      setShowModForm(true);
+    }
+  }, []);
+
+  const openAddMod = () => {
+    setEditingMod(null);
+    resetModForm(MOD_FORM_DEFAULTS);
+    setShowModForm(true);
+  };
+
+  const openEditMod = (mod: Module) => {
+    setEditingMod(mod);
+    resetModForm({ title: mod.title, desc: mod.description || "" });
+    setShowModForm(true);
+  };
+
+  const handleCancelMod = () => {
+    resetModForm(MOD_FORM_DEFAULTS);
+    setShowModForm(false);
+  };
 
   const handleSaveMod = async () => {
-    if (!modFormTitle.trim() || !courseId) { toast.error("Título é obrigatório"); return; }
+    if (!modForm.title.trim() || !courseId) { toast.error("Título é obrigatório"); return; }
     setSavingMod(true);
     if (editingMod) {
-      await supabase.from("course_modules").update({ title: modFormTitle.trim(), description: modFormDesc.trim() || null } as any).eq("id", editingMod.id);
+      await supabase.from("course_modules").update({ title: modForm.title.trim(), description: modForm.desc.trim() || null } as any).eq("id", editingMod.id);
       toast.success("Módulo atualizado");
     } else {
-      await supabase.from("course_modules").insert({ title: modFormTitle.trim(), description: modFormDesc.trim() || null, course_id: courseId, sort_order: modules.length } as any);
+      await supabase.from("course_modules").insert({ title: modForm.title.trim(), description: modForm.desc.trim() || null, course_id: courseId, sort_order: modules.length } as any);
       toast.success("Módulo criado");
     }
-    setSavingMod(false); setShowModForm(false); fetchData();
+    setSavingMod(false);
+    resetModForm(MOD_FORM_DEFAULTS);
+    setShowModForm(false);
+    fetchData();
   };
 
   const handleDeleteMod = async (mod: Module) => {
@@ -266,21 +292,26 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
         </>
       )}
 
-      {/* Module Form Dialog */}
-      <Dialog open={showModForm} onOpenChange={setShowModForm}>
+      <Dialog open={showModForm} onOpenChange={(open) => { if (!open) handleCancelMod(); }}>
         <DialogContent className="bg-card border-border max-w-md">
           <DialogHeader><DialogTitle className="text-foreground">{editingMod ? "Editar Módulo" : "Criar Módulo"}</DialogTitle></DialogHeader>
+          {hasDraft && (
+            <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              Rascunho restaurado automaticamente
+            </div>
+          )}
           <div className="space-y-4">
             <div>
               <Label className="text-sm font-medium text-foreground">Título *</Label>
-              <Input value={modFormTitle} onChange={(e) => setModFormTitle(e.target.value)} className="bg-muted/30 border-border" />
+              <Input value={modForm.title} onChange={(e) => setField("title", e.target.value)} className="bg-muted/30 border-border" />
             </div>
             <div>
               <Label className="text-sm font-medium text-foreground">Descrição</Label>
-              <Textarea value={modFormDesc} onChange={(e) => setModFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" placeholder="Descrição do módulo (opcional)" />
+              <Textarea value={modForm.desc} onChange={(e) => setField("desc", e.target.value)} className="bg-muted/30 border-border min-h-[80px]" placeholder="Descrição do módulo (opcional)" />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setShowModForm(false)}>Cancelar</Button>
+              <Button variant="outline" className="flex-1" onClick={handleCancelMod}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSaveMod} disabled={savingMod}>{savingMod ? "Salvando..." : "Salvar"}</Button>
             </div>
           </div>

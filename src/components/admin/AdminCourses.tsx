@@ -5,25 +5,18 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon, AlertCircle } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  DragEndEvent,
+  DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
+  arrayMove, SortableContext, useSortable, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { usePersistedForm } from "@/hooks/usePersistedForm";
 
 interface Course {
   id: string;
@@ -39,16 +32,12 @@ interface Props {
   onManageModules: (courseId: string) => void;
 }
 
+const FORM_DEFAULTS = { title: "", desc: "", image: "", category: "" };
+
 const SortableCourseRow = ({
-  course,
-  onEdit,
-  onDelete,
-  onModules,
+  course, onEdit, onDelete, onModules,
 }: {
-  course: Course;
-  onEdit: () => void;
-  onDelete: () => void;
-  onModules: () => void;
+  course: Course; onEdit: () => void; onDelete: () => void; onModules: () => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: course.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -90,14 +79,11 @@ const AdminCourses = ({ onManageModules }: Props) => {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Course | null>(null);
-
-  const [formTitle, setFormTitle] = useState("");
-  const [formDesc, setFormDesc] = useState("");
-  const [formImage, setFormImage] = useState("");
-  const [formCategory, setFormCategory] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { values: form, setField, resetForm, hasDraft } = usePersistedForm("admin_course", FORM_DEFAULTS);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -108,7 +94,7 @@ const AdminCourses = ({ onManageModules }: Props) => {
     const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
     if (error) { toast.error("Erro ao enviar imagem"); setUploading(false); return; }
     const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
-    setFormImage(urlData.publicUrl);
+    setField("image", urlData.publicUrl);
     setUploading(false);
     toast.success("Imagem enviada!");
   };
@@ -123,33 +109,39 @@ const AdminCourses = ({ onManageModules }: Props) => {
 
   useEffect(() => { fetchCourses(); }, []);
 
+  // Restore draft on mount
+  useEffect(() => {
+    if (hasDraft && !showForm) {
+      setShowForm(true);
+    }
+  }, []);
+
   const openAdd = () => {
     setEditing(null);
-    setFormTitle("");
-    setFormDesc("");
-    setFormImage("");
-    setFormCategory("");
+    resetForm(FORM_DEFAULTS);
     setShowForm(true);
   };
 
   const openEdit = (course: Course) => {
     setEditing(course);
-    setFormTitle(course.title);
-    setFormDesc(course.description || "");
-    setFormImage(course.cover_image || "");
-    setFormCategory(course.category || "");
+    resetForm({ title: course.title, desc: course.description || "", image: course.cover_image || "", category: course.category || "" });
     setShowForm(true);
   };
 
+  const handleCancel = () => {
+    resetForm(FORM_DEFAULTS);
+    setShowForm(false);
+  };
+
   const handleSave = async () => {
-    if (!formTitle.trim()) { toast.error("Título é obrigatório"); return; }
+    if (!form.title.trim()) { toast.error("Título é obrigatório"); return; }
     setSaving(true);
 
     const payload = {
-      title: formTitle.trim(),
-      description: formDesc.trim() || null,
-      cover_image: formImage.trim() || null,
-      category: formCategory.trim() || null,
+      title: form.title.trim(),
+      description: form.desc.trim() || null,
+      cover_image: form.image.trim() || null,
+      category: form.category.trim() || null,
     };
 
     if (editing) {
@@ -162,6 +154,7 @@ const AdminCourses = ({ onManageModules }: Props) => {
     }
 
     setSaving(false);
+    resetForm(FORM_DEFAULTS);
     setShowForm(false);
     fetchCourses();
   };
@@ -175,16 +168,11 @@ const AdminCourses = ({ onManageModules }: Props) => {
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-
     const oldIndex = courses.findIndex((c) => c.id === active.id);
     const newIndex = courses.findIndex((c) => c.id === over.id);
     const reordered = arrayMove(courses, oldIndex, newIndex);
     setCourses(reordered);
-
-    // Persist new positions
-    await Promise.all(
-      reordered.map((c, i) => supabase.from("courses").update({ position: i }).eq("id", c.id))
-    );
+    await Promise.all(reordered.map((c, i) => supabase.from("courses").update({ position: i }).eq("id", c.id)));
     toast.success("Ordem atualizada");
   };
 
@@ -221,27 +209,32 @@ const AdminCourses = ({ onManageModules }: Props) => {
         </DndContext>
       )}
 
-      {/* Form Dialog */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
+      <Dialog open={showForm} onOpenChange={(open) => { if (!open) handleCancel(); }}>
         <DialogContent className="bg-card border-border max-w-md">
           <DialogHeader>
             <DialogTitle className="text-foreground">
               {editing ? "Editar Curso" : "Criar Curso"}
             </DialogTitle>
           </DialogHeader>
+          {hasDraft && (
+            <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              Rascunho restaurado automaticamente
+            </div>
+          )}
           <div className="space-y-4">
             <div>
               <Label>Título *</Label>
-              <Input value={formTitle} onChange={(e) => setFormTitle(e.target.value)} className="bg-muted/30 border-border" />
+              <Input value={form.title} onChange={(e) => setField("title", e.target.value)} className="bg-muted/30 border-border" />
             </div>
             <div>
               <Label>Descrição</Label>
-              <Textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" />
+              <Textarea value={form.desc} onChange={(e) => setField("desc", e.target.value)} className="bg-muted/30 border-border min-h-[80px]" />
             </div>
             <div>
               <Label>Imagem de Capa</Label>
-              {formImage && (
-                <img src={formImage} alt="Capa" className="w-full max-w-[200px] rounded-lg object-cover aspect-video mb-2" />
+              {form.image && (
+                <img src={form.image} alt="Capa" className="w-full max-w-[200px] rounded-lg object-cover aspect-video mb-2" />
               )}
               <input type="file" accept="image/*" ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
               <div className="flex gap-2">
@@ -249,14 +242,14 @@ const AdminCourses = ({ onManageModules }: Props) => {
                   <Upload className="h-3 w-3" /> {uploading ? "Enviando..." : "Enviar Imagem"}
                 </Button>
               </div>
-              <Input value={formImage} onChange={(e) => setFormImage(e.target.value)} placeholder="Ou cole a URL aqui" className="bg-muted/30 border-border mt-2 text-xs" />
+              <Input value={form.image} onChange={(e) => setField("image", e.target.value)} placeholder="Ou cole a URL aqui" className="bg-muted/30 border-border mt-2 text-xs" />
             </div>
             <div>
               <Label>Categoria</Label>
-              <Input value={formCategory} onChange={(e) => setFormCategory(e.target.value)} className="bg-muted/30 border-border" />
+              <Input value={form.category} onChange={(e) => setField("category", e.target.value)} className="bg-muted/30 border-border" />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setShowForm(false)}>Cancelar</Button>
+              <Button variant="outline" className="flex-1" onClick={handleCancel}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSave} disabled={saving}>
                 {saving ? "Salvando..." : "Salvar"}
               </Button>

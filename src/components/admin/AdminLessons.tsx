@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, ArrowLeft, GripVertical, Download, Video, Upload, ImageIcon } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, GripVertical, Download, Video, Upload, ImageIcon, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent,
@@ -14,6 +14,7 @@ import {
   arrayMove, SortableContext, useSortable, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { usePersistedForm } from "@/hooks/usePersistedForm";
 
 interface Lesson {
   id: string;
@@ -42,6 +43,10 @@ interface Props {
   courseId: string | null;
   onBack: () => void;
 }
+
+const LESSON_FORM_DEFAULTS = {
+  title: "", desc: "", video: "", video2: "", video3: "", provider: "youtube", duration: "",
+};
 
 const SortableLessonRow = ({
   lesson, onEdit, onDelete, onMaterials, onUploadCover,
@@ -95,23 +100,15 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
   const [moduleTitle, setModuleTitle] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Lesson form
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Lesson | null>(null);
-  const [formTitle, setFormTitle] = useState("");
-  const [formDesc, setFormDesc] = useState("");
-  const [formVideo, setFormVideo] = useState("");
-  const [formVideo2, setFormVideo2] = useState("");
-  const [formVideo3, setFormVideo3] = useState("");
-  const [formProvider, setFormProvider] = useState("youtube");
-  const [formDuration, setFormDuration] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Cover upload
+  const { values: form, setField, resetForm, hasDraft } = usePersistedForm("admin_lesson", LESSON_FORM_DEFAULTS);
+
   const lessonCoverFileRef = useRef<HTMLInputElement>(null);
   const [pendingCoverLessonId, setPendingCoverLessonId] = useState<string | null>(null);
 
-  // Materials
   const [showMaterials, setShowMaterials] = useState(false);
   const [materialsLessonId, setMaterialsLessonId] = useState<string | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -134,25 +131,50 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
 
   useEffect(() => { fetchData(); }, [moduleId, courseId]);
 
+  // Restore draft on mount
+  useEffect(() => {
+    if (hasDraft && !showForm) {
+      setShowForm(true);
+    }
+  }, []);
+
   const openAdd = () => {
-    setEditing(null); setFormTitle(""); setFormDesc(""); setFormVideo(""); setFormVideo2(""); setFormVideo3(""); setFormProvider("youtube"); setFormDuration(""); setShowForm(true);
+    setEditing(null);
+    resetForm(LESSON_FORM_DEFAULTS);
+    setShowForm(true);
   };
+
   const openEdit = (lesson: Lesson) => {
-    setEditing(lesson); setFormTitle(lesson.title); setFormDesc(lesson.description || ""); setFormVideo(lesson.video_url); setFormVideo2(lesson.video_url_2 || ""); setFormVideo3(lesson.video_url_3 || ""); setFormProvider(lesson.video_provider); setFormDuration(lesson.duration_minutes?.toString() || ""); setShowForm(true);
+    setEditing(lesson);
+    resetForm({
+      title: lesson.title,
+      desc: lesson.description || "",
+      video: lesson.video_url,
+      video2: lesson.video_url_2 || "",
+      video3: lesson.video_url_3 || "",
+      provider: lesson.video_provider,
+      duration: lesson.duration_minutes?.toString() || "",
+    });
+    setShowForm(true);
+  };
+
+  const handleCancel = () => {
+    resetForm(LESSON_FORM_DEFAULTS);
+    setShowForm(false);
   };
 
   const handleSave = async () => {
-    if (!formTitle.trim() || !courseId || !moduleId) { toast.error("Título é obrigatório"); return; }
+    if (!form.title.trim() || !courseId || !moduleId) { toast.error("Título é obrigatório"); return; }
     setSaving(true);
 
     const payload = {
-      title: formTitle.trim(),
-      description: formDesc.trim() || null,
-      video_url: formVideo.trim(),
-      video_url_2: formVideo2.trim(),
-      video_url_3: formVideo3.trim(),
-      video_provider: formProvider,
-      duration_minutes: formDuration ? parseInt(formDuration) : null,
+      title: form.title.trim(),
+      description: form.desc.trim() || null,
+      video_url: form.video.trim(),
+      video_url_2: form.video2.trim(),
+      video_url_3: form.video3.trim(),
+      video_provider: form.provider,
+      duration_minutes: form.duration ? parseInt(form.duration) : null,
       module_id: moduleId,
       course_id: courseId,
     };
@@ -165,7 +187,10 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
       toast.success("Aula criada");
     }
 
-    setSaving(false); setShowForm(false); fetchData();
+    setSaving(false);
+    resetForm(LESSON_FORM_DEFAULTS);
+    setShowForm(false);
+    fetchData();
   };
 
   const handleDelete = async (lesson: Lesson) => {
@@ -186,7 +211,6 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
     toast.success("Ordem atualizada");
   };
 
-  // Cover upload
   const handleLessonCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !pendingCoverLessonId) return;
@@ -206,7 +230,6 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
     setTimeout(() => lessonCoverFileRef.current?.click(), 100);
   };
 
-  // Materials
   const openMaterials = async (lessonId: string) => {
     setMaterialsLessonId(lessonId);
     const { data } = await supabase.from("lesson_materials").select("id, file_name, file_url, lesson_id").eq("lesson_id", lessonId);
@@ -292,26 +315,32 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
       )}
 
       {/* Lesson Form */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
+      <Dialog open={showForm} onOpenChange={(open) => { if (!open) handleCancel(); }}>
         <DialogContent className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="text-foreground">{editing ? "Editar Aula" : "Criar Aula"}</DialogTitle></DialogHeader>
+          {hasDraft && (
+            <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              Rascunho restaurado automaticamente
+            </div>
+          )}
           <div className="space-y-4">
-            <div><Label>Título *</Label><Input value={formTitle} onChange={(e) => setFormTitle(e.target.value)} className="bg-muted/30 border-border" /></div>
-            <div><Label>Descrição</Label><Textarea value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="bg-muted/30 border-border min-h-[80px]" placeholder="Descrição da aula" /></div>
-            <div><Label>URL do Vídeo 1</Label><Input value={formVideo} onChange={(e) => setFormVideo(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
-            <div><Label>URL do Vídeo 2 (opcional)</Label><Input value={formVideo2} onChange={(e) => setFormVideo2(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
-            <div><Label>URL do Vídeo 3 (opcional)</Label><Input value={formVideo3} onChange={(e) => setFormVideo3(e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>Título *</Label><Input value={form.title} onChange={(e) => setField("title", e.target.value)} className="bg-muted/30 border-border" /></div>
+            <div><Label>Descrição</Label><Textarea value={form.desc} onChange={(e) => setField("desc", e.target.value)} className="bg-muted/30 border-border min-h-[80px]" placeholder="Descrição da aula" /></div>
+            <div><Label>URL do Vídeo 1</Label><Input value={form.video} onChange={(e) => setField("video", e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 2 (opcional)</Label><Input value={form.video2} onChange={(e) => setField("video2", e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
+            <div><Label>URL do Vídeo 3 (opcional)</Label><Input value={form.video3} onChange={(e) => setField("video3", e.target.value)} placeholder="https://youtube.com/watch?v=..." className="bg-muted/30 border-border" /></div>
             <div>
               <Label>Provedor</Label>
-              <select value={formProvider} onChange={(e) => setFormProvider(e.target.value)} className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-sm text-foreground">
+              <select value={form.provider} onChange={(e) => setField("provider", e.target.value)} className="w-full h-10 rounded-md border border-border bg-muted/30 px-3 text-sm text-foreground">
                 <option value="youtube">YouTube</option>
                 <option value="vimeo">Vimeo</option>
                 <option value="other">Outro</option>
               </select>
             </div>
-            <div><Label>Duração (minutos)</Label><Input value={formDuration} onChange={(e) => setFormDuration(e.target.value)} type="number" className="bg-muted/30 border-border" /></div>
+            <div><Label>Duração (minutos)</Label><Input value={form.duration} onChange={(e) => setField("duration", e.target.value)} type="number" className="bg-muted/30 border-border" /></div>
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setShowForm(false)}>Cancelar</Button>
+              <Button variant="outline" className="flex-1" onClick={handleCancel}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSave} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
             </div>
           </div>
