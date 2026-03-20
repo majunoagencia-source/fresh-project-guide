@@ -53,7 +53,7 @@ const Pending = () => {
               {isExpired ? "Renovar Assinatura" : "Ver Planos e Assinar"}
             </Button>
           )}
-          <Button variant={blockReason === "missing_plan" ? "outline" : "default"} onClick={signOut} className="gap-2">
+          <Button variant={(isMissingPlan || isExpired) ? "outline" : "default"} onClick={signOut} className="gap-2">
             <LogOut className="h-4 w-4" /> Sair
           </Button>
         </div>
