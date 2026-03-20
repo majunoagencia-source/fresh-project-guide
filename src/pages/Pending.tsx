@@ -24,11 +24,20 @@ const Pending = () => {
     }
   }, [loading, user, hasAccess, navigate]);
 
-  const title = blockReason === "missing_plan" ? "Assine para acessar" : "Acesso indisponível";
-  const description =
-    blockReason === "missing_plan"
-      ? "Você precisa assinar um plano para acessar a plataforma. Escolha o plano ideal para você!"
-      : "Seu acesso está temporariamente indisponível. Se isso estiver incorreto, fale com a administração.";
+  const isExpired = blockReason === "expired";
+  const isMissingPlan = blockReason === "missing_plan";
+
+  const title = isMissingPlan
+    ? "Assine para acessar"
+    : isExpired
+    ? "Assinatura expirada"
+    : "Acesso indisponível";
+
+  const description = isMissingPlan
+    ? "Você precisa assinar um plano para acessar a plataforma. Escolha o plano ideal para você!"
+    : isExpired
+    ? "Sua assinatura expirou. Renove seu plano para continuar acessando o conteúdo."
+    : "Seu acesso está temporariamente indisponível. Se isso estiver incorreto, fale com a administração.";
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
