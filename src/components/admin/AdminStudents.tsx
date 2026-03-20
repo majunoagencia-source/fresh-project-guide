@@ -273,16 +273,29 @@ const AdminStudents = () => {
     setShowForm(true);
   };
 
-  const openEditForm = (student: Student) => {
-    setEditingStudent(student);
-    setFormName(student.name);
-    setFormEmail(student.email || "");
-    setFormPhone(student.phone || "");
+  const openEditForm = async (student: Student) => {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+      .eq("id", student.id)
+      .single();
+
+    if (error || !data) {
+      toast.error("Erro ao carregar dados atualizados do aluno");
+      return;
+    }
+
+    const latestStudent = data as Student;
+
+    setEditingStudent(latestStudent);
+    setFormName(latestStudent.name);
+    setFormEmail(latestStudent.email || "");
+    setFormPhone(latestStudent.phone || "");
     setFormPassword("");
-    setFormPlanType(["mensal", "semestral", "anual"].includes(student.plan_type) ? student.plan_type : "mensal");
-    setFormPlanExpires(student.plan_expires_at ? student.plan_expires_at.split("T")[0] : "");
-    setFormStatus(student.status);
-    setFormEnrollCourses(courseEnrollments[student.id] || []);
+    setFormPlanType(["mensal", "semestral", "anual"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "mensal");
+    setFormPlanExpires(latestStudent.plan_expires_at ? latestStudent.plan_expires_at.split("T")[0] : "");
+    setFormStatus(latestStudent.status);
+    setFormEnrollCourses(courseEnrollments[latestStudent.id] || []);
     setShowForm(true);
   };
 
