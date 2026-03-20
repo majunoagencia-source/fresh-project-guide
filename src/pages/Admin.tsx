@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   LayoutDashboard,
@@ -26,6 +26,29 @@ import AdminCoupons from "@/components/admin/AdminCoupons";
 
 type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "settings";
 
+const ADMIN_NAV_KEY = "admin_nav_state";
+
+interface AdminNavState {
+  view: AdminView;
+  courseId: string | null;
+  moduleId: string | null;
+}
+
+function getPersistedNav(): AdminNavState {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_NAV_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.view === "string") return parsed as AdminNavState;
+    }
+  } catch { /* ignore */ }
+  return { view: "dashboard", courseId: null, moduleId: null };
+}
+
+function persistNav(state: AdminNavState) {
+  try { sessionStorage.setItem(ADMIN_NAV_KEY, JSON.stringify(state)); } catch { /* ignore */ }
+}
+
 const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView }[] = [
   { icon: LayoutDashboard, label: "Dashboard", view: "dashboard" },
   { icon: Users, label: "Alunos", view: "students" },
@@ -39,12 +62,39 @@ const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView 
 
 const Admin = () => {
   const { isAdmin } = useAuth();
-  const [currentView, setCurrentView] = useState<AdminView>("dashboard");
+
+  const [navState, setNavState] = useState<AdminNavState>(getPersistedNav);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  // Context for drill-down navigation
-  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  // Persist nav state on every change
+  useEffect(() => { persistNav(navState); }, [navState]);
+
+  // Also persist on visibilitychange (iOS kills PWA tabs)
+  useEffect(() => {
+    const handle = () => {
+      if (document.visibilityState === "hidden") {
+        persistNav(navState);
+      }
+    };
+    document.addEventListener("visibilitychange", handle);
+    return () => document.removeEventListener("visibilitychange", handle);
+  }, [navState]);
+
+  const currentView = navState.view;
+  const selectedCourseId = navState.courseId;
+  const selectedModuleId = navState.moduleId;
+
+  const setCurrentView = useCallback((view: AdminView) => {
+    setNavState(prev => ({ ...prev, view }));
+  }, []);
+
+  const setSelectedCourseId = useCallback((id: string | null) => {
+    setNavState(prev => ({ ...prev, courseId: id }));
+  }, []);
+
+  const setSelectedModuleId = useCallback((id: string | null) => {
+    setNavState(prev => ({ ...prev, moduleId: id }));
+  }, []);
 
   if (!isAdmin) {
     return (
