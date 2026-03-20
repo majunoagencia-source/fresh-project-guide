@@ -193,12 +193,23 @@ const AdminStudents = () => {
 
   // ── Individual actions ──
   const updateStatus = async (userId: string, status: string) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ status, active: status === "aprovado" })
-      .eq("id", userId);
-    if (error) toast.error("Erro ao atualizar status");
-    else { toast.success(`Aluno ${status}`); fetchStudents(); }
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: {
+          action: "update_user",
+          userId,
+          updates: { status, active: status === "aprovado" },
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success(`Aluno ${status}`);
+      await fetchStudents();
+    } catch (err: any) {
+      toast.error("Erro ao atualizar status: " + (err.message || "Tente novamente"));
+    }
   };
 
   const handleResetPassword = async (student: Student) => {
