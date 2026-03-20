@@ -5,8 +5,9 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CreditCard, Mail, Calendar, Clock, BadgeCheck, AlertCircle } from "lucide-react";
+import { CreditCard, Mail, Calendar, Clock, BadgeCheck, AlertCircle, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const planLabels: Record<string, string> = {
   free: "Gratuito",
@@ -16,30 +17,32 @@ const planLabels: Record<string, string> = {
 };
 
 const Subscription = () => {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const [subData, setSubData] = useState<any>(null);
-  const [subLoading, setSubLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    const fetchSubscription = async () => {
-      try {
-        const { data, error } = await supabase.functions.invoke("check-subscription");
-        if (error) throw error;
-        setSubData(data);
-      } catch (err: any) {
-        console.error("Erro ao buscar assinatura:", err);
-        setError("Não foi possível carregar os dados da assinatura.");
-      } finally {
-        setSubLoading(false);
-      }
-    };
-    if (user) fetchSubscription();
-    else setSubLoading(false);
-  }, [user]);
+  // Source of truth: profile table (via AuthContext)
+  const planType = profile?.plan_type || "free";
+  const isFreePlan = planType === "free";
+  const isActive = profile?.status === "aprovado" && profile?.active !== false;
 
-  if (loading || subLoading) {
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      // Call check-subscription to sync with MP (only upgrades, never downgrades)
+      await supabase.functions.invoke("check-subscription");
+      // Then refresh profile from DB to show latest
+      await refreshProfile();
+      toast.success("Dados atualizados!");
+    } catch (err) {
+      console.error("Erro ao atualizar:", err);
+      toast.error("Não foi possível atualizar os dados.");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  if (loading) {
     return (
       <SidebarProvider>
         <div className="min-h-screen flex w-full bg-background">
@@ -52,10 +55,6 @@ const Subscription = () => {
     );
   }
 
-  const hasSubscription = subData?.subscribed;
-  const planType = subData?.plan_type || profile?.plan_type || "free";
-  const isFreePlan = planType === "free";
-
   const formatDate = (d: string | null | undefined) =>
     d ? new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }) : "—";
 
@@ -64,18 +63,21 @@ const Subscription = () => {
       <div className="min-h-screen flex w-full bg-background">
         <AppSidebar />
         <main className="flex-1 p-4 md:p-8 pb-24 lg:pb-8">
-          <h1 className="text-2xl font-bold text-foreground mb-6">Minha Assinatura</h1>
+          <div className="flex items-center justify-between mb-6">
+            <h1 className="text-2xl font-bold text-foreground">Minha Assinatura</h1>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="gap-2 text-xs"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+              Atualizar
+            </Button>
+          </div>
 
-          {error && (
-            <Card className="max-w-lg mb-4 border-destructive/30">
-              <CardContent className="flex items-center gap-3 p-4">
-                <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
-                <p className="text-sm text-destructive">{error}</p>
-              </CardContent>
-            </Card>
-          )}
-
-          {!hasSubscription && isFreePlan ? (
+          {!isActive && isFreePlan ? (
             <Card className="max-w-lg">
               <CardContent className="p-6 text-center space-y-4">
                 <CreditCard className="h-12 w-12 text-muted-foreground mx-auto" />
@@ -99,14 +101,9 @@ const Subscription = () => {
                 <InfoRow
                   icon={BadgeCheck}
                   label="Status"
-                  value={hasSubscription ? "Ativa" : "Inativa"}
+                  value={isActive ? "Ativa" : profile?.status === "bloqueado" ? "Bloqueada" : "Inativa"}
                 />
                 <InfoRow icon={Mail} label="E-mail do assinante" value={user?.email || "—"} />
-                <InfoRow
-                  icon={Calendar}
-                  label="Próxima cobrança"
-                  value={formatDate(subData?.subscription_end)}
-                />
                 <InfoRow
                   icon={Calendar}
                   label="Validade do plano"
