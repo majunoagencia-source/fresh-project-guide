@@ -29,6 +29,7 @@ interface Student {
   email: string | null;
   phone: string | null;
   status: string;
+  active: boolean;
   plan_type: string;
   plan_expires_at: string | null;
   created_at: string;
@@ -112,11 +113,18 @@ const AdminStudents = () => {
   const [confirmResetPassword, setConfirmResetPassword] = useState<Student | null>(null);
 
   const fetchStudents = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
-      .select("id, name, email, phone, status, plan_type, plan_expires_at, created_at")
+      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
       .order("created_at", { ascending: false });
-    setStudents((data as Student[]) || []);
+
+    if (error) {
+      toast.error("Erro ao carregar alunos");
+      setStudents([]);
+    } else {
+      setStudents((data as Student[]) || []);
+    }
+
     setLoading(false);
   };
 
@@ -185,12 +193,23 @@ const AdminStudents = () => {
 
   // ── Individual actions ──
   const updateStatus = async (userId: string, status: string) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ status, active: status === "aprovado" })
-      .eq("id", userId);
-    if (error) toast.error("Erro ao atualizar status");
-    else { toast.success(`Aluno ${status}`); fetchStudents(); }
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: {
+          action: "update_user",
+          userId,
+          updates: { status, active: status === "aprovado" },
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success(`Aluno ${status}`);
+      await fetchStudents();
+    } catch (err: any) {
+      toast.error("Erro ao atualizar status: " + (err.message || "Tente novamente"));
+    }
   };
 
   const handleResetPassword = async (student: Student) => {
@@ -225,12 +244,24 @@ const AdminStudents = () => {
 
   const updatePlan = async (student: Student, planType: string) => {
     const expiresAt = calcExpiration(planType);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ plan_type: planType, plan_expires_at: expiresAt })
-      .eq("id", student.id);
-    if (error) toast.error("Erro ao atualizar plano");
-    else { toast.success(`Plano → ${planLabels[planType]}`); fetchStudents(); }
+
+    try {
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: {
+          action: "update_user",
+          userId: student.id,
+          updates: { plan_type: planType, plan_expires_at: expiresAt },
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success(`Plano → ${planLabels[planType]}`);
+      await fetchStudents();
+    } catch (err: any) {
+      toast.error("Erro ao atualizar plano: " + (err.message || "Tente novamente"));
+    }
   };
 
   // ── Create / Edit ──
@@ -242,80 +273,103 @@ const AdminStudents = () => {
     setShowForm(true);
   };
 
-  const openEditForm = (student: Student) => {
-    setEditingStudent(student);
-    setFormName(student.name);
-    setFormEmail(student.email || "");
-    setFormPhone(student.phone || "");
+  const openEditForm = async (student: Student) => {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+      .eq("id", student.id)
+      .single();
+
+    if (error || !data) {
+      toast.error("Erro ao carregar dados atualizados do aluno");
+      return;
+    }
+
+    const latestStudent = data as Student;
+
+    setEditingStudent(latestStudent);
+    setFormName(latestStudent.name);
+    setFormEmail(latestStudent.email || "");
+    setFormPhone(latestStudent.phone || "");
     setFormPassword("");
-    setFormPlanType(["mensal", "semestral", "anual"].includes(student.plan_type) ? student.plan_type : "mensal");
-    setFormPlanExpires(student.plan_expires_at ? student.plan_expires_at.split("T")[0] : "");
-    setFormStatus(student.status);
-    setFormEnrollCourses(courseEnrollments[student.id] || []);
+    setFormPlanType(["mensal", "semestral", "anual"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "mensal");
+    setFormPlanExpires(latestStudent.plan_expires_at ? latestStudent.plan_expires_at.split("T")[0] : "");
+    setFormStatus(latestStudent.status);
+    setFormEnrollCourses(courseEnrollments[latestStudent.id] || []);
     setShowForm(true);
   };
 
   const handleSaveStudent = async () => {
-    if (!formName.trim()) { toast.error("Nome é obrigatório"); return; }
+    if (!formName.trim()) {
+      toast.error("Nome é obrigatório");
+      return;
+    }
+
     setSaving(true);
 
-    if (editingStudent) {
-      const updates: Record<string, any> = {
-        name: formName.trim(),
-        plan_type: formPlanType,
-        plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : calcExpiration(formPlanType),
-        status: formStatus,
-        active: formStatus === "aprovado",
-      };
-      if (formPhone) updates.phone = formPhone.trim();
-      if (formEmail) updates.email = formEmail.trim();
+    try {
+      if (editingStudent) {
+        const updates: Record<string, any> = {
+          name: formName.trim(),
+          phone: formPhone.trim() || null,
+          plan_type: formPlanType,
+          plan_expires_at: formPlanExpires ? new Date(formPlanExpires).toISOString() : calcExpiration(formPlanType),
+          status: formStatus,
+          active: formStatus === "aprovado",
+        };
 
-      const { error } = await supabase.from("profiles").update(updates).eq("id", editingStudent.id);
-      if (error) {
-        toast.error("Erro ao atualizar aluno");
-      } else {
-        // Update enrollments
+        const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+          body: {
+            action: "update_user",
+            userId: editingStudent.id,
+            updates,
+          },
+        });
+
+        if (error) throw error;
+        if (data?.error) throw new Error(data.error);
+
         await supabase.from("enrollments").delete().eq("user_id", editingStudent.id);
         if (formEnrollCourses.length > 0) {
           await supabase.from("enrollments").insert(
             formEnrollCourses.map((cid) => ({ user_id: editingStudent.id, course_id: cid }))
           );
         }
+
         toast.success("Aluno atualizado");
-        fetchStudents();
-        fetchAllEnrollments();
-      }
-    } else {
-      // Create new user via edge function
-      if (!formEmail.trim() || !formPassword.trim()) {
-        toast.error("Email e senha são obrigatórios para criar aluno");
-        setSaving(false);
+        await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+        setShowForm(false);
         return;
       }
-      try {
-        const { data, error } = await supabase.functions.invoke("admin-manage-user", {
-          body: {
-            action: "create_user",
-            email: formEmail.trim(),
-            password: formPassword,
-            name: formName.trim(),
-            planType: formPlanType,
-            status: formStatus,
-            enrollCourseIds: formEnrollCourses,
-          },
-        });
-        if (error) throw error;
-        if (data?.error) throw new Error(data.error);
-        toast.success("Aluno criado com sucesso!");
-        fetchStudents();
-        fetchAllEnrollments();
-      } catch (err: any) {
-        toast.error("Erro ao criar: " + (err.message || "Tente novamente"));
-      }
-    }
 
-    setSaving(false);
-    setShowForm(false);
+      if (!formEmail.trim() || !formPassword.trim()) {
+        toast.error("Email e senha são obrigatórios para criar aluno");
+        return;
+      }
+
+      const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+        body: {
+          action: "create_user",
+          email: formEmail.trim(),
+          password: formPassword,
+          name: formName.trim(),
+          planType: formPlanType,
+          status: formStatus,
+          enrollCourseIds: formEnrollCourses,
+        },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success("Aluno criado com sucesso!");
+      await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+      setShowForm(false);
+    } catch (err: any) {
+      toast.error("Erro ao salvar: " + (err.message || "Tente novamente"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ── Enrollment dialog ──
@@ -489,18 +543,45 @@ const AdminStudents = () => {
     } else {
       const emails = lines.map((l) => l.split(/[,;\t]/)[0].trim().toLowerCase());
       const expiresAt = calcExpiration(bulkPlanType);
-      let updated = 0, notFound = 0;
 
-      for (const email of emails) {
-        const { data } = await supabase
+      try {
+        const { data: matchingProfiles, error: lookupError } = await supabase
           .from("profiles")
-          .update({ plan_type: bulkPlanType, plan_expires_at: expiresAt, status: "aprovado", active: true })
-          .eq("email", email)
-          .select("id");
-        if (data && data.length > 0) updated++;
-        else notFound++;
+          .select("id, email")
+          .in("email", emails);
+
+        if (lookupError) throw lookupError;
+
+        const userIds = (matchingProfiles || []).map((profile) => profile.id);
+        const foundEmails = new Set(
+          (matchingProfiles || [])
+            .map((profile) => profile.email?.toLowerCase())
+            .filter((email): email is string => Boolean(email))
+        );
+
+        if (userIds.length > 0) {
+          const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+            body: {
+              action: "bulk_update",
+              userIds,
+              updates: {
+                plan_type: bulkPlanType,
+                plan_expires_at: expiresAt,
+                status: "aprovado",
+                active: true,
+              },
+            },
+          });
+
+          if (error) throw error;
+          if (data?.error) throw new Error(data.error);
+        }
+
+        const notFound = emails.filter((email) => !foundEmails.has(email)).length;
+        toast.success(`${userIds.length} atualizada(s).${notFound > 0 ? ` ${notFound} não encontrada(s).` : ""}`);
+      } catch (err: any) {
+        toast.error("Erro na atualização em lote: " + (err.message || "Tente novamente"));
       }
-      toast.success(`${updated} atualizada(s).${notFound > 0 ? ` ${notFound} não encontrada(s).` : ""}`);
     }
 
     setBulkProcessing(false);

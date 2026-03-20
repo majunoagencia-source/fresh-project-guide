@@ -6,6 +6,20 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const MANUAL_SUBSCRIPTION_SOURCE = "admin_manual";
+
+const buildManualProfileUpdates = (updates: Record<string, unknown>) => {
+  const normalizedUpdates = { ...updates };
+  const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some((field) => field in normalizedUpdates);
+
+  if (touchesSubscription) {
+    normalizedUpdates.subscription_override = true;
+    normalizedUpdates.subscription_source = MANUAL_SUBSCRIPTION_SOURCE;
+  }
+
+  return normalizedUpdates;
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -23,7 +37,6 @@ serve(async (req) => {
   );
 
   try {
-    // Verify caller is admin
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) throw new Error("No authorization header");
     const token = authHeader.replace("Bearer ", "");
@@ -57,7 +70,15 @@ serve(async (req) => {
           return now.toISOString();
         };
 
-        // Try to create user; handle "already exists" gracefully
+        const profilePayload = buildManualProfileUpdates({
+          email: normalizedEmail,
+          name: resolvedName,
+          plan_type: resolvedPlanType,
+          plan_expires_at: calcExp(resolvedPlanType),
+          status: resolvedStatus,
+          active: resolvedStatus === "aprovado",
+        });
+
         const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
           email: normalizedEmail,
           password,
@@ -66,28 +87,26 @@ serve(async (req) => {
         });
 
         if (createError) {
-          // If user already exists, find and update them instead
           if (createError.message?.includes("already been registered")) {
-            const { data: { users } } = await supabaseAdmin.auth.admin.listUsers();
-            const existingUser = users?.find(u => u.email?.toLowerCase() === normalizedEmail);
+            const {
+              data: { users },
+            } = await supabaseAdmin.auth.admin.listUsers();
+            const existingUser = users?.find((u) => u.email?.toLowerCase() === normalizedEmail);
             if (!existingUser) throw new Error("Usuário existe no auth mas não foi encontrado");
 
-            // Update password and profile
             await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
               password,
               email_confirm: true,
               user_metadata: { name: resolvedName },
             });
 
-            const { error: profileError } = await supabaseAdmin.from("profiles").upsert({
-              id: existingUser.id,
-              email: normalizedEmail,
-              name: resolvedName,
-              plan_type: resolvedPlanType,
-              plan_expires_at: calcExp(resolvedPlanType),
-              status: resolvedStatus,
-              active: resolvedStatus === "aprovado",
-            }, { onConflict: "id" });
+            const { error: profileError } = await supabaseAdmin.from("profiles").upsert(
+              {
+                id: existingUser.id,
+                ...profilePayload,
+              },
+              { onConflict: "id" }
+            );
             if (profileError) throw new Error(profileError.message);
 
             if (enrollCourseIds?.length > 0) {
@@ -106,15 +125,13 @@ serve(async (req) => {
           throw new Error(createError.message);
         }
 
-        const { error: profileError } = await supabaseAdmin.from("profiles").upsert({
-          id: newUser.user!.id,
-          email: normalizedEmail,
-          name: resolvedName,
-          plan_type: resolvedPlanType,
-          plan_expires_at: calcExp(resolvedPlanType),
-          status: resolvedStatus,
-          active: resolvedStatus === "aprovado",
-        }, { onConflict: "id" });
+        const { error: profileError } = await supabaseAdmin.from("profiles").upsert(
+          {
+            id: newUser.user!.id,
+            ...profilePayload,
+          },
+          { onConflict: "id" }
+        );
 
         if (profileError) throw new Error(profileError.message);
 
@@ -132,16 +149,34 @@ serve(async (req) => {
         });
       }
 
+      case "update_user": {
+        const { userId, updates } = params;
+        if (!userId || !updates) throw new Error("userId and updates required");
+
+        const normalizedUpdates = buildManualProfileUpdates(updates);
+        const { data: profile, error } = await supabaseAdmin
+          .from("profiles")
+          .update(normalizedUpdates)
+          .eq("id", userId)
+          .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+          .single();
+
+        if (error) throw new Error(error.message);
+
+        return new Response(JSON.stringify({ success: true, profile }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       case "reset_password": {
         const { email } = params;
         if (!email) throw new Error("Email required");
 
         const siteUrl = "https://criartecomproposito.com.br";
 
-        const { error } = await supabaseAdmin.auth.resetPasswordForEmail(
-          email.trim().toLowerCase(),
-          { redirectTo: `${siteUrl}/reset-password` }
-        );
+        const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+          redirectTo: `${siteUrl}/reset-password`,
+        });
         if (error) throw new Error(error.message);
 
         return new Response(JSON.stringify({ success: true }), {
@@ -173,9 +208,10 @@ serve(async (req) => {
         const { userIds, updates } = params;
         if (!userIds?.length || !updates) throw new Error("userIds and updates required");
 
+        const normalizedUpdates = buildManualProfileUpdates(updates);
         const results = { updated: 0, errors: [] as string[] };
         for (const uid of userIds) {
-          const { error } = await supabaseAdmin.from("profiles").update(updates).eq("id", uid);
+          const { error } = await supabaseAdmin.from("profiles").update(normalizedUpdates).eq("id", uid);
           if (error) results.errors.push(`${uid}: ${error.message}`);
           else results.updated++;
         }
@@ -192,12 +228,12 @@ serve(async (req) => {
         const results = { success: 0, errors: [] as string[] };
         for (const uid of userIds) {
           if (remove) {
-            const { error } = await supabaseAdmin.from("enrollments")
-              .delete().eq("user_id", uid).eq("course_id", courseId);
+            const { error } = await supabaseAdmin.from("enrollments").delete().eq("user_id", uid).eq("course_id", courseId);
             if (error) results.errors.push(`${uid}: ${error.message}`);
             else results.success++;
           } else {
-            const { error } = await supabaseAdmin.from("enrollments")
+            const { error } = await supabaseAdmin
+              .from("enrollments")
               .upsert({ user_id: uid, course_id: courseId }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
             if (error) results.errors.push(`${uid}: ${error.message}`);
             else results.success++;

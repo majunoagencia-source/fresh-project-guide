@@ -6,18 +6,26 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const logStep = (step: string, details?: any) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
+const PROVIDER_SOURCE = "mercado_pago";
+
+const logStep = (step: string, details?: unknown) => {
+  const detailsStr = details ? ` - ${JSON.stringify(details)}` : "";
   console.log(`[MP-WEBHOOK] ${step}${detailsStr}`);
 };
 
-// Plan hierarchy for upgrade detection
 const PLAN_RANK: Record<string, number> = {
   free: 0,
   mensal: 1,
   semestral: 2,
   anual: 3,
 };
+
+const buildProviderState = (planType: string | null, subscriptionEnd: string | null, subscriptionStatus: string) => ({
+  provider_plan_type: planType,
+  provider_plan_expires_at: subscriptionEnd,
+  provider_subscription_status: subscriptionStatus,
+  provider_synced_at: new Date().toISOString(),
+});
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -43,20 +51,19 @@ serve(async (req) => {
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
     if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
 
-    // Validate webhook signature if secret is configured
     const webhookSecret = Deno.env.get("MP_WEBHOOK_SECRET");
     logStep("Webhook secret configured", { hasSecret: !!webhookSecret, secretLength: webhookSecret?.length || 0 });
 
     if (webhookSecret) {
       const xSignature = req.headers.get("x-signature");
       const xRequestId = req.headers.get("x-request-id");
-      
+
       if (xSignature && xRequestId) {
-        logStep("Signature headers received", { 
-          xSignature: xSignature.substring(0, 30) + "...", 
-          xRequestId 
+        logStep("Signature headers received", {
+          xSignature: xSignature.substring(0, 30) + "...",
+          xRequestId,
         });
-        
+
         const parts = Object.fromEntries(
           xSignature.split(",").map((p: string) => {
             const [k, ...vParts] = p.split("=");
@@ -68,7 +75,7 @@ serve(async (req) => {
           const url = new URL(req.url);
           const dataId = url.searchParams.get("data.id") || "";
           const manifest = `id:${dataId};request-id:${xRequestId};ts:${parts.ts};`;
-          
+
           logStep("Manifest built", { manifest, dataId });
 
           const key = await crypto.subtle.importKey(
@@ -83,15 +90,13 @@ serve(async (req) => {
             .map((b) => b.toString(16).padStart(2, "0"))
             .join("");
 
-          logStep("Signature comparison", { 
-            computed: computedHash.substring(0, 16) + "...", 
+          logStep("Signature comparison", {
+            computed: computedHash.substring(0, 16) + "...",
             received: parts.v1.substring(0, 16) + "...",
-            match: computedHash === parts.v1
+            match: computedHash === parts.v1,
           });
 
           if (computedHash !== parts.v1) {
-            // Log mismatch but CONTINUE processing - don't reject
-            // The secret may still be from the old app or MP changed format
             logStep("WARNING: Signature mismatch - processing anyway for now");
           } else {
             logStep("Signature validated successfully");
@@ -106,8 +111,6 @@ serve(async (req) => {
     logStep("Webhook body", body);
 
     const { type, data: notifData, action } = body;
-
-    // Accept subscription_preapproval, preapproval, and payment types
     const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment"];
     if (!acceptedTypes.includes(type)) {
       logStep("Ignoring notification type", { type, action });
@@ -126,41 +129,35 @@ serve(async (req) => {
       });
     }
 
-    // For subscription_authorized_payment, the data.id is the payment id, not preapproval id
-    // We need to fetch the payment to get the preapproval_id
     let actualPreapprovalId = preapprovalId;
-    
+
     if (type === "subscription_authorized_payment") {
       logStep("Payment notification - fetching payment details to get preapproval_id", { paymentId: preapprovalId });
       const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${preapprovalId}`, {
-        headers: { "Authorization": `Bearer ${mpToken}` },
+        headers: { Authorization: `Bearer ${mpToken}` },
       });
-      
+
       if (paymentResponse.ok) {
         const paymentData = await paymentResponse.json();
-        logStep("Payment details", { 
+        logStep("Payment details", {
           paymentId: paymentData.id,
           status: paymentData.status,
           preapprovalId: paymentData.preapproval_id,
-          externalReference: paymentData.external_reference
+          externalReference: paymentData.external_reference,
         });
-        
-        // Try to get preapproval_id from the payment metadata
+
         if (paymentData.preapproval_id) {
           actualPreapprovalId = paymentData.preapproval_id;
-        } else {
-          // If payment is authorized, try to find by external_reference
-          if (paymentData.external_reference) {
-            logStep("Searching preapproval by external_reference from payment", { ref: paymentData.external_reference });
-            const searchResponse = await fetch(
-              `https://api.mercadopago.com/preapproval/search?external_reference=${paymentData.external_reference}&status=authorized`,
-              { headers: { "Authorization": `Bearer ${mpToken}` } }
-            );
-            const searchResult = await searchResponse.json();
-            if (searchResult.results?.length > 0) {
-              actualPreapprovalId = searchResult.results[0].id;
-              logStep("Found preapproval via search", { preapprovalId: actualPreapprovalId });
-            }
+        } else if (paymentData.external_reference) {
+          logStep("Searching preapproval by external_reference from payment", { ref: paymentData.external_reference });
+          const searchResponse = await fetch(
+            `https://api.mercadopago.com/preapproval/search?external_reference=${paymentData.external_reference}&status=authorized`,
+            { headers: { Authorization: `Bearer ${mpToken}` } }
+          );
+          const searchResult = await searchResponse.json();
+          if (searchResult.results?.length > 0) {
+            actualPreapprovalId = searchResult.results[0].id;
+            logStep("Found preapproval via search", { preapprovalId: actualPreapprovalId });
           }
         }
       } else {
@@ -169,10 +166,9 @@ serve(async (req) => {
       }
     }
 
-    // Fetch the preapproval details from MP
     logStep("Fetching preapproval", { id: actualPreapprovalId });
     const mpResponse = await fetch(`https://api.mercadopago.com/preapproval/${actualPreapprovalId}`, {
-      headers: { "Authorization": `Bearer ${mpToken}` },
+      headers: { Authorization: `Bearer ${mpToken}` },
     });
 
     const sub = await mpResponse.json();
@@ -189,27 +185,30 @@ serve(async (req) => {
       throw new Error(`MP API error: ${JSON.stringify(sub)}`);
     }
 
-    // Find user: prefer external_reference (user_id), fallback to email
     let userId: string | null = null;
 
     if (sub.external_reference) {
       const { data: profile } = await supabaseClient
         .from("profiles")
-        .select("id, plan_type, status")
+        .select("id, plan_type, status, subscription_override")
         .eq("id", sub.external_reference)
         .single();
-      
+
       if (profile) {
         userId = profile.id;
-        logStep("User found by external_reference", { userId, currentPlan: profile.plan_type, currentStatus: profile.status });
+        logStep("User found by external_reference", {
+          userId,
+          currentPlan: profile.plan_type,
+          currentStatus: profile.status,
+          override: profile.subscription_override,
+        });
       }
     }
 
-    // Fallback: search by email
     if (!userId && sub.payer_email) {
       const { data: profiles } = await supabaseClient
         .from("profiles")
-        .select("id, plan_type, status")
+        .select("id, plan_type, status, subscription_override")
         .eq("email", sub.payer_email);
 
       if (profiles && profiles.length > 0) {
@@ -226,6 +225,16 @@ serve(async (req) => {
       });
     }
 
+    const { data: currentProfile, error: currentProfileError } = await supabaseClient
+      .from("profiles")
+      .select("plan_type, status, subscription_override")
+      .eq("id", userId)
+      .single();
+
+    if (currentProfileError) {
+      throw new Error(currentProfileError.message);
+    }
+
     if (sub.status === "authorized") {
       const frequency = sub.auto_recurring?.frequency || 1;
       let newPlanType = "mensal";
@@ -233,44 +242,65 @@ serve(async (req) => {
       else if (frequency === 12) newPlanType = "anual";
 
       const subscriptionEnd = sub.next_payment_date || null;
-
-      // Get current profile to check for upgrade
-      const { data: currentProfile } = await supabaseClient
-        .from("profiles")
-        .select("plan_type, status")
-        .eq("id", userId)
-        .single();
-
+      const providerState = buildProviderState(newPlanType, subscriptionEnd, "authorized");
       const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
       const newRank = PLAN_RANK[newPlanType] || 0;
 
-      logStep("Plan comparison", { 
-        currentPlan: currentProfile?.plan_type, 
+      logStep("Plan comparison", {
+        currentPlan: currentProfile?.plan_type,
         newPlan: newPlanType,
-        currentRank, 
+        currentRank,
         newRank,
-        isUpgrade: newRank >= currentRank 
+        override: currentProfile?.subscription_override,
+        isUpgrade: newRank >= currentRank,
       });
 
-      // Always update if new plan rank >= current (handles upgrades and same-plan renewals)
-      if (newRank >= currentRank) {
+      if (currentProfile?.status === "bloqueado") {
+        const { error: providerOnlyError } = await supabaseClient
+          .from("profiles")
+          .update(providerState)
+          .eq("id", userId);
+
+        if (providerOnlyError) {
+          logStep("ERROR storing provider state for blocked user", { error: providerOnlyError });
+        } else {
+          logStep("Blocked user preserved; provider state stored only", { userId });
+        }
+      } else if (currentProfile?.subscription_override) {
+        const { error: providerOnlyError } = await supabaseClient
+          .from("profiles")
+          .update(providerState)
+          .eq("id", userId);
+
+        if (providerOnlyError) {
+          logStep("ERROR storing provider state for overridden profile", { error: providerOnlyError });
+        } else {
+          logStep("Manual override active; skipped official provider overwrite", { userId, newPlanType });
+        }
+      } else if (newRank >= currentRank) {
         const { error: updateError } = await supabaseClient
           .from("profiles")
           .update({
+            ...providerState,
             status: "aprovado",
             plan_type: newPlanType,
             plan_expires_at: subscriptionEnd,
             active: true,
+            subscription_source: PROVIDER_SOURCE,
           })
           .eq("id", userId);
 
         if (updateError) {
           logStep("ERROR updating profile", { error: updateError });
         } else {
-          logStep("Profile upgraded successfully", { userId, from: currentProfile?.plan_type, to: newPlanType, subscriptionEnd });
+          logStep("Profile upgraded successfully", {
+            userId,
+            from: currentProfile?.plan_type,
+            to: newPlanType,
+            subscriptionEnd,
+          });
         }
 
-        // Auto-enroll user in all published courses
         const { data: publishedCourses } = await supabaseClient
           .from("courses")
           .select("id")
@@ -280,10 +310,7 @@ serve(async (req) => {
           for (const course of publishedCourses) {
             const { error: enrollError } = await supabaseClient
               .from("enrollments")
-              .upsert(
-                { user_id: userId, course_id: course.id },
-                { onConflict: "user_id,course_id", ignoreDuplicates: true }
-              );
+              .upsert({ user_id: userId, course_id: course.id }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
             if (enrollError) {
               logStep("Enrollment insert error (may already exist)", { courseId: course.id, error: enrollError.message });
             }
@@ -291,36 +318,54 @@ serve(async (req) => {
           logStep("Auto-enrolled user in all courses", { userId, courseCount: publishedCourses.length });
         }
       } else {
-        logStep("Skipping downgrade", { current: currentProfile?.plan_type, new: newPlanType });
-      }
-    } else if (sub.status === "cancelled" || sub.status === "paused") {
-      logStep("Subscription cancelled/paused - revoking access", { status: sub.status, userId });
-
-      // Check if user has OTHER active subscriptions before revoking
-      const searchRes = await fetch(
-        `https://api.mercadopago.com/preapproval/search?external_reference=${userId}&status=authorized`,
-        { headers: { "Authorization": `Bearer ${mpToken}` } }
-      );
-      const searchData = await searchRes.json();
-      const otherActive = (searchData.results || []).filter((s: any) => s.id !== sub.id && s.status === "authorized");
-
-      if (otherActive.length === 0) {
-        // No other active subscriptions - revoke access
-        const { error: revokeError } = await supabaseClient
+        const { error: providerOnlyError } = await supabaseClient
           .from("profiles")
-          .update({
-            active: false,
-            plan_type: "free",
-          })
+          .update(providerState)
           .eq("id", userId);
 
-        if (revokeError) {
-          logStep("ERROR revoking access", { error: revokeError });
+        if (providerOnlyError) {
+          logStep("ERROR storing provider state during downgrade skip", { error: providerOnlyError });
         } else {
-          logStep("Access revoked - no other active subscriptions", { userId });
+          logStep("Skipping downgrade; provider state stored only", { current: currentProfile?.plan_type, new: newPlanType });
         }
+      }
+    } else if (sub.status === "cancelled" || sub.status === "paused") {
+      logStep("Subscription cancelled/paused", { status: sub.status, userId, override: currentProfile?.subscription_override });
+
+      const providerState = buildProviderState(currentProfile?.plan_type || null, sub.next_payment_date || null, sub.status);
+      const { error: providerStateError } = await supabaseClient.from("profiles").update(providerState).eq("id", userId);
+      if (providerStateError) {
+        logStep("ERROR storing provider cancellation state", { error: providerStateError });
+      }
+
+      if (currentProfile?.status === "bloqueado" || currentProfile?.subscription_override) {
+        logStep("Manual state preserved after cancellation/paused notification", { userId });
       } else {
-        logStep("User has other active subscriptions, keeping access", { userId, otherActiveCount: otherActive.length });
+        const searchRes = await fetch(
+          `https://api.mercadopago.com/preapproval/search?external_reference=${userId}&status=authorized`,
+          { headers: { Authorization: `Bearer ${mpToken}` } }
+        );
+        const searchData = await searchRes.json();
+        const otherActive = (searchData.results || []).filter((s: any) => s.id !== sub.id && s.status === "authorized");
+
+        if (otherActive.length === 0) {
+          const { error: revokeError } = await supabaseClient
+            .from("profiles")
+            .update({
+              active: false,
+              plan_type: "free",
+              subscription_source: PROVIDER_SOURCE,
+            })
+            .eq("id", userId);
+
+          if (revokeError) {
+            logStep("ERROR revoking access", { error: revokeError });
+          } else {
+            logStep("Access revoked - no other active subscriptions", { userId });
+          }
+        } else {
+          logStep("User has other active subscriptions, keeping access", { userId, otherActiveCount: otherActive.length });
+        }
       }
     }
 

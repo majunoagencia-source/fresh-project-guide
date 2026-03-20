@@ -681,7 +681,13 @@ export type Database = {
           phone: string | null
           plan_expires_at: string | null
           plan_type: string
+          provider_plan_expires_at: string | null
+          provider_plan_type: string | null
+          provider_subscription_status: string | null
+          provider_synced_at: string | null
           status: string
+          subscription_override: boolean
+          subscription_source: string
           updated_at: string
         }
         Insert: {
@@ -694,7 +700,13 @@ export type Database = {
           phone?: string | null
           plan_expires_at?: string | null
           plan_type?: string
+          provider_plan_expires_at?: string | null
+          provider_plan_type?: string | null
+          provider_subscription_status?: string | null
+          provider_synced_at?: string | null
           status?: string
+          subscription_override?: boolean
+          subscription_source?: string
           updated_at?: string
         }
         Update: {
@@ -707,7 +719,13 @@ export type Database = {
           phone?: string | null
           plan_expires_at?: string | null
           plan_type?: string
+          provider_plan_expires_at?: string | null
+          provider_plan_type?: string | null
+          provider_subscription_status?: string | null
+          provider_synced_at?: string | null
           status?: string
+          subscription_override?: boolean
+          subscription_source?: string
           updated_at?: string
         }
         Relationships: []

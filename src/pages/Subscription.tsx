@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,9 +28,6 @@ const Subscription = () => {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      // Call check-subscription to sync with MP (only upgrades, never downgrades)
-      await supabase.functions.invoke("check-subscription");
-      // Then refresh profile from DB to show latest
       await refreshProfile();
       toast.success("Dados atualizados!");
     } catch (err) {
