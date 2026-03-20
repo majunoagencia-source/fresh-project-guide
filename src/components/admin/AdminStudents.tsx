@@ -113,11 +113,18 @@ const AdminStudents = () => {
   const [confirmResetPassword, setConfirmResetPassword] = useState<Student | null>(null);
 
   const fetchStudents = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
-      .select("id, name, email, phone, status, plan_type, plan_expires_at, created_at")
+      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
       .order("created_at", { ascending: false });
-    setStudents((data as Student[]) || []);
+
+    if (error) {
+      toast.error("Erro ao carregar alunos");
+      setStudents([]);
+    } else {
+      setStudents((data as Student[]) || []);
+    }
+
     setLoading(false);
   };
 
