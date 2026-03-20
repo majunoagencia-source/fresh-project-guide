@@ -3,15 +3,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Copy, Search, Tag, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Copy, Search, Tag, Loader2, AlertCircle } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { usePersistedForm } from "@/hooks/usePersistedForm";
 
 interface Coupon {
   id: string;
@@ -34,16 +35,16 @@ const PLAN_OPTIONS = [
   { value: "anual", label: "Anual" },
 ];
 
-const emptyForm = {
+const COUPON_FORM_DEFAULTS = {
   name: "",
   code: "",
-  discount_type: "percentage" as "percentage" | "fixed",
-  discount_value: 0,
-  applicable_plans: ["mensal", "semestral", "anual"],
+  discount_type: "percentage" as string,
+  discount_value: "0",
+  applicable_plans: "mensal,semestral,anual",
   expires_at: "",
   max_uses: "",
   max_uses_per_user: "",
-  active: true,
+  active: "true",
 };
 
 const AdminCoupons = () => {
@@ -51,110 +52,102 @@ const AdminCoupons = () => {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
   const [filterActive, setFilterActive] = useState<"all" | "active" | "inactive">("all");
 
+  const { values: form, setField, resetForm, hasDraft } = usePersistedForm("admin_coupon", COUPON_FORM_DEFAULTS);
+
+  // Helper to get plans as array
+  const getPlans = () => form.applicable_plans.split(",").filter(Boolean);
+  const togglePlan = (plan: string) => {
+    const plans = getPlans();
+    const next = plans.includes(plan) ? plans.filter((p) => p !== plan) : [...plans, plan];
+    setField("applicable_plans", next.join(","));
+  };
+
   const fetchCoupons = async () => {
     setLoading(true);
     const { data: couponsData, error } = await supabase
-      .from("coupons")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      toast.error("Erro ao carregar cupons");
-      setLoading(false);
-      return;
-    }
-
-    // Get usage counts
-    const { data: usageData } = await supabase
-      .from("coupon_usage")
-      .select("coupon_id");
-
+      .from("coupons").select("*").order("created_at", { ascending: false });
+    if (error) { toast.error("Erro ao carregar cupons"); setLoading(false); return; }
+    const { data: usageData } = await supabase.from("coupon_usage").select("coupon_id");
     const usageCounts: Record<string, number> = {};
-    usageData?.forEach((u: any) => {
-      usageCounts[u.coupon_id] = (usageCounts[u.coupon_id] || 0) + 1;
-    });
-
-    setCoupons(
-      (couponsData || []).map((c: any) => ({
-        ...c,
-        usage_count: usageCounts[c.id] || 0,
-      }))
-    );
+    usageData?.forEach((u: any) => { usageCounts[u.coupon_id] = (usageCounts[u.coupon_id] || 0) + 1; });
+    setCoupons((couponsData || []).map((c: any) => ({ ...c, usage_count: usageCounts[c.id] || 0 })));
     setLoading(false);
   };
 
+  useEffect(() => { fetchCoupons(); }, []);
+
+  // Restore draft on mount
   useEffect(() => {
-    fetchCoupons();
+    if (hasDraft && !dialogOpen) {
+      setDialogOpen(true);
+    }
   }, []);
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(emptyForm);
+    resetForm(COUPON_FORM_DEFAULTS);
     setDialogOpen(true);
   };
 
   const openEdit = (coupon: Coupon) => {
     setEditingId(coupon.id);
-    setForm({
+    resetForm({
       name: coupon.name,
       code: coupon.code,
       discount_type: coupon.discount_type,
-      discount_value: coupon.discount_value,
-      applicable_plans: coupon.applicable_plans,
+      discount_value: coupon.discount_value.toString(),
+      applicable_plans: coupon.applicable_plans.join(","),
       expires_at: coupon.expires_at ? coupon.expires_at.slice(0, 16) : "",
       max_uses: coupon.max_uses?.toString() || "",
       max_uses_per_user: coupon.max_uses_per_user?.toString() || "",
-      active: coupon.active,
+      active: coupon.active ? "true" : "false",
     });
     setDialogOpen(true);
   };
 
   const handleDuplicate = (coupon: Coupon) => {
     setEditingId(null);
-    setForm({
+    resetForm({
       name: `${coupon.name} (cópia)`,
       code: `${coupon.code}-COPY`,
       discount_type: coupon.discount_type,
-      discount_value: coupon.discount_value,
-      applicable_plans: coupon.applicable_plans,
+      discount_value: coupon.discount_value.toString(),
+      applicable_plans: coupon.applicable_plans.join(","),
       expires_at: coupon.expires_at ? coupon.expires_at.slice(0, 16) : "",
       max_uses: coupon.max_uses?.toString() || "",
       max_uses_per_user: coupon.max_uses_per_user?.toString() || "",
-      active: true,
+      active: "true",
     });
     setDialogOpen(true);
   };
 
+  const handleCancel = () => {
+    resetForm(COUPON_FORM_DEFAULTS);
+    setDialogOpen(false);
+  };
+
   const handleSave = async () => {
-    if (!form.name || !form.code || !form.discount_value) {
-      toast.error("Preencha nome, código e valor do desconto");
-      return;
-    }
-    if (form.discount_type === "percentage" && form.discount_value > 100) {
-      toast.error("Porcentagem não pode ser maior que 100%");
-      return;
-    }
-    if (form.applicable_plans.length === 0) {
-      toast.error("Selecione ao menos um plano");
-      return;
-    }
+    const plans = getPlans();
+    const discountVal = parseFloat(form.discount_value) || 0;
+    if (!form.name || !form.code || !discountVal) { toast.error("Preencha nome, código e valor do desconto"); return; }
+    if (form.discount_type === "percentage" && discountVal > 100) { toast.error("Porcentagem não pode ser maior que 100%"); return; }
+    if (plans.length === 0) { toast.error("Selecione ao menos um plano"); return; }
 
     setSaving(true);
     const payload = {
       name: form.name,
       code: form.code.toUpperCase().trim(),
       discount_type: form.discount_type,
-      discount_value: form.discount_value,
-      applicable_plans: form.applicable_plans,
+      discount_value: discountVal,
+      applicable_plans: plans,
       expires_at: form.expires_at || null,
       max_uses: form.max_uses ? parseInt(form.max_uses) : null,
       max_uses_per_user: form.max_uses_per_user ? parseInt(form.max_uses_per_user) : null,
-      active: form.active,
+      active: form.active === "true",
       updated_at: new Date().toISOString(),
     };
 
@@ -166,12 +159,9 @@ const AdminCoupons = () => {
     }
 
     setSaving(false);
-    if (error) {
-      toast.error(error.message.includes("unique") ? "Código já existe" : "Erro ao salvar cupom");
-      return;
-    }
-
+    if (error) { toast.error(error.message.includes("unique") ? "Código já existe" : "Erro ao salvar cupom"); return; }
     toast.success(editingId ? "Cupom atualizado!" : "Cupom criado!");
+    resetForm(COUPON_FORM_DEFAULTS);
     setDialogOpen(false);
     fetchCoupons();
   };
@@ -188,15 +178,6 @@ const AdminCoupons = () => {
     fetchCoupons();
   };
 
-  const togglePlan = (plan: string) => {
-    setForm((prev) => ({
-      ...prev,
-      applicable_plans: prev.applicable_plans.includes(plan)
-        ? prev.applicable_plans.filter((p) => p !== plan)
-        : [...prev.applicable_plans, plan],
-    }));
-  };
-
   const filtered = coupons.filter((c) => {
     if (filterActive === "active" && !c.active) return false;
     if (filterActive === "inactive" && c.active) return false;
@@ -211,26 +192,16 @@ const AdminCoupons = () => {
           <h2 className="text-2xl font-bold text-foreground">Cupons de Desconto</h2>
           <p className="text-sm text-muted-foreground">Gerencie cupons promocionais</p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4 mr-2" /> Novo Cupom
-        </Button>
+        <Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" /> Novo Cupom</Button>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar por código ou nome..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
+          <Input placeholder="Buscar por código ou nome..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
         <Select value={filterActive} onValueChange={(v: any) => setFilterActive(v)}>
-          <SelectTrigger className="w-40">
-            <SelectValue />
-          </SelectTrigger>
+          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>
             <SelectItem value="active">Ativos</SelectItem>
@@ -239,31 +210,18 @@ const AdminCoupons = () => {
         </Select>
       </div>
 
-      {/* Table */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
+        <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Tag className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p>Nenhum cupom encontrado</p>
-          </CardContent>
-        </Card>
+        <Card><CardContent className="py-12 text-center text-muted-foreground"><Tag className="h-8 w-8 mx-auto mb-2 opacity-50" /><p>Nenhum cupom encontrado</p></CardContent></Card>
       ) : (
         <div className="rounded-lg border overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Código</TableHead>
-                <TableHead>Nome</TableHead>
-                <TableHead>Desconto</TableHead>
-                <TableHead>Planos</TableHead>
-                <TableHead>Usos</TableHead>
-                <TableHead>Validade</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
+                <TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Desconto</TableHead>
+                <TableHead>Planos</TableHead><TableHead>Usos</TableHead><TableHead>Validade</TableHead>
+                <TableHead>Status</TableHead><TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -271,46 +229,17 @@ const AdminCoupons = () => {
                 <TableRow key={coupon.id}>
                   <TableCell className="font-mono font-semibold">{coupon.code}</TableCell>
                   <TableCell>{coupon.name}</TableCell>
-                  <TableCell>
-                    {coupon.discount_type === "percentage"
-                      ? `${coupon.discount_value}%`
-                      : `R$ ${coupon.discount_value.toFixed(2)}`}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1 flex-wrap">
-                      {coupon.applicable_plans.map((p) => (
-                        <Badge key={p} variant="secondary" className="text-xs">{p}</Badge>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {coupon.usage_count || 0}
-                    {coupon.max_uses ? `/${coupon.max_uses}` : ""}
-                  </TableCell>
-                  <TableCell>
-                    {coupon.expires_at
-                      ? new Date(coupon.expires_at).toLocaleDateString("pt-BR")
-                      : "Sem limite"}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={coupon.active ? "default" : "secondary"}>
-                      {coupon.active ? "Ativo" : "Inativo"}
-                    </Badge>
-                  </TableCell>
+                  <TableCell>{coupon.discount_type === "percentage" ? `${coupon.discount_value}%` : `R$ ${coupon.discount_value.toFixed(2)}`}</TableCell>
+                  <TableCell><div className="flex gap-1 flex-wrap">{coupon.applicable_plans.map((p) => (<Badge key={p} variant="secondary" className="text-xs">{p}</Badge>))}</div></TableCell>
+                  <TableCell>{coupon.usage_count || 0}{coupon.max_uses ? `/${coupon.max_uses}` : ""}</TableCell>
+                  <TableCell>{coupon.expires_at ? new Date(coupon.expires_at).toLocaleDateString("pt-BR") : "Sem limite"}</TableCell>
+                  <TableCell><Badge variant={coupon.active ? "default" : "secondary"}>{coupon.active ? "Ativo" : "Inativo"}</Badge></TableCell>
                   <TableCell>
                     <div className="flex gap-1 justify-end">
-                      <Button size="icon" variant="ghost" onClick={() => openEdit(coupon)} title="Editar">
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button size="icon" variant="ghost" onClick={() => handleDuplicate(coupon)} title="Duplicar">
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <Button size="icon" variant="ghost" onClick={() => handleToggleActive(coupon)} title={coupon.active ? "Desativar" : "Ativar"}>
-                        <Switch checked={coupon.active} />
-                      </Button>
-                      <Button size="icon" variant="ghost" className="text-destructive" onClick={() => handleDelete(coupon.id)} title="Excluir">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <Button size="icon" variant="ghost" onClick={() => openEdit(coupon)} title="Editar"><Pencil className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" onClick={() => handleDuplicate(coupon)} title="Duplicar"><Copy className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" onClick={() => handleToggleActive(coupon)} title={coupon.active ? "Desativar" : "Ativar"}><Switch checked={coupon.active} /></Button>
+                      <Button size="icon" variant="ghost" className="text-destructive" onClick={() => handleDelete(coupon.id)} title="Excluir"><Trash2 className="h-4 w-4" /></Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -320,25 +249,22 @@ const AdminCoupons = () => {
         </div>
       )}
 
-      {/* Create/Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => { if (!open) handleCancel(); }}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "Editar Cupom" : "Novo Cupom"}</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>{editingId ? "Editar Cupom" : "Novo Cupom"}</DialogTitle></DialogHeader>
+          {hasDraft && (
+            <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              Rascunho restaurado automaticamente
+            </div>
+          )}
           <div className="space-y-4">
-            <div>
-              <Label>Nome do cupom</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Cupom de Teste" />
-            </div>
-            <div>
-              <Label>Código</Label>
-              <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="TESTE95" className="font-mono" />
-            </div>
+            <div><Label>Nome do cupom</Label><Input value={form.name} onChange={(e) => setField("name", e.target.value)} placeholder="Cupom de Teste" /></div>
+            <div><Label>Código</Label><Input value={form.code} onChange={(e) => setField("code", e.target.value.toUpperCase())} placeholder="TESTE95" className="font-mono" /></div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label>Tipo</Label>
-                <Select value={form.discount_type} onValueChange={(v: any) => setForm({ ...form, discount_type: v })}>
+                <Select value={form.discount_type} onValueChange={(v) => setField("discount_type", v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="percentage">Porcentagem (%)</SelectItem>
@@ -346,38 +272,26 @@ const AdminCoupons = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>Valor</Label>
-                <Input type="number" min={0} max={form.discount_type === "percentage" ? 100 : 99999} value={form.discount_value} onChange={(e) => setForm({ ...form, discount_value: parseFloat(e.target.value) || 0 })} />
-              </div>
+              <div><Label>Valor</Label><Input type="number" min={0} value={form.discount_value} onChange={(e) => setField("discount_value", e.target.value)} /></div>
             </div>
             <div>
               <Label>Planos válidos</Label>
               <div className="flex gap-4 mt-2">
                 {PLAN_OPTIONS.map((p) => (
                   <label key={p.value} className="flex items-center gap-2 text-sm">
-                    <Checkbox checked={form.applicable_plans.includes(p.value)} onCheckedChange={() => togglePlan(p.value)} />
+                    <Checkbox checked={getPlans().includes(p.value)} onCheckedChange={() => togglePlan(p.value)} />
                     {p.label}
                   </label>
                 ))}
               </div>
             </div>
-            <div>
-              <Label>Validade (opcional)</Label>
-              <Input type="datetime-local" value={form.expires_at} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
-            </div>
+            <div><Label>Validade (opcional)</Label><Input type="datetime-local" value={form.expires_at} onChange={(e) => setField("expires_at", e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Limite de uso total</Label>
-                <Input type="number" min={0} value={form.max_uses} onChange={(e) => setForm({ ...form, max_uses: e.target.value })} placeholder="Ilimitado" />
-              </div>
-              <div>
-                <Label>Limite por usuário</Label>
-                <Input type="number" min={0} value={form.max_uses_per_user} onChange={(e) => setForm({ ...form, max_uses_per_user: e.target.value })} placeholder="Ilimitado" />
-              </div>
+              <div><Label>Limite de uso total</Label><Input type="number" min={0} value={form.max_uses} onChange={(e) => setField("max_uses", e.target.value)} placeholder="Ilimitado" /></div>
+              <div><Label>Limite por usuário</Label><Input type="number" min={0} value={form.max_uses_per_user} onChange={(e) => setField("max_uses_per_user", e.target.value)} placeholder="Ilimitado" /></div>
             </div>
             <div className="flex items-center gap-2">
-              <Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} />
+              <Switch checked={form.active === "true"} onCheckedChange={(v) => setField("active", v ? "true" : "false")} />
               <Label>Cupom ativo</Label>
             </div>
             <Button className="w-full" onClick={handleSave} disabled={saving}>
