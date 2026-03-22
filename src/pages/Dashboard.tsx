@@ -15,6 +15,7 @@ import bannerMobile from "@/assets/banner-mobile.webp";
 import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { buildCoursePath } from "@/lib/course-routes";
+import SubscriptionBanner from "@/components/SubscriptionBanner";
 
 interface Course {
   id: string;
