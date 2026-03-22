@@ -10,6 +10,7 @@ interface Profile {
   avatar_url: string | null;
   plan_type: string;
   plan_expires_at: string | null;
+  plan_started_at: string | null;
 }
 
 interface AuthContextType {
