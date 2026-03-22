@@ -36,7 +36,7 @@ interface AdminNavState {
 
 function getPersistedNav(): AdminNavState {
   try {
-    const raw = sessionStorage.getItem(ADMIN_NAV_KEY);
+    const raw = sessionStorage.getItem(ADMIN_NAV_KEY) || localStorage.getItem(ADMIN_NAV_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.view === "string") return parsed as AdminNavState;
@@ -46,7 +46,11 @@ function getPersistedNav(): AdminNavState {
 }
 
 function persistNav(state: AdminNavState) {
-  try { sessionStorage.setItem(ADMIN_NAV_KEY, JSON.stringify(state)); } catch { /* ignore */ }
+  try {
+    const serialized = JSON.stringify(state);
+    sessionStorage.setItem(ADMIN_NAV_KEY, serialized);
+    localStorage.setItem(ADMIN_NAV_KEY, serialized);
+  } catch { /* ignore */ }
 }
 
 const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView }[] = [

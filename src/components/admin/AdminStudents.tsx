@@ -65,6 +65,19 @@ const calcExpiration = (planType: string): string | null => {
   return `${yyyy}-${mm}-${dd}T12:00:00.000Z`;
 };
 
+const formatPlanDate = (dateStr: string | null) => {
+  if (!dateStr) return "—";
+  const isoDate = dateStr.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  if (!isoDate) return new Date(dateStr).toLocaleDateString("pt-BR");
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+};
+
 const AdminStudents = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -156,11 +169,6 @@ const AdminStudents = () => {
   const isExpired = (student: Student) => {
     if (!student.plan_expires_at) return false;
     return new Date(student.plan_expires_at) < new Date();
-  };
-
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "—";
-    return new Date(dateStr).toLocaleDateString("pt-BR");
   };
 
   const filtered = useMemo(() => {
@@ -297,7 +305,7 @@ const AdminStudents = () => {
     setFormPhone(latestStudent.phone || "");
     setFormPassword("");
     setFormPlanType(["mensal", "semestral", "anual"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "mensal");
-    setFormPlanExpires(latestStudent.plan_expires_at ? latestStudent.plan_expires_at.split("T")[0] : "");
+      setFormPlanExpires(latestStudent.plan_expires_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "");
     setFormStatus(latestStudent.status);
     setFormEnrollCourses(courseEnrollments[latestStudent.id] || []);
     setShowForm(true);
