@@ -201,6 +201,7 @@ serve(async (req) => {
           .update({
             status: "aprovado",
             plan_type: planKey,
+            plan_started_at: new Date().toISOString(),
             plan_expires_at: expiresAtStr,
             active: true,
             subscription_source: PROVIDER_SOURCE,

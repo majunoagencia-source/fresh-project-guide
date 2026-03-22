@@ -680,6 +680,7 @@ export type Database = {
           name: string
           phone: string | null
           plan_expires_at: string | null
+          plan_started_at: string | null
           plan_type: string
           provider_plan_expires_at: string | null
           provider_plan_type: string | null
@@ -699,6 +700,7 @@ export type Database = {
           name?: string
           phone?: string | null
           plan_expires_at?: string | null
+          plan_started_at?: string | null
           plan_type?: string
           provider_plan_expires_at?: string | null
           provider_plan_type?: string | null
@@ -718,6 +720,7 @@ export type Database = {
           name?: string
           phone?: string | null
           plan_expires_at?: string | null
+          plan_started_at?: string | null
           plan_type?: string
           provider_plan_expires_at?: string | null
           provider_plan_type?: string | null

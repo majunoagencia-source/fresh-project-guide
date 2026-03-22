@@ -15,6 +15,7 @@ import bannerMobile from "@/assets/banner-mobile.webp";
 import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { buildCoursePath } from "@/lib/course-routes";
+import SubscriptionBanner from "@/components/SubscriptionBanner";
 
 interface Course {
   id: string;
@@ -209,6 +210,8 @@ const Dashboard = () => {
             {/* Subtle shadow below */}
             <div className="absolute -bottom-2 left-0 right-0 h-4 bg-gradient-to-b from-background/50 to-transparent z-20" />
           </section>
+
+          <SubscriptionBanner />
 
           <main className="px-4 py-6 pb-24 lg:pb-8 space-y-8">
             {/* Greeting */}
