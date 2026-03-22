@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type PluginOption } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
@@ -6,9 +6,9 @@ import { VitePWA } from "vite-plugin-pwa";
 
 const SPA_FALLBACK_QUERY_KEY = "__lovable_spa";
 
-const spaFallbackArtifacts = () => ({
+const spaFallbackArtifacts = (): PluginOption => ({
   name: "spa-fallback-artifacts",
-  generateBundle() {
+  generateBundle(this: { emitFile: (asset: { type: "asset"; fileName: string; source: string }) => void }) {
     this.emitFile({
       type: "asset",
       fileName: "_redirects",
