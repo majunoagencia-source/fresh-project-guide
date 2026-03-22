@@ -433,8 +433,10 @@ const PublicPricing = () => {
                         "Plano Atual"
                       ) : (
                         <>
-                          <Sparkles className="h-4 w-4" />
-                          {user ? "Assinar" : "Assinar agora"}
+                          {paymentMethod === "pix" ? <QrCode className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+                          {user
+                            ? paymentMethod === "pix" ? "Pagar com Pix" : "Assinar"
+                            : paymentMethod === "pix" ? "Pagar com Pix" : "Assinar agora"}
                         </>
                       )}
                     </Button>
