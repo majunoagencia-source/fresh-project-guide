@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Check, Crown, Sparkles, ArrowLeft, Loader2, Tag, X } from "lucide-react";
+import { Check, Crown, Sparkles, ArrowLeft, Loader2, Tag, X, CreditCard, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
