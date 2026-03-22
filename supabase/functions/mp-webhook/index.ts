@@ -111,9 +111,128 @@ serve(async (req) => {
     logStep("Webhook body", body);
 
     const { type, data: notifData, action } = body;
-    const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment"];
+    const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment", "payment"];
     if (!acceptedTypes.includes(type)) {
       logStep("Ignoring notification type", { type, action });
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    }
+
+    // Handle one-time payments (Pix/Checkout Pro)
+    if (type === "payment") {
+      const paymentId = notifData?.id;
+      if (!paymentId) {
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+
+      logStep("Fetching payment details for one-time payment", { paymentId });
+      const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+        headers: { Authorization: `Bearer ${mpToken}` },
+      });
+
+      if (!paymentResponse.ok) {
+        logStep("Failed to fetch payment", { status: paymentResponse.status });
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+
+      const payment = await paymentResponse.json();
+      logStep("Payment details", {
+        id: payment.id,
+        status: payment.status,
+        external_reference: payment.external_reference,
+        payment_type: payment.payment_type_id,
+      });
+
+      if (payment.status !== "approved") {
+        logStep("Payment not approved, ignoring", { status: payment.status });
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+
+      // Parse external_reference to get user_id, plan_key, months
+      let refData: { user_id?: string; plan_key?: string; months?: number; payment_type?: string } = {};
+      try {
+        refData = JSON.parse(payment.external_reference || "{}");
+      } catch {
+        logStep("external_reference is not JSON, treating as user_id", { ref: payment.external_reference });
+        refData = { user_id: payment.external_reference };
+      }
+
+      if (refData.payment_type !== "pix_onetime" || !refData.user_id || !refData.plan_key) {
+        logStep("Not a pix_onetime payment or missing data, skipping", refData);
+        return new Response(JSON.stringify({ ok: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 200,
+        });
+      }
+
+      const userId = refData.user_id;
+      const planKey = refData.plan_key;
+      const months = refData.months || 1;
+
+      // Calculate expiration date
+      const expiresAt = new Date();
+      expiresAt.setMonth(expiresAt.getMonth() + months);
+      const expiresAtStr = expiresAt.toISOString();
+
+      logStep("Activating one-time plan", { userId, planKey, months, expiresAt: expiresAtStr });
+
+      const { data: currentProfile } = await supabaseClient
+        .from("profiles")
+        .select("plan_type, status, subscription_override")
+        .eq("id", userId)
+        .single();
+
+      if (currentProfile?.status === "bloqueado") {
+        logStep("User blocked, storing provider state only", { userId });
+      } else {
+        const { error: updateError } = await supabaseClient
+          .from("profiles")
+          .update({
+            status: "aprovado",
+            plan_type: planKey,
+            plan_expires_at: expiresAtStr,
+            active: true,
+            subscription_source: PROVIDER_SOURCE,
+            provider_plan_type: planKey,
+            provider_plan_expires_at: expiresAtStr,
+            provider_subscription_status: "approved_onetime",
+            provider_synced_at: new Date().toISOString(),
+          })
+          .eq("id", userId);
+
+        if (updateError) {
+          logStep("ERROR updating profile for one-time payment", { error: updateError });
+        } else {
+          logStep("Profile activated via one-time Pix payment", { userId, planKey, expiresAt: expiresAtStr });
+        }
+
+        // Auto-enroll in all courses
+        const { data: publishedCourses } = await supabaseClient
+          .from("courses")
+          .select("id")
+          .eq("published", true);
+
+        if (publishedCourses && publishedCourses.length > 0) {
+          for (const course of publishedCourses) {
+            await supabaseClient
+              .from("enrollments")
+              .upsert({ user_id: userId, course_id: course.id }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
+          }
+          logStep("Auto-enrolled in courses", { userId, count: publishedCourses.length });
+        }
+      }
+
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,

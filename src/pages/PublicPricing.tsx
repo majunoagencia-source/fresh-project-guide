@@ -5,7 +5,7 @@ import { PLANS, PlanKey } from "@/lib/stripe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowLeft } from "lucide-react";
+import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowLeft, CreditCard, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { buildAuthPlanPath, buildCheckoutRedirectPath, isValidPlanKey, shouldAutoStartCheckout } from "@/lib/checkout";
@@ -69,6 +69,7 @@ const PublicPricing = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"recorrente" | "pix">("recorrente");
   const [couponInput, setCouponInput] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
@@ -130,7 +131,8 @@ const PublicPricing = () => {
 
     setLoadingPlan(planKey);
     try {
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
+      const functionName = paymentMethod === "pix" ? "create-pix-checkout" : "create-checkout";
+      const { data, error } = await supabase.functions.invoke(functionName, {
         body: { planKey, couponCode: appliedCoupon?.code || null },
       });
       if (error) throw error;
@@ -201,6 +203,40 @@ const PublicPricing = () => {
               </p>
             </div>
             <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#E91E63', color: '#fff' }}>Premium</Badge>
+          </div>
+
+          {/* Payment Method Toggle */}
+          <div className="max-w-md mx-auto mb-6">
+            <p className="text-xs text-center mb-3" style={{ color: '#aaa' }}>Forma de pagamento</p>
+            <div className="flex rounded-xl overflow-hidden" style={{ background: '#1E1E1E', border: '1px solid rgba(233,30,99,0.2)' }}>
+              <button
+                onClick={() => setPaymentMethod("recorrente")}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-all"
+                style={{
+                  background: paymentMethod === "recorrente" ? '#E91E63' : 'transparent',
+                  color: paymentMethod === "recorrente" ? '#fff' : '#aaa',
+                }}
+              >
+                <CreditCard className="h-4 w-4" />
+                Cartão (recorrente)
+              </button>
+              <button
+                onClick={() => setPaymentMethod("pix")}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-all"
+                style={{
+                  background: paymentMethod === "pix" ? '#E91E63' : 'transparent',
+                  color: paymentMethod === "pix" ? '#fff' : '#aaa',
+                }}
+              >
+                <QrCode className="h-4 w-4" />
+                Pix (pagamento único)
+              </button>
+            </div>
+            {paymentMethod === "pix" && (
+              <p className="text-xs text-center mt-2" style={{ color: '#F48FB1' }}>
+                Pagamento único pelo período escolhido. Sem cobrança automática.
+              </p>
+            )}
           </div>
 
           <div className="max-w-md mx-auto mb-8">
@@ -397,8 +433,10 @@ const PublicPricing = () => {
                         "Plano Atual"
                       ) : (
                         <>
-                          <Sparkles className="h-4 w-4" />
-                          {user ? "Assinar" : "Assinar agora"}
+                          {paymentMethod === "pix" ? <QrCode className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+                          {user
+                            ? paymentMethod === "pix" ? "Pagar com Pix" : "Assinar"
+                            : paymentMethod === "pix" ? "Pagar com Pix" : "Assinar agora"}
                         </>
                       )}
                     </Button>
