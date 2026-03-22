@@ -211,6 +211,8 @@ const Dashboard = () => {
             <div className="absolute -bottom-2 left-0 right-0 h-4 bg-gradient-to-b from-background/50 to-transparent z-20" />
           </section>
 
+          <SubscriptionBanner />
+
           <main className="px-4 py-6 pb-24 lg:pb-8 space-y-8">
             {/* Greeting */}
             <p className="text-sm text-muted-foreground">
