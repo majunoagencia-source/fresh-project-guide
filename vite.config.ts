@@ -1,8 +1,42 @@
-import { defineConfig } from "vite";
+import { defineConfig, type PluginOption } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
+
+const SPA_FALLBACK_QUERY_KEY = "__lovable_spa";
+
+const spaFallbackArtifacts = (): PluginOption => ({
+  name: "spa-fallback-artifacts",
+  generateBundle(this: { emitFile: (asset: { type: "asset"; fileName: string; source: string }) => void }) {
+    this.emitFile({
+      type: "asset",
+      fileName: "_redirects",
+      source: "/* /index.html 200\n",
+    });
+
+    this.emitFile({
+      type: "asset",
+      fileName: "404.html",
+      source: `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecionando…</title>
+    <script>
+      (function () {
+        var redirect = window.location.pathname + window.location.search + window.location.hash;
+        var target = '/?${SPA_FALLBACK_QUERY_KEY}=' + encodeURIComponent(redirect);
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>`,
+    });
+  },
+});
 
 export default defineConfig(({ mode }) => ({
   server: {
@@ -15,7 +49,9 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     mode === "development" && componentTagger(),
+    spaFallbackArtifacts(),
     VitePWA({
+      injectRegister: false,
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "pwa-icon-192.png", "pwa-icon-512.png"],
       manifest: {
