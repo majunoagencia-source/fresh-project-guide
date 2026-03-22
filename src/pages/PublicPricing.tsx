@@ -205,6 +205,40 @@ const PublicPricing = () => {
             <Badge className="shrink-0 ml-auto hidden sm:flex border-0" style={{ background: '#E91E63', color: '#fff' }}>Premium</Badge>
           </div>
 
+          {/* Payment Method Toggle */}
+          <div className="max-w-md mx-auto mb-6">
+            <p className="text-xs text-center mb-3" style={{ color: '#aaa' }}>Forma de pagamento</p>
+            <div className="flex rounded-xl overflow-hidden" style={{ background: '#1E1E1E', border: '1px solid rgba(233,30,99,0.2)' }}>
+              <button
+                onClick={() => setPaymentMethod("recorrente")}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-all"
+                style={{
+                  background: paymentMethod === "recorrente" ? '#E91E63' : 'transparent',
+                  color: paymentMethod === "recorrente" ? '#fff' : '#aaa',
+                }}
+              >
+                <CreditCard className="h-4 w-4" />
+                Cartão (recorrente)
+              </button>
+              <button
+                onClick={() => setPaymentMethod("pix")}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-all"
+                style={{
+                  background: paymentMethod === "pix" ? '#E91E63' : 'transparent',
+                  color: paymentMethod === "pix" ? '#fff' : '#aaa',
+                }}
+              >
+                <QrCode className="h-4 w-4" />
+                Pix (pagamento único)
+              </button>
+            </div>
+            {paymentMethod === "pix" && (
+              <p className="text-xs text-center mt-2" style={{ color: '#F48FB1' }}>
+                Pagamento único pelo período escolhido. Sem cobrança automática.
+              </p>
+            )}
+          </div>
+
           <div className="max-w-md mx-auto mb-8">
             {appliedCoupon ? (
               <div
