@@ -291,8 +291,8 @@ const Pricing = () => {
                       "Plano Atual"
                     ) : (
                       <>
-                        <Sparkles className="h-4 w-4" />
-                        Assinar
+                        {paymentMethod === "pix" ? <QrCode className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+                        {paymentMethod === "pix" ? "Pagar com Pix" : "Assinar"}
                       </>
                     )}
                   </Button>
