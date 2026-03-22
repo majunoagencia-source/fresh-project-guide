@@ -13,7 +13,6 @@ import { useNavigate } from "react-router-dom";
 const features = [
   "Acesso a todos os cursos",
   "Materiais para download",
-  "Certificados de conclusão",
   "Comunidade exclusiva",
   "Suporte prioritário",
 ];
