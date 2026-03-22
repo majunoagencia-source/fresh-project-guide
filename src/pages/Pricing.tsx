@@ -150,6 +150,36 @@ const Pricing = () => {
           </p>
         </div>
 
+        {/* Payment Method Toggle */}
+        <div className="max-w-md mx-auto mb-6">
+          <p className="text-xs text-center mb-3 text-muted-foreground">Forma de pagamento</p>
+          <div className="flex rounded-xl overflow-hidden border border-primary/20 bg-card">
+            <button
+              onClick={() => setPaymentMethod("recorrente")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-all ${
+                paymentMethod === "recorrente" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              }`}
+            >
+              <CreditCard className="h-4 w-4" />
+              Cartão (recorrente)
+            </button>
+            <button
+              onClick={() => setPaymentMethod("pix")}
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-all ${
+                paymentMethod === "pix" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              }`}
+            >
+              <QrCode className="h-4 w-4" />
+              Pix (pagamento único)
+            </button>
+          </div>
+          {paymentMethod === "pix" && (
+            <p className="text-xs text-center mt-2 text-primary">
+              Pagamento único pelo período escolhido. Sem cobrança automática.
+            </p>
+          )}
+        </div>
+
         {/* Coupon Input */}
         <div className="max-w-md mx-auto mb-8">
           {appliedCoupon ? (
