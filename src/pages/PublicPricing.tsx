@@ -131,7 +131,8 @@ const PublicPricing = () => {
 
     setLoadingPlan(planKey);
     try {
-      const { data, error } = await supabase.functions.invoke("create-checkout", {
+      const functionName = paymentMethod === "pix" ? "create-pix-checkout" : "create-checkout";
+      const { data, error } = await supabase.functions.invoke(functionName, {
         body: { planKey, couponCode: appliedCoupon?.code || null },
       });
       if (error) throw error;
