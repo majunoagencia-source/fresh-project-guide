@@ -748,7 +748,7 @@ const AdminStudents = () => {
                     {student.plan_expires_at && (
                       <span className={`text-xs flex items-center gap-1 ${isExpired(student) ? "text-orange-400" : "text-muted-foreground"}`}>
                         <Calendar className="h-3 w-3" />
-                        {isExpired(student) ? "Expirou" : "Expira"}: {formatDate(student.plan_expires_at)}
+                        {isExpired(student) ? "Expirou" : "Expira"}: {formatPlanDate(student.plan_expires_at)}
                       </span>
                     )}
                   </div>
