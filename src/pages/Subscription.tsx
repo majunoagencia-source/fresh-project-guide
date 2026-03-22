@@ -15,6 +15,23 @@ const planLabels: Record<string, string> = {
   anual: "Anual",
 };
 
+const formatPlanDate = (value: string | null | undefined) => {
+  if (!value) return "—";
+
+  const isoDate = value.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  if (!isoDate) {
+    return new Date(value).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  }
+
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+};
+
 const Subscription = () => {
   const { user, profile, loading, refreshProfile } = useAuth();
   const navigate = useNavigate();
@@ -50,9 +67,6 @@ const Subscription = () => {
       </SidebarProvider>
     );
   }
-
-  const formatDate = (d: string | null | undefined) =>
-    d ? new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }) : "—";
 
   return (
     <SidebarProvider>
@@ -103,7 +117,7 @@ const Subscription = () => {
                 <InfoRow
                   icon={Calendar}
                   label="Validade do plano"
-                  value={formatDate(profile?.plan_expires_at)}
+                  value={formatPlanDate(profile?.plan_expires_at)}
                 />
               </CardContent>
             </Card>

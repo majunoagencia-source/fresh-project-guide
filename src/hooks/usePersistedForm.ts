@@ -11,9 +11,36 @@ export function usePersistedForm<T extends Record<string, any>>(
 ) {
   const storageKey = `form_draft_${key}`;
 
+  const readStorage = (storage: Storage | null) => {
+    if (!storage) return null;
+    try {
+      return storage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  };
+
+  const writeStorage = (storage: Storage | null, value: string) => {
+    if (!storage) return;
+    try {
+      storage.setItem(storageKey, value);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const removeStorage = (storage: Storage | null) => {
+    if (!storage) return;
+    try {
+      storage.removeItem(storageKey);
+    } catch {
+      /* ignore */
+    }
+  };
+
   const getStored = (): T | null => {
     try {
-      const raw = sessionStorage.getItem(storageKey);
+      const raw = readStorage(sessionStorage) || readStorage(localStorage);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       // Validate it has at least some expected keys
@@ -23,13 +50,15 @@ export function usePersistedForm<T extends Record<string, any>>(
   };
 
   const [values, setValues] = useState<T>(() => getStored() || initialValues);
-  const [hasDraft, setHasDraft] = useState(() => !!sessionStorage.getItem(storageKey));
+  const [hasDraft, setHasDraft] = useState(() => Boolean(readStorage(sessionStorage) || readStorage(localStorage)));
   const valuesRef = useRef(values);
   valuesRef.current = values;
 
   // Persist to sessionStorage on every change
   useEffect(() => {
-    sessionStorage.setItem(storageKey, JSON.stringify(values));
+    const serialized = JSON.stringify(values);
+    writeStorage(sessionStorage, serialized);
+    writeStorage(localStorage, serialized);
     setHasDraft(true);
   }, [values, storageKey]);
 
@@ -37,11 +66,13 @@ export function usePersistedForm<T extends Record<string, any>>(
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") {
-        sessionStorage.setItem(storageKey, JSON.stringify(valuesRef.current));
+        const serialized = JSON.stringify(valuesRef.current);
+        writeStorage(sessionStorage, serialized);
+        writeStorage(localStorage, serialized);
       }
     };
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      const stored = sessionStorage.getItem(storageKey);
+      const stored = readStorage(sessionStorage) || readStorage(localStorage);
       if (stored) {
         e.preventDefault();
         e.returnValue = "";
@@ -60,7 +91,8 @@ export function usePersistedForm<T extends Record<string, any>>(
   }, []);
 
   const resetForm = useCallback((newValues?: T) => {
-    sessionStorage.removeItem(storageKey);
+    removeStorage(sessionStorage);
+    removeStorage(localStorage);
     setValues(newValues || initialValues);
     setHasDraft(false);
   }, [storageKey, initialValues]);
