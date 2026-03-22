@@ -123,7 +123,7 @@ serve(async (req) => {
       });
     }
 
-    const origin = req.headers.get("origin") || "https://fresh-project-guide.lovable.app";
+    const origin = req.headers.get("origin") || "https://criartecomproposito.com.br";
     
     // Build the notification URL for webhooks
     const notificationUrl = `${supabaseUrl}/functions/v1/mp-webhook`;
