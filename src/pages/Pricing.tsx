@@ -43,6 +43,7 @@ const Pricing = () => {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"recorrente" | "pix">("recorrente");
 
   // Coupon state
   const [couponInput, setCouponInput] = useState("");
