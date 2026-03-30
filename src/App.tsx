@@ -74,7 +74,7 @@ const App = () => (
             <Route path="/certificates" element={<ProtectedRoute><Certificates /></ProtectedRoute>} />
             <Route path="/achievements" element={<ProtectedRoute><Achievements /></ProtectedRoute>} />
             <Route path="/conta" element={<ProtectedRoute><Account /></ProtectedRoute>} />
-            <Route path="/assinatura" element={<ProtectedRoute><Subscription /></ProtectedRoute>} />
+            <Route path="/assinatura" element={<ProtectedRoute allowUnpaid><Subscription /></ProtectedRoute>} />
             <Route path="/community" element={<ProtectedRoute><Community /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
             <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
