@@ -159,7 +159,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [user, isAdmin]);
+  }, [user, isAdmin, purchases, hasActiveSubscription]);
 
   const toggleFavorite = async (courseId: string) => {
     if (!user) return;
