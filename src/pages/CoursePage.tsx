@@ -73,7 +73,8 @@ const CoursePage = () => {
   const { courseId: rawParam } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
+  const { purchases } = useCoursePurchases();
 
   // Resolved course id (UUID) after slug/id lookup
   const [resolvedId, setResolvedId] = useState<string | null>(null);
