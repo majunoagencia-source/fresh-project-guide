@@ -125,14 +125,12 @@ const Dashboard = () => {
           setEnrolledCourses(all.map(buildCourseWithProgress));
           setLockedCourses([]);
         } else {
-          // Hybrid access: enrolled OR has valid individual purchase OR has active subscription
+          // Hybrid access: active subscription OR valid individual purchase for specific course_id
           const accessible = all.filter((c) =>
-            enrolledIds.has(c.id) ||
             hasActiveSubscription ||
             hasValidCoursePurchase(c.id, purchases)
           );
           const locked = all.filter((c) =>
-            !enrolledIds.has(c.id) &&
             !hasActiveSubscription &&
             !hasValidCoursePurchase(c.id, purchases)
           );
