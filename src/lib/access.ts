@@ -9,7 +9,7 @@ const PAID_PLANS = new Set(["mensal", "semestral", "anual"]);
 const CALCULATOR_PLANS = new Set(["semestral", "anual"]);
 
 /** Grace period in days after plan_expires_at before revoking access */
-const EXPIRATION_GRACE_DAYS = 7;
+const EXPIRATION_GRACE_DAYS = 0;
 
 const normalizePlan = (planType?: string | null) => (planType || "").trim().toLowerCase();
 
@@ -23,10 +23,16 @@ export const hasCalculatorAccess = (profile?: AccessProfile | null, isAdmin = fa
 };
 
 export const isPlanExpired = (profile?: AccessProfile | null) => {
-  if (!profile?.plan_expires_at) return false;
+  if (!profile?.plan_expires_at) {
+    // Paid plan without expiration date = expired (admin forgot to set date)
+    return PAID_PLANS.has(normalizePlan(profile?.plan_type));
+  }
   const expiresAt = new Date(profile.plan_expires_at);
-  const graceEnd = new Date(expiresAt.getTime() + EXPIRATION_GRACE_DAYS * 24 * 60 * 60 * 1000);
-  return new Date() > graceEnd;
+  if (EXPIRATION_GRACE_DAYS > 0) {
+    const graceEnd = new Date(expiresAt.getTime() + EXPIRATION_GRACE_DAYS * 24 * 60 * 60 * 1000);
+    return new Date() > graceEnd;
+  }
+  return new Date() > expiresAt;
 };
 
 export const isApprovedActiveProfile = (profile?: AccessProfile | null) => {
