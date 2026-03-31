@@ -426,6 +426,27 @@ const CoursePage = () => {
     );
   }
 
+  // --- ACCESS CHECK: per-course validation ---
+  if (resolvedId && !canAccessCourse(resolvedId, profile, isAdmin, purchases)) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="space-y-2">
+          <h1 className="text-xl font-semibold text-foreground">Acesso bloqueado</h1>
+          <p className="text-sm text-muted-foreground">Você não possui acesso a este curso. Adquira um plano ou compre o curso individualmente.</p>
+        </div>
+        <div className="flex gap-3">
+          <Button onClick={() => navigate("/")} variant="outline">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Voltar
+          </Button>
+          <Button onClick={() => navigate("/planos")}>
+            Ver planos
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // --- LEVEL 1: OVERVIEW (Arquivos course only) ---
   if (isArquivosCourse && showOverview && resolvedId) {
     return (
