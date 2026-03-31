@@ -836,6 +836,7 @@ const AdminStudents = () => {
                 }}>
                   <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="free">Sem plano</SelectItem>
                     <SelectItem value="mensal">Mensal</SelectItem>
                     <SelectItem value="semestral">Semestral</SelectItem>
                     <SelectItem value="anual">Anual</SelectItem>
