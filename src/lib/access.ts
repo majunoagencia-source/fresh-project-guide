@@ -9,7 +9,7 @@ const PAID_PLANS = new Set(["mensal", "semestral", "anual"]);
 const CALCULATOR_PLANS = new Set(["semestral", "anual"]);
 
 /** Grace period in days after plan_expires_at before revoking access */
-const EXPIRATION_GRACE_DAYS = 7;
+const EXPIRATION_GRACE_DAYS = 0;
 
 const normalizePlan = (planType?: string | null) => (planType || "").trim().toLowerCase();
 
