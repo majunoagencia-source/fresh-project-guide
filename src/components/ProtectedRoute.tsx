@@ -30,16 +30,13 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
   }
 
   if (!allowUnpaid && !canAccessProtectedContent(profile, isAdmin)) {
-    // Check if user has ANY valid individual purchase — if so, let them through
-    // (course-level check happens inside CoursePage/Dashboard)
-    const hasAnyValidPurchase = isApprovedActiveProfile(profile) && purchases.some(p => {
-      if (p.lifetime) return true;
-      if (!p.expires_at) return false;
-      return new Date() <= new Date(p.expires_at);
-    });
+    // Check if user has ANY valid individual purchase — if so, allow into the app
+    // but each page (Dashboard, CoursePage) must still check per-course access
+    const hasAnyValidPurchase = isApprovedActiveProfile(profile) && purchases.some(p =>
+      isCoursePurchaseValid(p)
+    );
 
     if (hasAnyValidPurchase) {
-      // User has individual purchases — allow access to the app
       return <>{children}</>;
     }
 
