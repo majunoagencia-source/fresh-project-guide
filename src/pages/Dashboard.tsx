@@ -125,8 +125,19 @@ const Dashboard = () => {
           setEnrolledCourses(all.map(buildCourseWithProgress));
           setLockedCourses([]);
         } else {
-          setEnrolledCourses(all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress));
-          setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
+          // Hybrid access: enrolled OR has valid individual purchase OR has active subscription
+          const accessible = all.filter((c) =>
+            enrolledIds.has(c.id) ||
+            hasActiveSubscription ||
+            hasValidCoursePurchase(c.id, purchases)
+          );
+          const locked = all.filter((c) =>
+            !enrolledIds.has(c.id) &&
+            !hasActiveSubscription &&
+            !hasValidCoursePurchase(c.id, purchases)
+          );
+          setEnrolledCourses(accessible.map(buildCourseWithProgress));
+          setLockedCourses(locked);
         }
       } catch (error) {
         console.error("Error fetching dashboard courses:", error);
