@@ -304,7 +304,7 @@ const AdminStudents = () => {
     setFormEmail(latestStudent.email || "");
     setFormPhone(latestStudent.phone || "");
     setFormPassword("");
-    setFormPlanType(["mensal", "semestral", "anual"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "mensal");
+    setFormPlanType(["mensal", "semestral", "anual", "free"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "free");
       setFormPlanExpires(latestStudent.plan_expires_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "");
     setFormStatus(latestStudent.status);
     setFormEnrollCourses(courseEnrollments[latestStudent.id] || []);
@@ -325,7 +325,7 @@ const AdminStudents = () => {
           name: formName.trim(),
           phone: formPhone.trim() || null,
           plan_type: formPlanType,
-          plan_expires_at: formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType),
+          plan_expires_at: formPlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType)),
           status: formStatus,
           active: formStatus === "aprovado",
         };
@@ -754,11 +754,12 @@ const AdminStudents = () => {
                   </div>
                 </div>
                 {/* Quick plan */}
-                <Select value={["mensal", "semestral", "anual"].includes(student.plan_type) ? student.plan_type : "mensal"} onValueChange={(v) => updatePlan(student, v)}>
+                <Select value={["mensal", "semestral", "anual", "free"].includes(student.plan_type) ? student.plan_type : "free"} onValueChange={(v) => updatePlan(student, v)}>
                   <SelectTrigger className="w-28 h-8 text-xs bg-muted/30 border-border">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="free">Sem plano</SelectItem>
                     <SelectItem value="mensal">Mensal</SelectItem>
                     <SelectItem value="semestral">Semestral</SelectItem>
                     <SelectItem value="anual">Anual</SelectItem>
@@ -836,6 +837,7 @@ const AdminStudents = () => {
                 }}>
                   <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="free">Sem plano</SelectItem>
                     <SelectItem value="mensal">Mensal</SelectItem>
                     <SelectItem value="semestral">Semestral</SelectItem>
                     <SelectItem value="anual">Anual</SelectItem>
