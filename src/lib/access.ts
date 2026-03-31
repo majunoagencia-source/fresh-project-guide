@@ -8,9 +8,6 @@ export interface AccessProfile {
 const PAID_PLANS = new Set(["mensal", "semestral", "anual"]);
 const CALCULATOR_PLANS = new Set(["semestral", "anual"]);
 
-/** Grace period in days after plan_expires_at before revoking access */
-const EXPIRATION_GRACE_DAYS = 0;
-
 const normalizePlan = (planType?: string | null) => (planType || "").trim().toLowerCase();
 
 export const hasPaidAccessPlan = (profile?: AccessProfile | null) => {
@@ -24,14 +21,11 @@ export const hasCalculatorAccess = (profile?: AccessProfile | null, isAdmin = fa
 
 export const isPlanExpired = (profile?: AccessProfile | null) => {
   if (!profile?.plan_expires_at) {
-    // Paid plan without expiration date = expired (admin forgot to set date)
+    // Paid plan without expiration date = expired (safety measure)
     return PAID_PLANS.has(normalizePlan(profile?.plan_type));
   }
   const expiresAt = new Date(profile.plan_expires_at);
-  if (EXPIRATION_GRACE_DAYS > 0) {
-    const graceEnd = new Date(expiresAt.getTime() + EXPIRATION_GRACE_DAYS * 24 * 60 * 60 * 1000);
-    return new Date() > graceEnd;
-  }
+  // Bloqueio imediato — sem grace period
   return new Date() > expiresAt;
 };
 
@@ -39,6 +33,10 @@ export const isApprovedActiveProfile = (profile?: AccessProfile | null) => {
   return Boolean(profile && profile.status === "aprovado" && profile.active !== false);
 };
 
+/**
+ * Checks if user can access the general platform (subscription-based).
+ * For course-specific access, use canAccessCourse() which also checks individual purchases.
+ */
 export const canAccessProtectedContent = (profile?: AccessProfile | null, isAdmin = false) => {
   if (isAdmin) return true;
   if (!isApprovedActiveProfile(profile)) return false;
@@ -53,4 +51,48 @@ export const getAccessBlockReason = (profile?: AccessProfile | null) => {
   if (!hasPaidAccessPlan(profile)) return "missing_plan" as const;
   if (isPlanExpired(profile)) return "expired" as const;
   return null;
+};
+
+/**
+ * Check if a specific course purchase is still valid.
+ */
+export interface CoursePurchase {
+  course_id: string;
+  lifetime: boolean;
+  expires_at: string | null;
+}
+
+export const isCoursePurchaseValid = (purchase: CoursePurchase) => {
+  if (purchase.lifetime) return true;
+  if (!purchase.expires_at) return false;
+  return new Date() <= new Date(purchase.expires_at);
+};
+
+/**
+ * Check if user has a valid individual purchase for a given course.
+ */
+export const hasValidCoursePurchase = (
+  courseId: string,
+  purchases: CoursePurchase[]
+) => {
+  const purchase = purchases.find((p) => p.course_id === courseId);
+  if (!purchase) return false;
+  return isCoursePurchaseValid(purchase);
+};
+
+/**
+ * Hybrid access check: subscription OR individual purchase.
+ */
+export const canAccessCourse = (
+  courseId: string,
+  profile: AccessProfile | null | undefined,
+  isAdmin: boolean,
+  purchases: CoursePurchase[]
+) => {
+  if (isAdmin) return true;
+  // Active subscription grants access to all courses
+  if (canAccessProtectedContent(profile, false)) return true;
+  // Check individual purchase for this specific course
+  if (!isApprovedActiveProfile(profile)) return false;
+  return hasValidCoursePurchase(courseId, purchases);
 };
