@@ -16,6 +16,8 @@ import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { buildCoursePath } from "@/lib/course-routes";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
+import { useCoursePurchases } from "@/hooks/useCoursePurchases";
+import { canAccessProtectedContent, hasValidCoursePurchase } from "@/lib/access";
 
 interface Course {
   id: string;
