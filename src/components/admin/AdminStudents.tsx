@@ -341,10 +341,24 @@ const AdminStudents = () => {
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
 
+        // Sync enrollments
         await supabase.from("enrollments").delete().eq("user_id", editingStudent.id);
         if (formEnrollCourses.length > 0) {
           await supabase.from("enrollments").insert(
             formEnrollCourses.map((cid) => ({ user_id: editingStudent.id, course_id: cid }))
+          );
+        }
+
+        // Sync course_purchases (individual access)
+        await supabase.from("course_purchases").delete().eq("user_id", editingStudent.id).eq("purchase_type", "admin");
+        if (formEnrollCourses.length > 0) {
+          await supabase.from("course_purchases").insert(
+            formEnrollCourses.map((cid) => ({
+              user_id: editingStudent.id,
+              course_id: cid,
+              lifetime: true,
+              purchase_type: "admin",
+            }))
           );
         }
 
@@ -400,12 +414,28 @@ const AdminStudents = () => {
   const saveEnrollments = async () => {
     if (!enrollStudent) return;
     setSavingEnroll(true);
+
+    // Sync enrollments
     await supabase.from("enrollments").delete().eq("user_id", enrollStudent.id);
     if (enrollments.length > 0) {
       await supabase.from("enrollments").insert(
         enrollments.map((course_id) => ({ user_id: enrollStudent.id, course_id }))
       );
     }
+
+    // Sync course_purchases (individual access)
+    await supabase.from("course_purchases").delete().eq("user_id", enrollStudent.id).eq("purchase_type", "admin");
+    if (enrollments.length > 0) {
+      await supabase.from("course_purchases").insert(
+        enrollments.map((course_id) => ({
+          user_id: enrollStudent.id,
+          course_id,
+          lifetime: true,
+          purchase_type: "admin",
+        }))
+      );
+    }
+
     toast.success("Acessos atualizados");
     setSavingEnroll(false);
     setEnrollStudent(null);
