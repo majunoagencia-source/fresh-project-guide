@@ -1,6 +1,6 @@
 import { Navigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { canAccessProtectedContent, canAccessCourse, getAccessBlockReason, isApprovedActiveProfile } from "@/lib/access";
+import { canAccessProtectedContent, getAccessBlockReason, isApprovedActiveProfile, isCoursePurchaseValid } from "@/lib/access";
 import { useCoursePurchases } from "@/hooks/useCoursePurchases";
 
 interface Props {

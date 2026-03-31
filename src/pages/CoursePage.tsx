@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/collapsible";
 import CourseOverview from "@/components/CourseOverview";
 import { isUuidLike, buildCoursePath } from "@/lib/course-routes";
+import { useCoursePurchases } from "@/hooks/useCoursePurchases";
+import { canAccessCourse } from "@/lib/access";
 
 const COURSE_ARQUIVOS_SLUG = "acesse-seus-arquivos";
 
