@@ -118,6 +118,10 @@ serve(async (req) => {
                   { user_id: existingUser.id, course_id: courseId },
                   { onConflict: "user_id,course_id", ignoreDuplicates: true }
                 );
+                await supabaseAdmin.from("course_purchases").upsert(
+                  { user_id: existingUser.id, course_id: courseId, lifetime: true, purchase_type: "admin" },
+                  { onConflict: "user_id,course_id", ignoreDuplicates: true }
+                );
               }
             }
 
