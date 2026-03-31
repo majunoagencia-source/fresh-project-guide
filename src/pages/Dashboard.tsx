@@ -86,8 +86,7 @@ const Dashboard = () => {
       setLoading(true);
 
       try {
-        const [enrollmentsRes, allCoursesRes, progressRes, favoritesRes, lessonsRes] = await Promise.all([
-          supabase.from("enrollments").select("course_id"),
+        const [allCoursesRes, progressRes, favoritesRes, lessonsRes] = await Promise.all([
           supabase.from("courses").select("id, title, description, cover_image, category, slug").eq("published", true).order("position"),
           supabase.from("lesson_progress").select("lesson_id, completed_at").eq("user_id", user.id).eq("completed", true),
           supabase.from("course_favorites").select("course_id").eq("user_id", user.id),
@@ -96,7 +95,6 @@ const Dashboard = () => {
 
         if (cancelled) return;
 
-        const enrolledIds = new Set(enrollmentsRes.data?.map((e: any) => e.course_id) || []);
         const completedSet = new Set(progressRes.data?.map((p: any) => p.lesson_id) || []);
         const favSet = new Set(favoritesRes.data?.map((f: any) => f.course_id) || []);
         setFavorites(favSet);
