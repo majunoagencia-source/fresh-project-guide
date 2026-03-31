@@ -325,7 +325,7 @@ const AdminStudents = () => {
           name: formName.trim(),
           phone: formPhone.trim() || null,
           plan_type: formPlanType,
-          plan_expires_at: formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType),
+          plan_expires_at: formPlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType)),
           status: formStatus,
           active: formStatus === "aprovado",
         };
