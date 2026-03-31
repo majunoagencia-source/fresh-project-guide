@@ -16,6 +16,8 @@ import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { buildCoursePath } from "@/lib/course-routes";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
+import { useCoursePurchases } from "@/hooks/useCoursePurchases";
+import { canAccessProtectedContent, hasValidCoursePurchase } from "@/lib/access";
 
 interface Course {
   id: string;
@@ -36,7 +38,8 @@ interface CourseWithProgress extends Course {
 
 const Dashboard = () => {
   const { user, profile, isAdmin, checkSubscription } = useAuth();
-  const navigate = useNavigate();
+  const { purchases } = useCoursePurchases();
+  const hasActiveSubscription = canAccessProtectedContent(profile, isAdmin);
   const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const [enrolledCourses, setEnrolledCourses] = useState<CourseWithProgress[]>([]);
@@ -122,8 +125,19 @@ const Dashboard = () => {
           setEnrolledCourses(all.map(buildCourseWithProgress));
           setLockedCourses([]);
         } else {
-          setEnrolledCourses(all.filter((c) => enrolledIds.has(c.id)).map(buildCourseWithProgress));
-          setLockedCourses(all.filter((c) => !enrolledIds.has(c.id)));
+          // Hybrid access: enrolled OR has valid individual purchase OR has active subscription
+          const accessible = all.filter((c) =>
+            enrolledIds.has(c.id) ||
+            hasActiveSubscription ||
+            hasValidCoursePurchase(c.id, purchases)
+          );
+          const locked = all.filter((c) =>
+            !enrolledIds.has(c.id) &&
+            !hasActiveSubscription &&
+            !hasValidCoursePurchase(c.id, purchases)
+          );
+          setEnrolledCourses(accessible.map(buildCourseWithProgress));
+          setLockedCourses(locked);
         }
       } catch (error) {
         console.error("Error fetching dashboard courses:", error);
@@ -145,7 +159,7 @@ const Dashboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [user, isAdmin]);
+  }, [user, isAdmin, purchases, hasActiveSubscription]);
 
   const toggleFavorite = async (courseId: string) => {
     if (!user) return;
