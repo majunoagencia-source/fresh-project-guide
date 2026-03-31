@@ -341,10 +341,24 @@ const AdminStudents = () => {
         if (error) throw error;
         if (data?.error) throw new Error(data.error);
 
+        // Sync enrollments
         await supabase.from("enrollments").delete().eq("user_id", editingStudent.id);
         if (formEnrollCourses.length > 0) {
           await supabase.from("enrollments").insert(
             formEnrollCourses.map((cid) => ({ user_id: editingStudent.id, course_id: cid }))
+          );
+        }
+
+        // Sync course_purchases (individual access)
+        await supabase.from("course_purchases").delete().eq("user_id", editingStudent.id).eq("purchase_type", "admin");
+        if (formEnrollCourses.length > 0) {
+          await supabase.from("course_purchases").insert(
+            formEnrollCourses.map((cid) => ({
+              user_id: editingStudent.id,
+              course_id: cid,
+              lifetime: true,
+              purchase_type: "admin",
+            }))
           );
         }
 
