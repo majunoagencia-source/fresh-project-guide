@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/collapsible";
 import CourseOverview from "@/components/CourseOverview";
 import { isUuidLike, buildCoursePath } from "@/lib/course-routes";
+import { useCoursePurchases } from "@/hooks/useCoursePurchases";
+import { canAccessCourse } from "@/lib/access";
 
 const COURSE_ARQUIVOS_SLUG = "acesse-seus-arquivos";
 
@@ -71,7 +73,8 @@ const CoursePage = () => {
   const { courseId: rawParam } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
+  const { purchases } = useCoursePurchases();
 
   // Resolved course id (UUID) after slug/id lookup
   const [resolvedId, setResolvedId] = useState<string | null>(null);
@@ -419,6 +422,27 @@ const CoursePage = () => {
           <ArrowLeft className="h-4 w-4 mr-2" />
           Voltar ao dashboard
         </Button>
+      </div>
+    );
+  }
+
+  // --- ACCESS CHECK: per-course validation ---
+  if (resolvedId && !canAccessCourse(resolvedId, profile, isAdmin, purchases)) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4 px-4 text-center">
+        <div className="space-y-2">
+          <h1 className="text-xl font-semibold text-foreground">Acesso bloqueado</h1>
+          <p className="text-sm text-muted-foreground">Você não possui acesso a este curso. Adquira um plano ou compre o curso individualmente.</p>
+        </div>
+        <div className="flex gap-3">
+          <Button onClick={() => navigate("/")} variant="outline">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Voltar
+          </Button>
+          <Button onClick={() => navigate("/planos")}>
+            Ver planos
+          </Button>
+        </div>
       </div>
     );
   }
