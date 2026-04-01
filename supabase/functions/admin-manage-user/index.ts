@@ -239,14 +239,23 @@ serve(async (req) => {
         const results = { success: 0, errors: [] as string[] };
         for (const uid of userIds) {
           if (remove) {
-            const { error } = await supabaseAdmin.from("enrollments").delete().eq("user_id", uid).eq("course_id", courseId);
-            if (error) results.errors.push(`${uid}: ${error.message}`);
+            const { error: e1 } = await supabaseAdmin.from("enrollments").delete().eq("user_id", uid).eq("course_id", courseId);
+            const { error: e2 } = await supabaseAdmin.from("course_purchases").delete().eq("user_id", uid).eq("course_id", courseId);
+            const err = e1 || e2;
+            if (err) results.errors.push(`${uid}: ${err.message}`);
             else results.success++;
           } else {
-            const { error } = await supabaseAdmin
+            const { error: e1 } = await supabaseAdmin
               .from("enrollments")
               .upsert({ user_id: uid, course_id: courseId }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
-            if (error) results.errors.push(`${uid}: ${error.message}`);
+            const { error: e2 } = await supabaseAdmin
+              .from("course_purchases")
+              .upsert(
+                { user_id: uid, course_id: courseId, lifetime: true, purchase_type: "admin" },
+                { onConflict: "user_id,course_id", ignoreDuplicates: true }
+              );
+            const err = e1 || e2;
+            if (err) results.errors.push(`${uid}: ${err.message}`);
             else results.success++;
           }
         }
