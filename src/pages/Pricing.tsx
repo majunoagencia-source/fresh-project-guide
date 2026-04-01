@@ -218,7 +218,7 @@ const Pricing = () => {
         <div className="grid gap-4 md:grid-cols-3">
           {(Object.keys(PLANS) as PlanKey[]).map((key) => {
             const plan = PLANS[key];
-            const isCurrentPlan = profile?.plan_type === key;
+            const isCurrentPlan = isSubscribed && profile?.plan_type === key;
             const isHighlight = "highlight" in plan && plan.highlight;
             const couponValidForPlan = !appliedCoupon || appliedCoupon.applicable_plans.includes(key);
             const { finalAmount, discountAmount } = calculateDiscount(plan.priceAmount, couponValidForPlan ? appliedCoupon : null);
