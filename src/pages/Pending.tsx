@@ -2,17 +2,20 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Clock, LogOut } from "lucide-react";
+import { Clock, LogOut, CreditCard, ShoppingCart } from "lucide-react";
 import { canAccessProtectedContent, getAccessBlockReason } from "@/lib/access";
+import { useCoursePurchases } from "@/hooks/useCoursePurchases";
+import { isCoursePurchaseValid } from "@/lib/access";
 
 const Pending = () => {
   const { user, signOut, profile, isAdmin, loading } = useAuth();
+  const { purchases, loading: purchasesLoading } = useCoursePurchases();
   const navigate = useNavigate();
   const blockReason = getAccessBlockReason(profile);
   const hasAccess = canAccessProtectedContent(profile, isAdmin);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || purchasesLoading) return;
 
     if (!user) {
       navigate("/login", { replace: true });
@@ -21,40 +24,59 @@ const Pending = () => {
 
     if (hasAccess) {
       navigate("/", { replace: true });
+      return;
     }
-  }, [loading, user, hasAccess, navigate]);
 
-  const isExpired = blockReason === "expired";
-  const isMissingPlan = blockReason === "missing_plan";
-
-  const title = isMissingPlan
-    ? "Assine para acessar"
-    : isExpired
-    ? "Assinatura expirada"
-    : "Acesso indisponível";
-
-  const description = isMissingPlan
-    ? "Você precisa assinar um plano para acessar a plataforma. Escolha o plano ideal para você!"
-    : isExpired
-    ? "Sua assinatura expirou. Renove seu plano para continuar acessando o conteúdo."
-    : "Seu acesso está temporariamente indisponível. Se isso estiver incorreto, fale com a administração.";
+    // If user has valid individual purchases, send them to dashboard
+    const hasValidPurchase = purchases.some(p => isCoursePurchaseValid(p));
+    if (hasValidPurchase) {
+      navigate("/", { replace: true });
+    }
+  }, [loading, purchasesLoading, user, hasAccess, purchases, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
-      <div className="w-full max-w-sm text-center animate-fade-in">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/20 mb-6">
-          <Clock className="h-8 w-8 text-primary" />
+      <div className="w-full max-w-md text-center animate-fade-in">
+        <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-amber-500/15 mb-6">
+          <Clock className="h-10 w-10 text-amber-500" />
         </div>
-        <h1 className="text-2xl font-bold text-foreground mb-2">{title}</h1>
-        <p className="text-muted-foreground mb-8">{description}</p>
+
+        <h1 className="text-2xl font-bold text-foreground mb-3">
+          Acesso temporariamente indisponível
+        </h1>
+
+        <p className="text-muted-foreground mb-8 leading-relaxed">
+          Seu acesso foi pausado por falta de pagamento. Para continuar utilizando nossos serviços, escolha uma das opções abaixo e renove seu acesso.
+        </p>
+
         <div className="flex flex-col gap-3">
-          {(isMissingPlan || isExpired) && (
-            <Button onClick={() => navigate("/planos")} className="gap-2">
-              {isExpired ? "Renovar Assinatura" : "Ver Planos e Assinar"}
-            </Button>
-          )}
-          <Button variant={(isMissingPlan || isExpired) ? "outline" : "default"} onClick={signOut} className="gap-2">
-            <LogOut className="h-4 w-4" /> Sair
+          <Button
+            onClick={() => navigate("/planos")}
+            className="gap-2 w-full"
+            size="lg"
+          >
+            <CreditCard className="h-4 w-4" />
+            Renovar Plano
+          </Button>
+
+          <Button
+            variant="outline"
+            onClick={() => navigate("/planos")}
+            className="gap-2 w-full"
+            size="lg"
+          >
+            <ShoppingCart className="h-4 w-4" />
+            Comprar Novo Plano
+          </Button>
+
+          <Button
+            variant="ghost"
+            onClick={signOut}
+            className="gap-2 w-full text-muted-foreground"
+            size="lg"
+          >
+            <LogOut className="h-4 w-4" />
+            Sair
           </Button>
         </div>
       </div>
