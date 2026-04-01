@@ -36,9 +36,16 @@ const Pending = () => {
     }
   }, [isLoading, user, hasAccess, purchases, navigate]);
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
-      <div className="w-full max-w-md text-center animate-fade-in">
         <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-amber-500/15 mb-6">
           <Clock className="h-10 w-10 text-amber-500" />
         </div>
