@@ -11,11 +11,13 @@ const Pending = () => {
   const { user, signOut, profile, isAdmin, loading } = useAuth();
   const { purchases, loading: purchasesLoading } = useCoursePurchases();
   const navigate = useNavigate();
-  const blockReason = getAccessBlockReason(profile);
-  const hasAccess = canAccessProtectedContent(profile, isAdmin);
+
+  const isLoading = loading || purchasesLoading;
+  const blockReason = !isLoading ? getAccessBlockReason(profile) : null;
+  const hasAccess = !isLoading && canAccessProtectedContent(profile, isAdmin);
 
   useEffect(() => {
-    if (loading || purchasesLoading) return;
+    if (isLoading) return;
 
     if (!user) {
       navigate("/login", { replace: true });
@@ -32,7 +34,15 @@ const Pending = () => {
     if (hasValidPurchase) {
       navigate("/", { replace: true });
     }
-  }, [loading, purchasesLoading, user, hasAccess, purchases, navigate]);
+  }, [isLoading, user, hasAccess, purchases, navigate]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-background">
