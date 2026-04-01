@@ -40,7 +40,7 @@ const calculateDiscount = (amount: number, coupon: AppliedCoupon | null) => {
 };
 
 const Pricing = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, isSubscribed } = useAuth();
   const navigate = useNavigate();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"recorrente" | "pix">("recorrente");
