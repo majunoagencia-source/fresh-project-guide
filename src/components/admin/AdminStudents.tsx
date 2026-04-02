@@ -135,7 +135,7 @@ const AdminStudents = () => {
   const fetchStudents = async () => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+      .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
       .order("created_at", { ascending: false });
 
     if (error) {
