@@ -49,6 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+  const initialSessionHandledRef = useRef(false);
 
   const resetAuthState = useCallback(() => {
     requestIdRef.current += 1;
