@@ -179,13 +179,21 @@ const AdminStudents = () => {
     return new Date(student.plan_expires_at) < new Date() ? "vencida" : "ativa";
   };
 
+  const getClassification = (u: Student) => {
+    if (u.status === "bloqueado") return "bloqueado";
+    if (u.status === "aprovado" && u.plan_expires_at && new Date(u.plan_expires_at) >= new Date()) return "ativo";
+    if (u.status === "aprovado") return "expirado";
+    return u.status; // pendente etc
+  };
+
   const filtered = useMemo(() => {
     return students.filter((u) => {
       const matchesSearch =
         u.name.toLowerCase().includes(search.toLowerCase()) ||
         (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
       const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
-      const matchesStatus = filterStatus === "all" || u.status === filterStatus;
+      const classification = getClassification(u);
+      const matchesStatus = filterStatus === "all" || filterStatus === u.status || filterStatus === classification;
       const matchesCourse = filterCourse === "all" || (courseEnrollments[u.id] || []).includes(filterCourse);
       const matchesSubscription = filterSubscription === "all" || getSubscriptionStatus(u) === filterSubscription;
       return matchesSearch && matchesPlan && matchesStatus && matchesCourse && matchesSubscription;
