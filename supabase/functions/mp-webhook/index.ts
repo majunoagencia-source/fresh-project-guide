@@ -194,22 +194,8 @@ serve(async (req) => {
         .eq("id", userId)
         .single();
 
-      if (currentProfile?.status === "bloqueado" || currentProfile?.subscription_override) {
-        const { error: providerOnlyError } = await supabaseClient
-          .from("profiles")
-          .update(providerState)
-          .eq("id", userId);
-
-        if (providerOnlyError) {
-          logStep("ERROR storing provider state for protected one-time payment profile", { error: providerOnlyError, userId });
-        } else {
-          logStep("Protected profile preserved during one-time payment", {
-            userId,
-            blocked: currentProfile?.status === "bloqueado",
-            override: currentProfile?.subscription_override,
-          });
-        }
-      } else {
+      // ALWAYS activate on approved payment — override only protects against downgrades/cancellations
+      {
         const { error: updateError } = await supabaseClient
           .from("profiles")
           .update({
@@ -220,11 +206,12 @@ serve(async (req) => {
             plan_expires_at: expiresAtStr,
             active: true,
             subscription_source: PROVIDER_SOURCE,
+            subscription_override: false, // Reset override so future provider updates work
           })
           .eq("id", userId);
 
         if (updateError) {
-          logStep("ERROR updating profile for one-time payment", { error: updateError });
+          logStep("ERROR updating profile for one-time payment", { error: updateError, userId });
         } else {
           logStep("Profile activated via one-time Pix payment", { userId, planKey, expiresAt: expiresAtStr });
         }
@@ -386,29 +373,9 @@ serve(async (req) => {
         isUpgrade: newRank >= currentRank,
       });
 
-      if (currentProfile?.status === "bloqueado") {
-        const { error: providerOnlyError } = await supabaseClient
-          .from("profiles")
-          .update(providerState)
-          .eq("id", userId);
-
-        if (providerOnlyError) {
-          logStep("ERROR storing provider state for blocked user", { error: providerOnlyError });
-        } else {
-          logStep("Blocked user preserved; provider state stored only", { userId });
-        }
-      } else if (currentProfile?.subscription_override) {
-        const { error: providerOnlyError } = await supabaseClient
-          .from("profiles")
-          .update(providerState)
-          .eq("id", userId);
-
-        if (providerOnlyError) {
-          logStep("ERROR storing provider state for overridden profile", { error: providerOnlyError });
-        } else {
-          logStep("Manual override active; skipped official provider overwrite", { userId, newPlanType });
-        }
-      } else if (newRank >= currentRank) {
+      // For authorized subscriptions: ALWAYS activate if it's an upgrade or equal plan
+      // Override only protects against downgrades and cancellations, not new payments
+      if (newRank >= currentRank || currentProfile?.status === "bloqueado" || !currentProfile?.plan_type || currentProfile?.plan_type === "free") {
         const { error: updateError } = await supabaseClient
           .from("profiles")
           .update({
@@ -416,19 +383,23 @@ serve(async (req) => {
             status: "aprovado",
             plan_type: newPlanType,
             plan_expires_at: subscriptionEnd,
+            plan_started_at: new Date().toISOString(),
             active: true,
             subscription_source: PROVIDER_SOURCE,
+            subscription_override: false, // Reset override so future provider updates work
           })
           .eq("id", userId);
 
         if (updateError) {
           logStep("ERROR updating profile", { error: updateError });
         } else {
-          logStep("Profile upgraded successfully", {
+          logStep("Profile upgraded/reactivated successfully", {
             userId,
             from: currentProfile?.plan_type,
             to: newPlanType,
             subscriptionEnd,
+            wasBlocked: currentProfile?.status === "bloqueado",
+            wasOverridden: currentProfile?.subscription_override,
           });
         }
 
@@ -449,6 +420,7 @@ serve(async (req) => {
           logStep("Auto-enrolled user in all courses", { userId, courseCount: publishedCourses.length });
         }
       } else {
+        // True downgrade — only store provider state
         const { error: providerOnlyError } = await supabaseClient
           .from("profiles")
           .update(providerState)
