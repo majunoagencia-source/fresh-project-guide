@@ -131,10 +131,15 @@ const PublicPricing = () => {
       return;
     }
 
+    // For Pix, show inline QR code instead of redirecting
+    if (paymentMethod === "pix") {
+      setPixCheckoutPlan(planKey);
+      return;
+    }
+
     setLoadingPlan(planKey);
     try {
-      const functionName = paymentMethod === "pix" ? "create-pix-checkout" : "create-checkout";
-      const { data, error } = await supabase.functions.invoke(functionName, {
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
         body: { planKey, couponCode: appliedCoupon?.code || null },
       });
       if (error) throw error;
