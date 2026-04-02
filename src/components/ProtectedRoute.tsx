@@ -30,8 +30,9 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
   }
 
   if (allowUnpaid) {
-    // allowUnpaid routes: only require login + approved/active profile
-    if (!isApprovedActiveProfile(profile) && !isAdmin) {
+    // allowUnpaid routes: require login + (approved/active profile OR valid individual purchase)
+    const hasAnyValidPurchaseForUnpaid = purchases.some(p => isCoursePurchaseValid(p));
+    if (!isApprovedActiveProfile(profile) && !hasAnyValidPurchaseForUnpaid && !isAdmin) {
       return <Navigate to="/pending" replace />;
     }
     return <>{children}</>;

@@ -29,9 +29,10 @@ const Pending = () => {
       return;
     }
 
-    // If user has valid individual purchases, send them to dashboard
+    // If user has valid individual purchases AND is approved, send them to dashboard
+    // Don't redirect blocked/inactive users to avoid loop with ProtectedRoute
     const hasValidPurchase = purchases.some(p => isCoursePurchaseValid(p));
-    if (hasValidPurchase) {
+    if (hasValidPurchase && profile?.status === "aprovado") {
       navigate("/", { replace: true });
     }
   }, [isLoading, user, hasAccess, purchases, navigate]);
