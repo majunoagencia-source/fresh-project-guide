@@ -28,6 +28,7 @@ interface Student {
   name: string;
   email: string | null;
   phone: string | null;
+  whatsapp_number: string | null;
   status: string;
   active: boolean;
   plan_type: string;
