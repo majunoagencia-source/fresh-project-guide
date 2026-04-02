@@ -729,9 +729,10 @@ const AdminStudents = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos status</SelectItem>
-            <SelectItem value="pendente">Pendente</SelectItem>
-            <SelectItem value="aprovado">Aprovado</SelectItem>
+            <SelectItem value="ativo">Ativo</SelectItem>
+            <SelectItem value="expirado">Expirado</SelectItem>
             <SelectItem value="bloqueado">Bloqueado</SelectItem>
+            <SelectItem value="pendente">Pendente</SelectItem>
           </SelectContent>
         </Select>
         <Select value={filterPlan} onValueChange={setFilterPlan}>
