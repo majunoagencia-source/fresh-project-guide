@@ -99,6 +99,7 @@ const AdminStudents = () => {
   const [formName, setFormName] = useState("");
   const [formEmail, setFormEmail] = useState("");
   const [formPhone, setFormPhone] = useState("");
+  const [formWhatsapp, setFormWhatsapp] = useState("");
   const [formPassword, setFormPassword] = useState("");
   const [formPlanType, setFormPlanType] = useState("mensal");
   const [formPlanExpires, setFormPlanExpires] = useState("");
