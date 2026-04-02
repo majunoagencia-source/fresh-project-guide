@@ -35,7 +35,7 @@ const Pending = () => {
     if (hasValidPurchase && profile?.status === "aprovado") {
       navigate("/", { replace: true });
     }
-  }, [isLoading, user, hasAccess, purchases, navigate]);
+  }, [isLoading, user, hasAccess, purchases, profile, navigate]);
 
   if (isLoading) {
     return (
