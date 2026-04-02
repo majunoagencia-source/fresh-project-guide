@@ -174,6 +174,11 @@ const AdminStudents = () => {
     return new Date(student.plan_expires_at) < new Date();
   };
 
+  const getSubscriptionStatus = (student: Student) => {
+    if (!student.plan_expires_at) return "sem_plano";
+    return new Date(student.plan_expires_at) < new Date() ? "vencida" : "ativa";
+  };
+
   const filtered = useMemo(() => {
     return students.filter((u) => {
       const matchesSearch =
@@ -182,9 +187,39 @@ const AdminStudents = () => {
       const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
       const matchesStatus = filterStatus === "all" || u.status === filterStatus;
       const matchesCourse = filterCourse === "all" || (courseEnrollments[u.id] || []).includes(filterCourse);
-      return matchesSearch && matchesPlan && matchesStatus && matchesCourse;
+      const matchesSubscription = filterSubscription === "all" || getSubscriptionStatus(u) === filterSubscription;
+      return matchesSearch && matchesPlan && matchesStatus && matchesCourse && matchesSubscription;
     });
-  }, [students, search, filterPlan, filterStatus, filterCourse, courseEnrollments]);
+  }, [students, search, filterPlan, filterStatus, filterSubscription, filterCourse, courseEnrollments]);
+
+  const openWhatsApp = (student: Student) => {
+    const number = student.whatsapp_number || student.phone;
+    if (!number) {
+      toast.error("Aluno sem número de WhatsApp cadastrado");
+      return;
+    }
+    const cleanNumber = number.replace(/\D/g, "");
+    const message = encodeURIComponent(
+      `Olá, tudo bem?\n\nIdentificamos que sua assinatura na plataforma Criar Arte com Propósito está vencida.\n\nPara continuar acessando os cursos, renove seu plano no link abaixo:\n\nhttps://criartecomproposito.com.br/planos\n\nCaso já tenha realizado o pagamento, desconsidere esta mensagem.`
+    );
+    window.open(`https://wa.me/${cleanNumber}?text=${message}`, "_blank");
+  };
+
+  const openBulkWhatsApp = () => {
+    const expiredStudents = filtered.filter((s) => isExpired(s) && (s.whatsapp_number || s.phone));
+    if (expiredStudents.length === 0) {
+      toast.error("Nenhum aluno vencido com WhatsApp cadastrado");
+      return;
+    }
+    // Open up to 10 at a time to avoid popup blockers
+    const batch = expiredStudents.slice(0, 10);
+    batch.forEach((s) => openWhatsApp(s));
+    if (expiredStudents.length > 10) {
+      toast.info(`Abrindo ${batch.length} de ${expiredStudents.length} — repita para os próximos`);
+    } else {
+      toast.success(`${batch.length} conversa(s) aberta(s)`);
+    }
+  };
 
   // Selection helpers
   const toggleSelect = (id: string) => {
