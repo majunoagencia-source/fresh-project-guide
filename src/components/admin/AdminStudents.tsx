@@ -317,7 +317,7 @@ const AdminStudents = () => {
   // ── Create / Edit ──
   const openAddForm = () => {
     setEditingStudent(null);
-    setFormName(""); setFormEmail(""); setFormPhone(""); setFormPassword("");
+    setFormName(""); setFormEmail(""); setFormPhone(""); setFormWhatsapp(""); setFormPassword("");
     setFormPlanType("mensal"); setFormPlanExpires(""); setFormStatus("aprovado");
     setFormEnrollCourses([]);
     setShowForm(true);
