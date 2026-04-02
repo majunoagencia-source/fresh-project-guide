@@ -86,6 +86,7 @@ const AdminStudents = () => {
   const [loading, setLoading] = useState(true);
   const [filterPlan, setFilterPlan] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [filterSubscription, setFilterSubscription] = useState("all");
   const [filterCourse, setFilterCourse] = useState("all");
   const [courseEnrollments, setCourseEnrollments] = useState<Record<string, string[]>>({});
 
