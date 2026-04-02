@@ -870,6 +870,9 @@ const AdminStudents = () => {
                 <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setConfirmResetPassword(student)}>
                   <KeyRound className="h-3 w-3" /> Redefinir Senha
                 </Button>
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-green-600 hover:text-green-700" onClick={() => openWhatsApp(student)}>
+                  <MessageCircle className="h-3 w-3" /> WhatsApp
+                </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(student)}>
                   <Trash2 className="h-3 w-3" /> Remover
                 </Button>
