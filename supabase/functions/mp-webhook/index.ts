@@ -194,22 +194,8 @@ serve(async (req) => {
         .eq("id", userId)
         .single();
 
-      if (currentProfile?.status === "bloqueado" || currentProfile?.subscription_override) {
-        const { error: providerOnlyError } = await supabaseClient
-          .from("profiles")
-          .update(providerState)
-          .eq("id", userId);
-
-        if (providerOnlyError) {
-          logStep("ERROR storing provider state for protected one-time payment profile", { error: providerOnlyError, userId });
-        } else {
-          logStep("Protected profile preserved during one-time payment", {
-            userId,
-            blocked: currentProfile?.status === "bloqueado",
-            override: currentProfile?.subscription_override,
-          });
-        }
-      } else {
+      // ALWAYS activate on approved payment — override only protects against downgrades/cancellations
+      {
         const { error: updateError } = await supabaseClient
           .from("profiles")
           .update({
@@ -220,11 +206,12 @@ serve(async (req) => {
             plan_expires_at: expiresAtStr,
             active: true,
             subscription_source: PROVIDER_SOURCE,
+            subscription_override: false, // Reset override so future provider updates work
           })
           .eq("id", userId);
 
         if (updateError) {
-          logStep("ERROR updating profile for one-time payment", { error: updateError });
+          logStep("ERROR updating profile for one-time payment", { error: updateError, userId });
         } else {
           logStep("Profile activated via one-time Pix payment", { userId, planKey, expiresAt: expiresAtStr });
         }
