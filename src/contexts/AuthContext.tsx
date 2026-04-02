@@ -168,6 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     mountedRef.current = true;
+    initialSessionHandledRef.current = false;
 
     const {
       data: { subscription },
@@ -184,17 +185,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      // Skip SIGNED_IN that fires right after getSession to avoid double hydration (flicker)
+      if (event === "SIGNED_IN" && !initialSessionHandledRef.current) {
+        return;
+      }
+
       void hydrateSession(nextSession, event === "SIGNED_IN" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY");
     });
 
     supabase.auth
       .getSession()
       .then(({ data: { session: nextSession } }) => {
-        void hydrateSession(nextSession, false);
+        void hydrateSession(nextSession, false).then(() => {
+          initialSessionHandledRef.current = true;
+        });
       })
       .catch((error) => {
         console.error("Error getting current session:", error);
         resetAuthState();
+        initialSessionHandledRef.current = true;
       });
 
     return () => {
