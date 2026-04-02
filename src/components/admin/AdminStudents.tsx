@@ -341,6 +341,7 @@ const AdminStudents = () => {
     setFormName(latestStudent.name);
     setFormEmail(latestStudent.email || "");
     setFormPhone(latestStudent.phone || "");
+    setFormWhatsapp(latestStudent.whatsapp_number || "");
     setFormPassword("");
     setFormPlanType(["mensal", "semestral", "anual", "free"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "free");
       setFormPlanExpires(latestStudent.plan_expires_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "");
