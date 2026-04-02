@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import {
   Search, Plus, Check, Ban, BookOpen, Pencil, Trash2, Upload, Calendar,
-  KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff,
+  KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff, MessageCircle,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -28,6 +28,7 @@ interface Student {
   name: string;
   email: string | null;
   phone: string | null;
+  whatsapp_number: string | null;
   status: string;
   active: boolean;
   plan_type: string;
@@ -85,6 +86,7 @@ const AdminStudents = () => {
   const [loading, setLoading] = useState(true);
   const [filterPlan, setFilterPlan] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [filterSubscription, setFilterSubscription] = useState("all");
   const [filterCourse, setFilterCourse] = useState("all");
   const [courseEnrollments, setCourseEnrollments] = useState<Record<string, string[]>>({});
 
@@ -97,6 +99,7 @@ const AdminStudents = () => {
   const [formName, setFormName] = useState("");
   const [formEmail, setFormEmail] = useState("");
   const [formPhone, setFormPhone] = useState("");
+  const [formWhatsapp, setFormWhatsapp] = useState("");
   const [formPassword, setFormPassword] = useState("");
   const [formPlanType, setFormPlanType] = useState("mensal");
   const [formPlanExpires, setFormPlanExpires] = useState("");
@@ -132,7 +135,7 @@ const AdminStudents = () => {
   const fetchStudents = async () => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+      .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -171,6 +174,11 @@ const AdminStudents = () => {
     return new Date(student.plan_expires_at) < new Date();
   };
 
+  const getSubscriptionStatus = (student: Student) => {
+    if (!student.plan_expires_at) return "sem_plano";
+    return new Date(student.plan_expires_at) < new Date() ? "vencida" : "ativa";
+  };
+
   const filtered = useMemo(() => {
     return students.filter((u) => {
       const matchesSearch =
@@ -179,9 +187,39 @@ const AdminStudents = () => {
       const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
       const matchesStatus = filterStatus === "all" || u.status === filterStatus;
       const matchesCourse = filterCourse === "all" || (courseEnrollments[u.id] || []).includes(filterCourse);
-      return matchesSearch && matchesPlan && matchesStatus && matchesCourse;
+      const matchesSubscription = filterSubscription === "all" || getSubscriptionStatus(u) === filterSubscription;
+      return matchesSearch && matchesPlan && matchesStatus && matchesCourse && matchesSubscription;
     });
-  }, [students, search, filterPlan, filterStatus, filterCourse, courseEnrollments]);
+  }, [students, search, filterPlan, filterStatus, filterSubscription, filterCourse, courseEnrollments]);
+
+  const openWhatsApp = (student: Student) => {
+    const number = student.whatsapp_number || student.phone;
+    if (!number) {
+      toast.error("Aluno sem número de WhatsApp cadastrado");
+      return;
+    }
+    const cleanNumber = number.replace(/\D/g, "");
+    const message = encodeURIComponent(
+      `Olá, tudo bem?\n\nIdentificamos que sua assinatura na plataforma Criar Arte com Propósito está vencida.\n\nPara continuar acessando os cursos, renove seu plano no link abaixo:\n\nhttps://criartecomproposito.com.br/planos\n\nCaso já tenha realizado o pagamento, desconsidere esta mensagem.`
+    );
+    window.open(`https://wa.me/${cleanNumber}?text=${message}`, "_blank");
+  };
+
+  const openBulkWhatsApp = () => {
+    const expiredStudents = filtered.filter((s) => isExpired(s) && (s.whatsapp_number || s.phone));
+    if (expiredStudents.length === 0) {
+      toast.error("Nenhum aluno vencido com WhatsApp cadastrado");
+      return;
+    }
+    // Open up to 10 at a time to avoid popup blockers
+    const batch = expiredStudents.slice(0, 10);
+    batch.forEach((s) => openWhatsApp(s));
+    if (expiredStudents.length > 10) {
+      toast.info(`Abrindo ${batch.length} de ${expiredStudents.length} — repita para os próximos`);
+    } else {
+      toast.success(`${batch.length} conversa(s) aberta(s)`);
+    }
+  };
 
   // Selection helpers
   const toggleSelect = (id: string) => {
@@ -279,7 +317,7 @@ const AdminStudents = () => {
   // ── Create / Edit ──
   const openAddForm = () => {
     setEditingStudent(null);
-    setFormName(""); setFormEmail(""); setFormPhone(""); setFormPassword("");
+    setFormName(""); setFormEmail(""); setFormPhone(""); setFormWhatsapp(""); setFormPassword("");
     setFormPlanType("mensal"); setFormPlanExpires(""); setFormStatus("aprovado");
     setFormEnrollCourses([]);
     setShowForm(true);
@@ -288,7 +326,7 @@ const AdminStudents = () => {
   const openEditForm = async (student: Student) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+      .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
       .eq("id", student.id)
       .single();
 
@@ -303,6 +341,7 @@ const AdminStudents = () => {
     setFormName(latestStudent.name);
     setFormEmail(latestStudent.email || "");
     setFormPhone(latestStudent.phone || "");
+    setFormWhatsapp(latestStudent.whatsapp_number || "");
     setFormPassword("");
     setFormPlanType(["mensal", "semestral", "anual", "free"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "free");
       setFormPlanExpires(latestStudent.plan_expires_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "");
@@ -324,6 +363,7 @@ const AdminStudents = () => {
         const updates: Record<string, any> = {
           name: formName.trim(),
           phone: formPhone.trim() || null,
+          whatsapp_number: formWhatsapp.trim() || null,
           plan_type: formPlanType,
           plan_expires_at: formPlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType)),
           status: formStatus,
@@ -640,7 +680,10 @@ const AdminStudents = () => {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Users className="h-6 w-6" /> Alunos
         </h1>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" size="sm" className="gap-2" onClick={openBulkWhatsApp}>
+            <MessageCircle className="h-4 w-4" /> Cobrar Vencidos
+          </Button>
           <Button variant="outline" onClick={() => setShowBulkImport(true)} size="sm" className="gap-2">
             <Upload className="h-4 w-4" /> Importar
           </Button>
@@ -692,6 +735,17 @@ const AdminStudents = () => {
             <SelectItem value="mensal">Mensal</SelectItem>
             <SelectItem value="semestral">Semestral</SelectItem>
             <SelectItem value="anual">Anual</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterSubscription} onValueChange={setFilterSubscription}>
+          <SelectTrigger className="w-full sm:w-40 bg-card border-border">
+            <SelectValue placeholder="Assinatura" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas assinaturas</SelectItem>
+            <SelectItem value="ativa">Ativa</SelectItem>
+            <SelectItem value="vencida">Vencida</SelectItem>
+            <SelectItem value="sem_plano">Sem plano</SelectItem>
           </SelectContent>
         </Select>
         <Select value={filterCourse} onValueChange={setFilterCourse}>
@@ -816,6 +870,9 @@ const AdminStudents = () => {
                 <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setConfirmResetPassword(student)}>
                   <KeyRound className="h-3 w-3" /> Redefinir Senha
                 </Button>
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1 text-green-600 hover:text-green-700" onClick={() => openWhatsApp(student)}>
+                  <MessageCircle className="h-3 w-3" /> WhatsApp
+                </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs gap-1 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(student)}>
                   <Trash2 className="h-3 w-3" /> Remover
                 </Button>
@@ -854,6 +911,10 @@ const AdminStudents = () => {
             <div>
               <Label>Telefone</Label>
               <Input value={formPhone} onChange={(e) => setFormPhone(e.target.value)} className="bg-muted/30 border-border" />
+            </div>
+            <div>
+              <Label>WhatsApp</Label>
+              <Input value={formWhatsapp} onChange={(e) => setFormWhatsapp(e.target.value)} className="bg-muted/30 border-border" placeholder="5537999999999" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

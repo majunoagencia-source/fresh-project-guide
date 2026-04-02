@@ -728,6 +728,7 @@ export type Database = {
           subscription_override: boolean
           subscription_source: string
           updated_at: string
+          whatsapp_number: string | null
         }
         Insert: {
           active?: boolean
@@ -748,6 +749,7 @@ export type Database = {
           subscription_override?: boolean
           subscription_source?: string
           updated_at?: string
+          whatsapp_number?: string | null
         }
         Update: {
           active?: boolean
@@ -768,6 +770,7 @@ export type Database = {
           subscription_override?: boolean
           subscription_source?: string
           updated_at?: string
+          whatsapp_number?: string | null
         }
         Relationships: []
       }
