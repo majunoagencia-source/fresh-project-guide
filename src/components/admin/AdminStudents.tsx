@@ -41,6 +41,14 @@ interface Course {
   title: string;
 }
 
+interface StudentStats {
+  pending: number;
+  active: number;
+  expired: number;
+  blocked: number;
+  total: number;
+}
+
 const statusColors: Record<string, string> = {
   pendente: "bg-yellow-500/20 text-yellow-400",
   aprovado: "bg-green-500/20 text-green-400",
@@ -81,6 +89,7 @@ const formatPlanDate = (dateStr: string | null) => {
 
 const AdminStudents = () => {
   const [students, setStudents] = useState<Student[]>([]);
+  const [stats, setStats] = useState<StudentStats>({ pending: 0, active: 0, expired: 0, blocked: 0, total: 0 });
   const [courses, setCourses] = useState<Course[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -133,17 +142,49 @@ const AdminStudents = () => {
   const [confirmResetPassword, setConfirmResetPassword] = useState<Student | null>(null);
 
   const fetchStudents = async () => {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
-      .order("created_at", { ascending: false });
+    const nowIso = new Date().toISOString();
 
-    if (error) {
+    const [studentsRes, totalRes, activeRes, expiredRes, blockedRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
+        .order("created_at", { ascending: false }),
+      supabase.from("profiles").select("id", { count: "exact", head: true }),
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "aprovado")
+        .gte("plan_expires_at", nowIso),
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "aprovado")
+        .lt("plan_expires_at", nowIso),
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "bloqueado"),
+    ]);
+
+    if (studentsRes.error) {
       toast.error("Erro ao carregar alunos");
       setStudents([]);
     } else {
-      setStudents((data as Student[]) || []);
+      setStudents((studentsRes.data as Student[]) || []);
     }
+
+    const total = totalRes.count || 0;
+    const active = activeRes.count || 0;
+    const expired = expiredRes.count || 0;
+    const blocked = blockedRes.count || 0;
+
+    setStats({
+      total,
+      active,
+      expired,
+      blocked,
+      pending: Math.max(0, total - active - expired - blocked),
+    });
 
     setLoading(false);
   };
@@ -170,7 +211,7 @@ const AdminStudents = () => {
   }, []);
 
   const isExpired = (student: Student) => {
-    if (!student.plan_expires_at) return false;
+    if (student.status !== "aprovado" || !student.plan_expires_at) return false;
     return new Date(student.plan_expires_at) < new Date();
   };
 
@@ -182,8 +223,8 @@ const AdminStudents = () => {
   const getClassification = (u: Student) => {
     if (u.status === "bloqueado") return "bloqueado";
     if (u.status === "aprovado" && u.plan_expires_at && new Date(u.plan_expires_at) >= new Date()) return "ativo";
-    if (u.status === "aprovado") return "expirado";
-    return u.status; // pendente etc
+    if (u.status === "aprovado" && u.plan_expires_at && new Date(u.plan_expires_at) < new Date()) return "expirado";
+    return "pendente";
   };
 
   const filtered = useMemo(() => {
@@ -704,11 +745,11 @@ const AdminStudents = () => {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { label: "Pendentes", count: students.filter((u) => u.status === "pendente").length, color: "text-yellow-400" },
-          { label: "Ativos", count: students.filter((u) => u.status === "aprovado").length, color: "text-green-400" },
-          { label: "Bloqueados", count: students.filter((u) => u.status === "bloqueado").length, color: "text-red-400" },
-          { label: "Expirados", count: students.filter((u) => isExpired(u)).length, color: "text-orange-400" },
-          { label: "Total", count: students.length, color: "text-foreground" },
+          { label: "Pendentes", count: stats.pending, color: "text-yellow-400" },
+          { label: "Ativos", count: stats.active, color: "text-green-400" },
+          { label: "Bloqueados", count: stats.blocked, color: "text-red-400" },
+          { label: "Expirados", count: stats.expired, color: "text-orange-400" },
+          { label: "Total", count: stats.total, color: "text-foreground" },
         ].map((stat) => (
           <div key={stat.label} className="bg-card rounded-lg p-3 border border-border text-center">
             <p className={`text-2xl font-bold ${stat.color}`}>{stat.count}</p>
