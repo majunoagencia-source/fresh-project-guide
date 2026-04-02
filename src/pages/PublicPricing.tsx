@@ -71,6 +71,7 @@ const PublicPricing = () => {
   const [searchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"recorrente" | "pix">("recorrente");
+  const [pixCheckoutPlan, setPixCheckoutPlan] = useState<PlanKey | null>(null);
   const [couponInput, setCouponInput] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
