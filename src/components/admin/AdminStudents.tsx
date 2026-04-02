@@ -912,6 +912,10 @@ const AdminStudents = () => {
               <Label>Telefone</Label>
               <Input value={formPhone} onChange={(e) => setFormPhone(e.target.value)} className="bg-muted/30 border-border" />
             </div>
+            <div>
+              <Label>WhatsApp</Label>
+              <Input value={formWhatsapp} onChange={(e) => setFormWhatsapp(e.target.value)} className="bg-muted/30 border-border" placeholder="5537999999999" />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label>Plano</Label>
