@@ -680,7 +680,10 @@ const AdminStudents = () => {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Users className="h-6 w-6" /> Alunos
         </h1>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" size="sm" className="gap-2" onClick={openBulkWhatsApp}>
+            <MessageCircle className="h-4 w-4" /> Cobrar Vencidos
+          </Button>
           <Button variant="outline" onClick={() => setShowBulkImport(true)} size="sm" className="gap-2">
             <Upload className="h-4 w-4" /> Importar
           </Button>
