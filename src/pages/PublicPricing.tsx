@@ -9,6 +9,7 @@ import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowL
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { buildAuthPlanPath, buildCheckoutRedirectPath, isValidPlanKey, shouldAutoStartCheckout } from "@/lib/checkout";
+import PixInlinePayment from "@/components/PixInlinePayment";
 
 interface AppliedCoupon {
   code: string;
@@ -70,6 +71,7 @@ const PublicPricing = () => {
   const [searchParams] = useSearchParams();
   const [loadingPlan, setLoadingPlan] = useState<PlanKey | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"recorrente" | "pix">("recorrente");
+  const [pixCheckoutPlan, setPixCheckoutPlan] = useState<PlanKey | null>(null);
   const [couponInput, setCouponInput] = useState("");
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
@@ -129,10 +131,15 @@ const PublicPricing = () => {
       return;
     }
 
+    // For Pix, show inline QR code instead of redirecting
+    if (paymentMethod === "pix") {
+      setPixCheckoutPlan(planKey);
+      return;
+    }
+
     setLoadingPlan(planKey);
     try {
-      const functionName = paymentMethod === "pix" ? "create-pix-checkout" : "create-checkout";
-      const { data, error } = await supabase.functions.invoke(functionName, {
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
         body: { planKey, couponCode: appliedCoupon?.code || null },
       });
       if (error) throw error;
@@ -287,6 +294,15 @@ const PublicPricing = () => {
             )}
           </div>
 
+          {pixCheckoutPlan ? (
+            <div className="max-w-md mx-auto">
+              <PixInlinePayment
+                planKey={pixCheckoutPlan}
+                couponCode={appliedCoupon?.code}
+                onBack={() => setPixCheckoutPlan(null)}
+              />
+            </div>
+          ) : (
           <div className="grid gap-6 md:grid-cols-3 max-w-4xl mx-auto">
             {(Object.keys(PLANS) as PlanKey[]).map((key) => {
               const plan = PLANS[key];
@@ -450,6 +466,7 @@ const PublicPricing = () => {
               );
             })}
           </div>
+          )}
 
           <div className="text-center mt-10 space-y-2">
             <p className="text-sm" style={{ color: '#888' }}>
