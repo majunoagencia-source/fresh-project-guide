@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import {
   Search, Plus, Check, Ban, BookOpen, Pencil, Trash2, Upload, Calendar,
-  KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff,
+  KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff, MessageCircle,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
