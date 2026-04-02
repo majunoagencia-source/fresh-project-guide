@@ -3,24 +3,25 @@ import { supabase } from "@/integrations/supabase/client";
 import { Users, BookOpen, Layers, FileText } from "lucide-react";
 
 const AdminDashboard = () => {
-  const [stats, setStats] = useState({ students: 0, courses: 0, modules: 0, lessons: 0, pending: 0, active: 0, blocked: 0 });
+  const [stats, setStats] = useState({ students: 0, courses: 0, modules: 0, lessons: 0, active: 0, expired: 0, blocked: 0 });
 
   useEffect(() => {
     const load = async () => {
       const [profiles, courses, modules, lessons] = await Promise.all([
-        supabase.from("profiles").select("id, status"),
+        supabase.from("profiles").select("id, status, plan_expires_at"),
         supabase.from("courses").select("id"),
         supabase.from("course_modules").select("id"),
         supabase.from("lessons").select("id"),
       ]);
       const p = profiles.data || [];
+      const now = new Date();
       setStats({
         students: p.length,
         courses: courses.data?.length || 0,
         modules: modules.data?.length || 0,
         lessons: lessons.data?.length || 0,
-        pending: p.filter((u) => u.status === "pendente").length,
-        active: p.filter((u) => u.status === "aprovado").length,
+        active: p.filter((u) => u.status === "aprovado" && u.plan_expires_at && new Date(u.plan_expires_at) >= now).length,
+        expired: p.filter((u) => u.status === "aprovado" && (!u.plan_expires_at || new Date(u.plan_expires_at) < now)).length,
         blocked: p.filter((u) => u.status === "bloqueado").length,
       });
     };
@@ -35,8 +36,8 @@ const AdminDashboard = () => {
   ];
 
   const statusCards = [
-    { label: "Pendentes", value: stats.pending, color: "text-yellow-400" },
     { label: "Ativos", value: stats.active, color: "text-green-400" },
+    { label: "Expirados", value: stats.expired, color: "text-yellow-400" },
     { label: "Bloqueados", value: stats.blocked, color: "text-red-400" },
   ];
 
