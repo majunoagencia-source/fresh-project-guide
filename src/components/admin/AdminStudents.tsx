@@ -363,6 +363,7 @@ const AdminStudents = () => {
         const updates: Record<string, any> = {
           name: formName.trim(),
           phone: formPhone.trim() || null,
+          whatsapp_number: formWhatsapp.trim() || null,
           plan_type: formPlanType,
           plan_expires_at: formPlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType)),
           status: formStatus,
