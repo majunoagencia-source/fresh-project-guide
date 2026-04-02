@@ -94,7 +94,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const syncSessionOnly = useCallback((nextSession: Session | null) => {
     if (!mountedRef.current) return;
     setSession(nextSession);
-    setUser(nextSession?.user ?? null);
+    // Only update user state if the user ID actually changed to avoid cascading re-renders
+    setUser(prev => {
+      const nextUser = nextSession?.user ?? null;
+      if (prev?.id === nextUser?.id) return prev;
+      return nextUser;
+    });
   }, []);
 
   const hydrateSession = useCallback(async (nextSession: Session | null, showLoader = true) => {
