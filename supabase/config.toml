@@ -23,3 +23,6 @@ verify_jwt = false
 
 [functions.check-first-access]
 verify_jwt = false
+
+[functions.create-pix-payment]
+verify_jwt = false
