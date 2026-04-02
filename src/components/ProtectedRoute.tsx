@@ -29,7 +29,15 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
     return <Navigate to="/" replace />;
   }
 
-  if (!allowUnpaid && !canAccessProtectedContent(profile, isAdmin)) {
+  if (allowUnpaid) {
+    // allowUnpaid routes: only require login + approved/active profile
+    if (!isApprovedActiveProfile(profile) && !isAdmin) {
+      return <Navigate to="/pending" replace />;
+    }
+    return <>{children}</>;
+  }
+
+  if (!canAccessProtectedContent(profile, isAdmin)) {
     // Check if user has ANY valid individual purchase — if so, allow into the app
     // but each page (Dashboard, CoursePage) must still check per-course access
     const hasAnyValidPurchase = isApprovedActiveProfile(profile) && purchases.some(p =>
