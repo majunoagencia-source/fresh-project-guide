@@ -157,7 +157,12 @@ const PublicPricing = () => {
     void handleCheckout(selectedPlan);
   }, [user, hasSelectedPlan, searchParams, selectedPlan]);
 
-  const isCurrentPlan = (key: string) => profile?.plan_type === key;
+  const isCurrentPlan = (key: string) => {
+    if (profile?.plan_type !== key) return false;
+    // Only treat as "current" if plan is not expired
+    if (!profile?.plan_expires_at) return false;
+    return new Date() <= new Date(profile.plan_expires_at);
+  };
 
   return (
     <div className="min-h-screen" style={{ background: '#121212' }}>
