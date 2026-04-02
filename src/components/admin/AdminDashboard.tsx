@@ -36,8 +36,8 @@ const AdminDashboard = () => {
   ];
 
   const statusCards = [
-    { label: "Pendentes", value: stats.pending, color: "text-yellow-400" },
     { label: "Ativos", value: stats.active, color: "text-green-400" },
+    { label: "Expirados", value: stats.expired, color: "text-yellow-400" },
     { label: "Bloqueados", value: stats.blocked, color: "text-red-400" },
   ];
 
