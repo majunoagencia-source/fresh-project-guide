@@ -465,6 +465,7 @@ const PublicPricing = () => {
               );
             })}
           </div>
+          )}
 
           <div className="text-center mt-10 space-y-2">
             <p className="text-sm" style={{ color: '#888' }}>
