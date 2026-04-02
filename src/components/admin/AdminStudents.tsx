@@ -326,7 +326,7 @@ const AdminStudents = () => {
   const openEditForm = async (student: Student) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, name, email, phone, status, active, plan_type, plan_expires_at, created_at")
+      .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
       .eq("id", student.id)
       .single();
 
