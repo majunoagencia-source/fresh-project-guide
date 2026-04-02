@@ -7,25 +7,41 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     const load = async () => {
-      const [profiles, courses, modules, lessons] = await Promise.all([
-        supabase.from("profiles").select("id, status, plan_expires_at"),
-        supabase.from("courses").select("id"),
-        supabase.from("course_modules").select("id"),
-        supabase.from("lessons").select("id"),
+      const nowIso = new Date().toISOString();
+
+      const [profiles, activeProfiles, expiredProfiles, blockedProfiles, courses, modules, lessons] = await Promise.all([
+        supabase.from("profiles").select("id", { count: "exact", head: true }),
+        supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "aprovado")
+          .gte("plan_expires_at", nowIso),
+        supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "aprovado")
+          .lt("plan_expires_at", nowIso),
+        supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "bloqueado"),
+        supabase.from("courses").select("id", { count: "exact", head: true }),
+        supabase.from("course_modules").select("id", { count: "exact", head: true }),
+        supabase.from("lessons").select("id", { count: "exact", head: true }),
       ]);
-      const p = profiles.data || [];
-      const now = new Date();
+
       setStats({
-        students: p.length,
-        courses: courses.data?.length || 0,
-        modules: modules.data?.length || 0,
-        lessons: lessons.data?.length || 0,
-        active: p.filter((u) => u.status === "aprovado" && u.plan_expires_at && new Date(u.plan_expires_at) >= now).length,
-        expired: p.filter((u) => u.status === "aprovado" && (!u.plan_expires_at || new Date(u.plan_expires_at) < now)).length,
-        blocked: p.filter((u) => u.status === "bloqueado").length,
+        students: profiles.count || 0,
+        courses: courses.count || 0,
+        modules: modules.count || 0,
+        lessons: lessons.count || 0,
+        active: activeProfiles.count || 0,
+        expired: expiredProfiles.count || 0,
+        blocked: blockedProfiles.count || 0,
       });
     };
-    load();
+
+    void load();
   }, []);
 
   const cards = [
