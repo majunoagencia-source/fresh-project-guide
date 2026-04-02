@@ -737,6 +737,17 @@ const AdminStudents = () => {
             <SelectItem value="anual">Anual</SelectItem>
           </SelectContent>
         </Select>
+        <Select value={filterSubscription} onValueChange={setFilterSubscription}>
+          <SelectTrigger className="w-full sm:w-40 bg-card border-border">
+            <SelectValue placeholder="Assinatura" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas assinaturas</SelectItem>
+            <SelectItem value="ativa">Ativa</SelectItem>
+            <SelectItem value="vencida">Vencida</SelectItem>
+            <SelectItem value="sem_plano">Sem plano</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={filterCourse} onValueChange={setFilterCourse}>
           <SelectTrigger className="w-full sm:w-44 bg-card border-border">
             <SelectValue placeholder="Curso" />
