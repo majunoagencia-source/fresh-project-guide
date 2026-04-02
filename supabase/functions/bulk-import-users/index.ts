@@ -11,6 +11,20 @@ const logStep = (step: string, details?: any) => {
   console.log(`[BULK-IMPORT] ${step}${detailsStr}`);
 };
 
+const MANUAL_SUBSCRIPTION_SOURCE = "admin_manual";
+
+const buildManualProfileUpdates = (updates: Record<string, unknown>) => {
+  const normalizedUpdates = { ...updates };
+  const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some((field) => field in normalizedUpdates);
+
+  if (touchesSubscription) {
+    normalizedUpdates.subscription_override = true;
+    normalizedUpdates.subscription_source = MANUAL_SUBSCRIPTION_SOURCE;
+  }
+
+  return normalizedUpdates;
+};
+
 const calcExpiration = (planType: string): string | null => {
   const now = new Date();
   if (planType === "mensal") now.setMonth(now.getMonth() + 1);
@@ -88,14 +102,14 @@ serve(async (req) => {
         if (existingProfile) {
           const { error: updateError } = await supabaseAdmin
             .from("profiles")
-            .update({
+            .update(buildManualProfileUpdates({
               email,
               plan_type: planType,
               plan_expires_at: expiresAt,
               status,
               active: status === "aprovado",
               ...(entry.name ? { name } : {}),
-            })
+            }))
             .eq("id", existingProfile.id);
 
           if (updateError) {
@@ -131,12 +145,14 @@ serve(async (req) => {
               .from("profiles")
               .upsert({
                 id: newUser.user.id,
-                email,
-                name,
-                plan_type: planType,
-                plan_expires_at: expiresAt,
-                status,
-                active: status === "aprovado",
+                ...buildManualProfileUpdates({
+                  email,
+                  name,
+                  plan_type: planType,
+                  plan_expires_at: expiresAt,
+                  status,
+                  active: status === "aprovado",
+                }),
               }, { onConflict: "id" });
 
             if (upsertError) {

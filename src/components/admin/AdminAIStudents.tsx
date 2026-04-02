@@ -12,6 +12,22 @@ interface LogEntry {
   timestamp: string;
 }
 
+const updateStudentStatus = async (userId: string, status: "aprovado" | "bloqueado") => {
+  const { data, error } = await supabase.functions.invoke("admin-manage-user", {
+    body: {
+      action: "update_user",
+      userId,
+      updates: {
+        status,
+        active: status === "aprovado",
+      },
+    },
+  });
+
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+};
+
 const AdminAIStudents = () => {
   const [prompt, setPrompt] = useState("");
   const [processing, setProcessing] = useState(false);
@@ -38,7 +54,7 @@ const AdminAIStudents = () => {
         const name = prompt.replace(/aprovar|aluno|aluna/gi, "").trim();
         const { data } = await supabase.from("profiles").select("id, name").ilike("name", `%${name}%`).limit(1).single();
         if (data) {
-          await supabase.from("profiles").update({ status: "aprovado", active: true }).eq("id", data.id);
+          await updateStudentStatus(data.id, "aprovado");
           result = `✅ Aluno "${data.name}" aprovado com sucesso.`;
         } else {
           result = `❌ Aluno "${name}" não encontrado.`;
@@ -47,7 +63,7 @@ const AdminAIStudents = () => {
         const name = prompt.replace(/bloquear|aluno|aluna/gi, "").trim();
         const { data } = await supabase.from("profiles").select("id, name").ilike("name", `%${name}%`).limit(1).single();
         if (data) {
-          await supabase.from("profiles").update({ status: "bloqueado", active: false }).eq("id", data.id);
+          await updateStudentStatus(data.id, "bloqueado");
           result = `🚫 Aluno "${data.name}" bloqueado.`;
         } else {
           result = `❌ Aluno "${name}" não encontrado.`;

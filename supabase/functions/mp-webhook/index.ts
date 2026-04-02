@@ -184,6 +184,7 @@ serve(async (req) => {
       const expiresAt = new Date();
       expiresAt.setMonth(expiresAt.getMonth() + months);
       const expiresAtStr = expiresAt.toISOString();
+      const providerState = buildProviderState(planKey, expiresAtStr, "approved_onetime");
 
       logStep("Activating one-time plan", { userId, planKey, months, expiresAt: expiresAtStr });
 
@@ -193,22 +194,32 @@ serve(async (req) => {
         .eq("id", userId)
         .single();
 
-      if (currentProfile?.status === "bloqueado") {
-        logStep("User blocked, storing provider state only", { userId });
+      if (currentProfile?.status === "bloqueado" || currentProfile?.subscription_override) {
+        const { error: providerOnlyError } = await supabaseClient
+          .from("profiles")
+          .update(providerState)
+          .eq("id", userId);
+
+        if (providerOnlyError) {
+          logStep("ERROR storing provider state for protected one-time payment profile", { error: providerOnlyError, userId });
+        } else {
+          logStep("Protected profile preserved during one-time payment", {
+            userId,
+            blocked: currentProfile?.status === "bloqueado",
+            override: currentProfile?.subscription_override,
+          });
+        }
       } else {
         const { error: updateError } = await supabaseClient
           .from("profiles")
           .update({
+            ...providerState,
             status: "aprovado",
             plan_type: planKey,
             plan_started_at: new Date().toISOString(),
             plan_expires_at: expiresAtStr,
             active: true,
             subscription_source: PROVIDER_SOURCE,
-            provider_plan_type: planKey,
-            provider_plan_expires_at: expiresAtStr,
-            provider_subscription_status: "approved_onetime",
-            provider_synced_at: new Date().toISOString(),
           })
           .eq("id", userId);
 
