@@ -9,6 +9,7 @@ import { Check, Crown, Sparkles, Loader2, Tag, X, Calculator, Lock, Star, ArrowL
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { buildAuthPlanPath, buildCheckoutRedirectPath, isValidPlanKey, shouldAutoStartCheckout } from "@/lib/checkout";
+import PixInlinePayment from "@/components/PixInlinePayment";
 
 interface AppliedCoupon {
   code: string;
