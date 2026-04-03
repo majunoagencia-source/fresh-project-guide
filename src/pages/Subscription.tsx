@@ -8,7 +8,6 @@ import { CreditCard, Mail, Calendar, Clock, BadgeCheck, AlertCircle, RefreshCw, 
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import EarlyRenewal from "@/components/EarlyRenewal";
-import { toast } from "sonner";
 
 const planLabels: Record<string, string> = {
   free: "Gratuito",
