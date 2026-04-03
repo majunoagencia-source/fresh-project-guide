@@ -23,7 +23,7 @@ export interface PixInlinePaymentProps {
   onPaymentConfirmed?: () => void;
 }
 
-const PixInlinePayment = ({ planKey, couponCode, onBack }: PixInlinePaymentProps) => {
+const PixInlinePayment = ({ planKey, couponCode, isRenewal, onBack, onPaymentConfirmed }: PixInlinePaymentProps) => {
   const { refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
