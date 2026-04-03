@@ -818,7 +818,7 @@ const AdminStudents = () => {
           </SelectContent>
         </Select>
         <Select value={filterPlan} onValueChange={setFilterPlan}>
-          <SelectTrigger className="w-full sm:w-36 bg-card border-border">
+          <SelectTrigger className="w-full sm:w-44 bg-card border-border">
             <SelectValue placeholder="Plano" />
           </SelectTrigger>
           <SelectContent>
@@ -826,6 +826,10 @@ const AdminStudents = () => {
             <SelectItem value="mensal">Mensal</SelectItem>
             <SelectItem value="semestral">Semestral</SelectItem>
             <SelectItem value="anual">Anual</SelectItem>
+            <SelectItem value="avulso">Produtos avulsos</SelectItem>
+            {Object.entries(KNOWN_COURSE_IDS).map(([id, label]) => (
+              <SelectItem key={id} value={`course:${id}`}>{label}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={filterSubscription} onValueChange={setFilterSubscription}>
