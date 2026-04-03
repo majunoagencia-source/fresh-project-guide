@@ -130,6 +130,7 @@ serve(async (req) => {
           plan_key: planKey,
           months: plan.months,
           payment_type: "pix_onetime",
+          is_renewal: !!isRenewal,
         }),
         notification_url: notificationUrl,
       }),
