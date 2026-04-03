@@ -27,6 +27,7 @@ import PaymentProcessing from "./pages/PaymentProcessing";
 import PublicPricing from "./pages/PublicPricing";
 import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 import { buildCoursePath } from "@/lib/course-routes";
+import FloatingShopButton from "@/components/FloatingShopButton";
 
 const queryClient = new QueryClient();
 const COURSE_ARQUIVOS_SLUG = "acesse-seus-arquivos";
@@ -90,6 +91,7 @@ const App = () => (
             <Route path="/conselhos-papai" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <FloatingShopButton />
           <BottomNav />
         </AuthProvider>
       </BrowserRouter>
