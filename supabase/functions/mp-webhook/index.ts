@@ -179,22 +179,35 @@ serve(async (req) => {
       const userId = refData.user_id;
       const planKey = refData.plan_key;
       const months = refData.months || 1;
-
-      // Calculate expiration date
-      const expiresAt = new Date();
-      expiresAt.setMonth(expiresAt.getMonth() + months);
-      const expiresAtStr = expiresAt.toISOString();
-      const providerState = buildProviderState(planKey, expiresAtStr, "approved_onetime");
-
-      logStep("Activating one-time plan", { userId, planKey, months, expiresAt: expiresAtStr });
+      const isRenewal = refData.is_renewal || false;
 
       const { data: currentProfile } = await supabaseClient
         .from("profiles")
-        .select("plan_type, status, subscription_override")
+        .select("plan_type, status, subscription_override, plan_expires_at")
         .eq("id", userId)
         .single();
 
-      // ALWAYS activate on approved payment — override only protects against downgrades/cancellations
+      // Calculate expiration date - additive for renewals
+      let baseDate: Date;
+      if (isRenewal && currentProfile?.plan_expires_at) {
+        const currentExpiry = new Date(currentProfile.plan_expires_at);
+        // If current expiry is in the future, add from there; otherwise add from now
+        baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
+      } else {
+        baseDate = new Date();
+      }
+      
+      const previousExpiresAt = currentProfile?.plan_expires_at || null;
+      const expiresAt = new Date(baseDate);
+      expiresAt.setMonth(expiresAt.getMonth() + months);
+      // Normalize to noon UTC to avoid timezone shifts
+      expiresAt.setUTCHours(12, 0, 0, 0);
+      const expiresAtStr = expiresAt.toISOString();
+      const providerState = buildProviderState(planKey, expiresAtStr, "approved_onetime");
+
+      logStep("Activating one-time plan", { userId, planKey, months, expiresAt: expiresAtStr, isRenewal, baseDate: baseDate.toISOString() });
+
+      // ALWAYS activate on approved payment
       {
         const { error: updateError } = await supabaseClient
           .from("profiles")
@@ -206,15 +219,30 @@ serve(async (req) => {
             plan_expires_at: expiresAtStr,
             active: true,
             subscription_source: PROVIDER_SOURCE,
-            subscription_override: false, // Reset override so future provider updates work
+            subscription_override: false,
           })
           .eq("id", userId);
 
         if (updateError) {
           logStep("ERROR updating profile for one-time payment", { error: updateError, userId });
         } else {
-          logStep("Profile activated via one-time Pix payment", { userId, planKey, expiresAt: expiresAtStr });
+          logStep("Profile activated via one-time Pix payment", { userId, planKey, expiresAt: expiresAtStr, isRenewal });
         }
+
+        // Record renewal history
+        await supabaseClient
+          .from("subscription_renewals")
+          .insert({
+            user_id: userId,
+            plan_key: planKey,
+            months_added: months,
+            previous_expires_at: previousExpiresAt,
+            new_expires_at: expiresAtStr,
+            payment_id: String(payment.id),
+            payment_method: "pix",
+            amount_paid: payment.transaction_amount || 0,
+          });
+        logStep("Renewal history recorded", { userId, planKey, isRenewal });
 
         // Auto-enroll in all courses
         const { data: publishedCourses } = await supabaseClient
