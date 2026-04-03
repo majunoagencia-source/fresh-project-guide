@@ -931,6 +931,12 @@ const AdminStudents = () => {
                       </span>
                     )}
                   </div>
+                  {/* Enrolled courses */}
+                  {(courseEnrollments[student.id]?.length || 0) > 0 && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Cursos: {courseEnrollments[student.id].map((cid) => getCourseName(cid)).join(", ")}
+                    </p>
+                  )}
                 </div>
                 {/* Quick plan */}
                 <Select value={["mensal", "semestral", "anual", "free"].includes(student.plan_type) ? student.plan_type : "free"} onValueChange={(v) => updatePlan(student, v)}>
@@ -956,6 +962,9 @@ const AdminStudents = () => {
                     <Ban className="h-3 w-3" /> Bloquear
                   </Button>
                 )}
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openAccessAudit(student)}>
+                  <Eye className="h-3 w-3" /> Conteúdos
+                </Button>
                 <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openEnrollments(student)}>
                   <BookOpen className="h-3 w-3" /> Cursos
                 </Button>
