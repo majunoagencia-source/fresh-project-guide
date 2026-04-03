@@ -240,12 +240,25 @@ const AdminStudents = () => {
     return "pendente";
   };
 
+  const isPaidPlan = (pt: string) => ["mensal", "semestral", "anual"].includes(pt);
+  const isAvulso = (u: Student) => !isPaidPlan(u.plan_type) && (courseEnrollments[u.id]?.length || 0) > 0;
+
   const filtered = useMemo(() => {
     return students.filter((u) => {
       const matchesSearch =
         u.name.toLowerCase().includes(search.toLowerCase()) ||
         (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
-      const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
+
+      let matchesPlan = true;
+      if (filterPlan === "mensal" || filterPlan === "semestral" || filterPlan === "anual") {
+        matchesPlan = u.plan_type === filterPlan;
+      } else if (filterPlan === "avulso") {
+        matchesPlan = isAvulso(u);
+      } else if (filterPlan.startsWith("course:")) {
+        const cid = filterPlan.replace("course:", "");
+        matchesPlan = (courseEnrollments[u.id] || []).includes(cid);
+      }
+
       const classification = getClassification(u);
       const matchesStatus = filterStatus === "all" || filterStatus === u.status || filterStatus === classification;
       const matchesCourse = filterCourse === "all" || (courseEnrollments[u.id] || []).includes(filterCourse);
@@ -253,6 +266,21 @@ const AdminStudents = () => {
       return matchesSearch && matchesPlan && matchesStatus && matchesCourse && matchesSubscription;
     });
   }, [students, search, filterPlan, filterStatus, filterSubscription, filterCourse, courseEnrollments]);
+
+  const getCourseName = (courseId: string) => {
+    if (KNOWN_COURSE_IDS[courseId]) return KNOWN_COURSE_IDS[courseId];
+    const c = courses.find((c) => c.id === courseId);
+    return c?.title || courseId.slice(0, 8);
+  };
+
+  const openAccessAudit = async (student: Student) => {
+    setAccessStudent(student);
+    const { data } = await supabase
+      .from("course_purchases")
+      .select("course_id, lifetime, expires_at, purchase_type")
+      .eq("user_id", student.id);
+    setAccessPurchases(data || []);
+  };
 
   const openWhatsApp = (student: Student) => {
     const number = student.whatsapp_number || student.phone;
