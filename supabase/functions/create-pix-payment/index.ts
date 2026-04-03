@@ -36,9 +36,9 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { email: user.email });
 
-    const { planKey, couponCode } = await req.json();
+    const { planKey, couponCode, isRenewal } = await req.json();
     if (!planKey) throw new Error("planKey is required");
-    logStep("Plan key received", { planKey, couponCode });
+    logStep("Plan key received", { planKey, couponCode, isRenewal });
 
     const plans: Record<string, { title: string; amount: number; months: number }> = {
       mensal: { title: "CriArte - Mensal (Pix)", amount: 29.90, months: 1 },
