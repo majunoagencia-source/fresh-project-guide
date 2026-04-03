@@ -15,13 +15,15 @@ interface PixPaymentData {
   expiration: string;
 }
 
-interface PixInlinePaymentProps {
+export interface PixInlinePaymentProps {
   planKey: PlanKey;
   couponCode?: string | null;
+  isRenewal?: boolean;
   onBack: () => void;
+  onPaymentConfirmed?: () => void;
 }
 
-const PixInlinePayment = ({ planKey, couponCode, onBack }: PixInlinePaymentProps) => {
+const PixInlinePayment = ({ planKey, couponCode, isRenewal, onBack, onPaymentConfirmed }: PixInlinePaymentProps) => {
   const { refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -41,7 +43,7 @@ const PixInlinePayment = ({ planKey, couponCode, onBack }: PixInlinePaymentProps
       setError(null);
       try {
         const { data, error: fnError } = await supabase.functions.invoke("create-pix-payment", {
-          body: { planKey, couponCode: couponCode || null },
+          body: { planKey, couponCode: couponCode || null, isRenewal: !!isRenewal },
         });
         if (fnError) throw fnError;
         if (data?.error) throw new Error(data.error);
@@ -70,7 +72,6 @@ const PixInlinePayment = ({ planKey, couponCode, onBack }: PixInlinePaymentProps
         profile &&
         profile.status === "aprovado" &&
         profile.active === true &&
-        profile.plan_type === planKey &&
         profile.plan_expires_at &&
         new Date(profile.plan_expires_at) > new Date()
       ) {
@@ -78,12 +79,16 @@ const PixInlinePayment = ({ planKey, couponCode, onBack }: PixInlinePaymentProps
         if (pollRef.current) clearInterval(pollRef.current);
         await refreshProfile();
         toast.success("Pagamento confirmado! 🎉");
-        setTimeout(() => navigate("/", { replace: true }), 2000);
+        if (onPaymentConfirmed) {
+          onPaymentConfirmed();
+        } else {
+          setTimeout(() => navigate("/", { replace: true }), 2000);
+        }
       }
     } catch {
       // ignore polling errors
     }
-  }, [pixData, planKey, refreshProfile, navigate]);
+  }, [pixData, planKey, refreshProfile, navigate, onPaymentConfirmed]);
 
   useEffect(() => {
     if (!pixData || paymentStatus === "approved") return;
