@@ -91,6 +91,7 @@ const App = () => (
             <Route path="/conselhos-papai" element={<Navigate to={buildCoursePath(COURSE_ARQUIVOS_SLUG)} replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <FloatingShopButton />
           <BottomNav />
         </AuthProvider>
       </BrowserRouter>
