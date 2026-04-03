@@ -202,6 +202,9 @@ const Subscription = () => {
               </CardContent>
             </Card>
           )}
+
+          {/* Early Renewal Section - always visible for paid plans */}
+          {!isFreePlan && <EarlyRenewal />}
         </main>
       </div>
     </SidebarProvider>
