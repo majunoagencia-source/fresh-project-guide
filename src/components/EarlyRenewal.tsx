@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PLANS, PlanKey } from "@/lib/stripe";
-import { CalendarClock, ShieldAlert, Zap } from "lucide-react";
+import { CalendarClock, ShieldAlert, Zap, CreditCard, QrCode, Loader2 } from "lucide-react";
 import PixInlinePayment from "@/components/PixInlinePayment";
+import { toast } from "sonner";
 
 const planMonths: Record<string, number> = { mensal: 1, semestral: 6, anual: 12 };
 
 const EarlyRenewal = () => {
   const { profile } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<PlanKey | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"cartao" | "pix" | null>(null);
+  const [loadingCheckout, setLoadingCheckout] = useState(false);
 
   const planType = profile?.plan_type || "free";
   const expiresAt = profile?.plan_expires_at ? new Date(profile.plan_expires_at) : null;
@@ -28,16 +32,40 @@ const EarlyRenewal = () => {
   const formatDate = (d: Date) =>
     d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 
-  if (selectedPlan) {
+  const handleCardCheckout = async (planKey: PlanKey) => {
+    setLoadingCheckout(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
+        body: { planKey },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+    } catch (err: any) {
+      console.error("Checkout error:", err);
+      toast.error(err.message || "Erro ao iniciar checkout");
+    } finally {
+      setLoadingCheckout(false);
+    }
+  };
+
+  // Show Pix inline payment
+  if (selectedPlan && paymentMethod === "pix") {
     return (
-      <Card className="max-w-lg">
+      <Card className="max-w-lg mt-6">
         <CardContent className="pt-6">
           <PixInlinePayment
             planKey={selectedPlan}
             isRenewal
-            onBack={() => setSelectedPlan(null)}
+            onBack={() => {
+              setSelectedPlan(null);
+              setPaymentMethod(null);
+            }}
             onPaymentConfirmed={() => {
               setSelectedPlan(null);
+              setPaymentMethod(null);
             }}
           />
         </CardContent>
@@ -45,8 +73,68 @@ const EarlyRenewal = () => {
     );
   }
 
+  // Show payment method selection
+  if (selectedPlan && !paymentMethod) {
+    const plan = PLANS[selectedPlan];
+    return (
+      <Card className="max-w-lg mt-6 border-primary/20">
+        <CardContent className="pt-6 space-y-4">
+          <div className="text-center">
+            <h3 className="text-lg font-bold text-foreground">Como deseja pagar?</h3>
+            <p className="text-sm text-muted-foreground">
+              Renovar {plan.name} — {plan.price}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center gap-2 border-primary/30 hover:bg-primary/5"
+              onClick={() => {
+                setPaymentMethod("cartao");
+                handleCardCheckout(selectedPlan);
+              }}
+              disabled={loadingCheckout}
+            >
+              {loadingCheckout ? (
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              ) : (
+                <CreditCard className="h-6 w-6 text-primary" />
+              )}
+              <span className="text-sm font-medium">Cartão</span>
+              <span className="text-[10px] text-muted-foreground">Recorrente</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center gap-2 border-primary/30 hover:bg-primary/5"
+              onClick={() => setPaymentMethod("pix")}
+              disabled={loadingCheckout}
+            >
+              <QrCode className="h-6 w-6 text-primary" />
+              <span className="text-sm font-medium">Pix</span>
+              <span className="text-[10px] text-muted-foreground">Pagamento único</span>
+            </Button>
+          </div>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-muted-foreground"
+            onClick={() => {
+              setSelectedPlan(null);
+              setPaymentMethod(null);
+            }}
+          >
+            Voltar
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <Card className="max-w-lg border-primary/20">
+    <Card className="max-w-lg mt-6 border-primary/20">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           <CalendarClock className="h-5 w-5 text-primary" />
