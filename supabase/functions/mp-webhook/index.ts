@@ -160,7 +160,7 @@ serve(async (req) => {
       }
 
       // Parse external_reference to get user_id, plan_key, months
-      let refData: { user_id?: string; plan_key?: string; months?: number; payment_type?: string } = {};
+      let refData: { user_id?: string; plan_key?: string; months?: number; payment_type?: string; is_renewal?: boolean } = {};
       try {
         refData = JSON.parse(payment.external_reference || "{}");
       } catch {
