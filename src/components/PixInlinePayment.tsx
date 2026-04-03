@@ -58,18 +58,43 @@ const PixInlinePayment = ({ planKey, couponCode, isRenewal, onBack, onPaymentCon
     createPayment();
   }, [planKey, couponCode]);
 
+  // Store initial profile expiry to detect changes
+  const initialExpiryRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Capture the profile expiry at mount time so we can detect when it changes
+    const captureInitial = async () => {
+      try {
+        const { data: p } = await supabase
+          .from("profiles")
+          .select("plan_expires_at")
+          .single();
+        initialExpiryRef.current = p?.plan_expires_at || null;
+      } catch { /* ignore */ }
+    };
+    captureInitial();
+  }, []);
+
   // Poll for payment status
   const checkPaymentStatus = useCallback(async () => {
     if (!pixData?.payment_id) return;
     try {
-      // Check profile for plan activation (webhook updates profile)
       const { data: profile } = await supabase
         .from("profiles")
         .select("plan_type, plan_expires_at, status, active")
         .single();
 
+      if (!profile) return;
+
+      // Only consider payment confirmed if plan_expires_at actually changed
+      // compared to when we started the payment flow
+      const currentExpiry = profile.plan_expires_at;
+      const initialExpiry = initialExpiryRef.current;
+
+      const expiryChanged = currentExpiry !== initialExpiry;
+
       if (
-        profile &&
+        expiryChanged &&
         profile.status === "aprovado" &&
         profile.active === true &&
         profile.plan_expires_at &&
