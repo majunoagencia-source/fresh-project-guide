@@ -1292,6 +1292,82 @@ const AdminStudents = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* ── Access Audit Modal ── */}
+      <Dialog open={!!accessStudent} onOpenChange={() => setAccessStudent(null)}>
+        <DialogContent className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">Conteúdos liberados — {accessStudent?.name}</DialogTitle>
+          </DialogHeader>
+          {accessStudent && (
+            <div className="space-y-4">
+              <div className="bg-muted/30 rounded-lg p-3 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Status</span>
+                  <span className={`font-medium ${statusColors[accessStudent.status]?.split(" ")[1] || "text-foreground"}`}>{accessStudent.status}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Plano</span>
+                  <span className="font-medium text-foreground">{planLabels[accessStudent.plan_type] || accessStudent.plan_type}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Vencimento</span>
+                  <span className={`font-medium ${accessStudent.plan_expires_at && new Date(accessStudent.plan_expires_at) < new Date() ? "text-orange-400" : "text-foreground"}`}>
+                    {formatPlanDate(accessStudent.plan_expires_at)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Tipo de acesso</span>
+                  <span className="font-medium text-foreground">
+                    {["mensal", "semestral", "anual"].includes(accessStudent.plan_type)
+                      ? "Assinatura"
+                      : (courseEnrollments[accessStudent.id]?.length || 0) > 0
+                      ? "Produto avulso"
+                      : "Nenhum"}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-medium text-foreground mb-2">Matrículas (enrollments)</h4>
+                {(courseEnrollments[accessStudent.id]?.length || 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhuma matrícula</p>
+                ) : (
+                  <div className="space-y-1">
+                    {courseEnrollments[accessStudent.id].map((cid) => (
+                      <div key={cid} className="flex items-center gap-2 text-sm bg-muted/20 rounded px-2 py-1">
+                        <BookOpen className="h-3 w-3 text-primary" />
+                        <span className="text-foreground">{getCourseName(cid)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-sm font-medium text-foreground mb-2">Compras individuais (course_purchases)</h4>
+                {accessPurchases.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhuma compra</p>
+                ) : (
+                  <div className="space-y-1">
+                    {accessPurchases.map((p, i) => (
+                      <div key={i} className="flex items-center justify-between text-sm bg-muted/20 rounded px-2 py-1">
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="h-3 w-3 text-primary" />
+                          <span className="text-foreground">{getCourseName(p.course_id)}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {p.lifetime ? "Vitalício" : p.expires_at ? formatPlanDate(p.expires_at) : "—"} · {p.purchase_type}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
