@@ -774,6 +774,45 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_renewals: {
+        Row: {
+          amount_paid: number
+          created_at: string
+          id: string
+          months_added: number
+          new_expires_at: string
+          payment_id: string | null
+          payment_method: string
+          plan_key: string
+          previous_expires_at: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_paid?: number
+          created_at?: string
+          id?: string
+          months_added: number
+          new_expires_at: string
+          payment_id?: string | null
+          payment_method?: string
+          plan_key: string
+          previous_expires_at?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_paid?: number
+          created_at?: string
+          id?: string
+          months_added?: number
+          new_expires_at?: string
+          payment_id?: string | null
+          payment_method?: string
+          plan_key?: string
+          previous_expires_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
