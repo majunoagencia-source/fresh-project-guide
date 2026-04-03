@@ -56,10 +56,18 @@ const statusColors: Record<string, string> = {
   bloqueado: "bg-red-500/20 text-red-400",
 };
 
+const KNOWN_COURSE_IDS: Record<string, string> = {
+  "3e1e928a-68d0-4c70-a39a-504bd547dc67": "Curso Bíblia",
+  "a1000000-0000-0000-0000-000000000002": "Curso Canva",
+  "a1000000-0000-0000-0000-000000000001": "Arquivos",
+};
+
 const planLabels: Record<string, string> = {
   mensal: "Mensal",
   semestral: "Semestral",
   anual: "Anual",
+  free: "Sem plano",
+  none: "Sem plano",
 };
 
 const calcExpiration = (planType: string): string | null => {
