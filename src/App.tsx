@@ -27,6 +27,7 @@ import PaymentProcessing from "./pages/PaymentProcessing";
 import PublicPricing from "./pages/PublicPricing";
 import { buildPlanSelectionPath, isValidPlanKey } from "@/lib/checkout";
 import { buildCoursePath } from "@/lib/course-routes";
+import FloatingShopButton from "@/components/FloatingShopButton";
 
 const queryClient = new QueryClient();
 const COURSE_ARQUIVOS_SLUG = "acesse-seus-arquivos";
