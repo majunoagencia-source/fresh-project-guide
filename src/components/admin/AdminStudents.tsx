@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   Search, Plus, Check, Ban, BookOpen, Pencil, Trash2, Upload, Calendar,
   KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff, MessageCircle,
+  Eye,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -55,10 +56,18 @@ const statusColors: Record<string, string> = {
   bloqueado: "bg-red-500/20 text-red-400",
 };
 
+const KNOWN_COURSE_IDS: Record<string, string> = {
+  "3e1e928a-68d0-4c70-a39a-504bd547dc67": "Curso Bíblia",
+  "a1000000-0000-0000-0000-000000000002": "Curso Canva",
+  "a1000000-0000-0000-0000-000000000001": "Arquivos",
+};
+
 const planLabels: Record<string, string> = {
   mensal: "Mensal",
   semestral: "Semestral",
   anual: "Anual",
+  free: "Sem plano",
+  none: "Sem plano",
 };
 
 const calcExpiration = (planType: string): string | null => {
@@ -140,6 +149,10 @@ const AdminStudents = () => {
   const [confirmDelete, setConfirmDelete] = useState<Student | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [confirmResetPassword, setConfirmResetPassword] = useState<Student | null>(null);
+
+  // Access audit modal
+  const [accessStudent, setAccessStudent] = useState<Student | null>(null);
+  const [accessPurchases, setAccessPurchases] = useState<{ course_id: string; lifetime: boolean; expires_at: string | null; purchase_type: string }[]>([]);
 
   const fetchStudents = async () => {
     const nowIso = new Date().toISOString();
@@ -227,12 +240,25 @@ const AdminStudents = () => {
     return "pendente";
   };
 
+  const isPaidPlan = (pt: string) => ["mensal", "semestral", "anual"].includes(pt);
+  const isAvulso = (u: Student) => !isPaidPlan(u.plan_type) && (courseEnrollments[u.id]?.length || 0) > 0;
+
   const filtered = useMemo(() => {
     return students.filter((u) => {
       const matchesSearch =
         u.name.toLowerCase().includes(search.toLowerCase()) ||
         (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
-      const matchesPlan = filterPlan === "all" || u.plan_type === filterPlan;
+
+      let matchesPlan = true;
+      if (filterPlan === "mensal" || filterPlan === "semestral" || filterPlan === "anual") {
+        matchesPlan = u.plan_type === filterPlan;
+      } else if (filterPlan === "avulso") {
+        matchesPlan = isAvulso(u);
+      } else if (filterPlan.startsWith("course:")) {
+        const cid = filterPlan.replace("course:", "");
+        matchesPlan = (courseEnrollments[u.id] || []).includes(cid);
+      }
+
       const classification = getClassification(u);
       const matchesStatus = filterStatus === "all" || filterStatus === u.status || filterStatus === classification;
       const matchesCourse = filterCourse === "all" || (courseEnrollments[u.id] || []).includes(filterCourse);
@@ -240,6 +266,21 @@ const AdminStudents = () => {
       return matchesSearch && matchesPlan && matchesStatus && matchesCourse && matchesSubscription;
     });
   }, [students, search, filterPlan, filterStatus, filterSubscription, filterCourse, courseEnrollments]);
+
+  const getCourseName = (courseId: string) => {
+    if (KNOWN_COURSE_IDS[courseId]) return KNOWN_COURSE_IDS[courseId];
+    const c = courses.find((c) => c.id === courseId);
+    return c?.title || courseId.slice(0, 8);
+  };
+
+  const openAccessAudit = async (student: Student) => {
+    setAccessStudent(student);
+    const { data } = await supabase
+      .from("course_purchases")
+      .select("course_id, lifetime, expires_at, purchase_type")
+      .eq("user_id", student.id);
+    setAccessPurchases(data || []);
+  };
 
   const openWhatsApp = (student: Student) => {
     const number = student.whatsapp_number || student.phone;
@@ -777,7 +818,7 @@ const AdminStudents = () => {
           </SelectContent>
         </Select>
         <Select value={filterPlan} onValueChange={setFilterPlan}>
-          <SelectTrigger className="w-full sm:w-36 bg-card border-border">
+          <SelectTrigger className="w-full sm:w-44 bg-card border-border">
             <SelectValue placeholder="Plano" />
           </SelectTrigger>
           <SelectContent>
@@ -785,6 +826,10 @@ const AdminStudents = () => {
             <SelectItem value="mensal">Mensal</SelectItem>
             <SelectItem value="semestral">Semestral</SelectItem>
             <SelectItem value="anual">Anual</SelectItem>
+            <SelectItem value="avulso">Produtos avulsos</SelectItem>
+            {Object.entries(KNOWN_COURSE_IDS).map(([id, label]) => (
+              <SelectItem key={id} value={`course:${id}`}>{label}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={filterSubscription} onValueChange={setFilterSubscription}>
@@ -886,6 +931,12 @@ const AdminStudents = () => {
                       </span>
                     )}
                   </div>
+                  {/* Enrolled courses */}
+                  {(courseEnrollments[student.id]?.length || 0) > 0 && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Cursos: {courseEnrollments[student.id].map((cid) => getCourseName(cid)).join(", ")}
+                    </p>
+                  )}
                 </div>
                 {/* Quick plan */}
                 <Select value={["mensal", "semestral", "anual", "free"].includes(student.plan_type) ? student.plan_type : "free"} onValueChange={(v) => updatePlan(student, v)}>
@@ -911,6 +962,9 @@ const AdminStudents = () => {
                     <Ban className="h-3 w-3" /> Bloquear
                   </Button>
                 )}
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openAccessAudit(student)}>
+                  <Eye className="h-3 w-3" /> Conteúdos
+                </Button>
                 <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => openEnrollments(student)}>
                   <BookOpen className="h-3 w-3" /> Cursos
                 </Button>
@@ -1238,6 +1292,82 @@ const AdminStudents = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* ── Access Audit Modal ── */}
+      <Dialog open={!!accessStudent} onOpenChange={() => setAccessStudent(null)}>
+        <DialogContent className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">Conteúdos liberados — {accessStudent?.name}</DialogTitle>
+          </DialogHeader>
+          {accessStudent && (
+            <div className="space-y-4">
+              <div className="bg-muted/30 rounded-lg p-3 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Status</span>
+                  <span className={`font-medium ${statusColors[accessStudent.status]?.split(" ")[1] || "text-foreground"}`}>{accessStudent.status}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Plano</span>
+                  <span className="font-medium text-foreground">{planLabels[accessStudent.plan_type] || accessStudent.plan_type}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Vencimento</span>
+                  <span className={`font-medium ${accessStudent.plan_expires_at && new Date(accessStudent.plan_expires_at) < new Date() ? "text-orange-400" : "text-foreground"}`}>
+                    {formatPlanDate(accessStudent.plan_expires_at)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Tipo de acesso</span>
+                  <span className="font-medium text-foreground">
+                    {["mensal", "semestral", "anual"].includes(accessStudent.plan_type)
+                      ? "Assinatura"
+                      : (courseEnrollments[accessStudent.id]?.length || 0) > 0
+                      ? "Produto avulso"
+                      : "Nenhum"}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-medium text-foreground mb-2">Matrículas (enrollments)</h4>
+                {(courseEnrollments[accessStudent.id]?.length || 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhuma matrícula</p>
+                ) : (
+                  <div className="space-y-1">
+                    {courseEnrollments[accessStudent.id].map((cid) => (
+                      <div key={cid} className="flex items-center gap-2 text-sm bg-muted/20 rounded px-2 py-1">
+                        <BookOpen className="h-3 w-3 text-primary" />
+                        <span className="text-foreground">{getCourseName(cid)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-sm font-medium text-foreground mb-2">Compras individuais (course_purchases)</h4>
+                {accessPurchases.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhuma compra</p>
+                ) : (
+                  <div className="space-y-1">
+                    {accessPurchases.map((p, i) => (
+                      <div key={i} className="flex items-center justify-between text-sm bg-muted/20 rounded px-2 py-1">
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="h-3 w-3 text-primary" />
+                          <span className="text-foreground">{getCourseName(p.course_id)}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {p.lifetime ? "Vitalício" : p.expires_at ? formatPlanDate(p.expires_at) : "—"} · {p.purchase_type}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
