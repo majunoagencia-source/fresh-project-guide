@@ -150,6 +150,10 @@ const AdminStudents = () => {
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [confirmResetPassword, setConfirmResetPassword] = useState<Student | null>(null);
 
+  // Access audit modal
+  const [accessStudent, setAccessStudent] = useState<Student | null>(null);
+  const [accessPurchases, setAccessPurchases] = useState<{ course_id: string; lifetime: boolean; expires_at: string | null; purchase_type: string }[]>([]);
+
   const fetchStudents = async () => {
     const nowIso = new Date().toISOString();
 
