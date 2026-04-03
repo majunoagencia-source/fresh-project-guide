@@ -15,10 +15,12 @@ interface PixPaymentData {
   expiration: string;
 }
 
-interface PixInlinePaymentProps {
+export interface PixInlinePaymentProps {
   planKey: PlanKey;
   couponCode?: string | null;
+  isRenewal?: boolean;
   onBack: () => void;
+  onPaymentConfirmed?: () => void;
 }
 
 const PixInlinePayment = ({ planKey, couponCode, onBack }: PixInlinePaymentProps) => {
