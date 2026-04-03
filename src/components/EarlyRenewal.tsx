@@ -3,23 +3,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PLANS, PlanKey } from "@/lib/stripe";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
-import { CalendarClock, ShieldAlert, Zap, CreditCard } from "lucide-react";
+import { CalendarClock, ShieldAlert, Zap } from "lucide-react";
 import PixInlinePayment from "@/components/PixInlinePayment";
 
 const planMonths: Record<string, number> = { mensal: 1, semestral: 6, anual: 12 };
 
 const EarlyRenewal = () => {
-  const { profile, user } = useAuth();
-  const [loading, setLoading] = useState<string | null>(null);
-  const [pixData, setPixData] = useState<{
-    qr_code: string;
-    qr_code_base64: string;
-    payment_id: number;
-    amount: number;
-    planKey: string;
-  } | null>(null);
+  const { profile } = useAuth();
+  const [selectedPlan, setSelectedPlan] = useState<PlanKey | null>(null);
 
   const planType = profile?.plan_type || "free";
   const expiresAt = profile?.plan_expires_at ? new Date(profile.plan_expires_at) : null;
@@ -27,30 +18,6 @@ const EarlyRenewal = () => {
   const daysRemaining = expiresAt ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : 0;
 
   if (planType === "free" || !expiresAt) return null;
-
-  const handleRenew = async (planKey: PlanKey) => {
-    if (!user) return;
-    setLoading(planKey);
-    try {
-      const { data, error } = await supabase.functions.invoke("create-pix-payment", {
-        body: { planKey, isRenewal: true },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      setPixData({
-        qr_code: data.qr_code,
-        qr_code_base64: data.qr_code_base64,
-        payment_id: data.payment_id,
-        amount: data.amount,
-        planKey,
-      });
-    } catch (err: any) {
-      toast.error(err.message || "Erro ao gerar pagamento");
-    } finally {
-      setLoading(null);
-    }
-  };
 
   const planLabel: Record<string, string> = {
     mensal: "Mensal",
@@ -61,41 +28,18 @@ const EarlyRenewal = () => {
   const formatDate = (d: Date) =>
     d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 
-  if (pixData) {
-    const months = planMonths[pixData.planKey] || 1;
-    const newExpiry = new Date(expiresAt!);
-    newExpiry.setMonth(newExpiry.getMonth() + months);
-
+  if (selectedPlan) {
     return (
       <Card className="max-w-lg">
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <CreditCard className="h-5 w-5 text-primary" />
-            Renovação - Plano {planLabel[pixData.planKey]}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-xs text-muted-foreground mb-3">
-            Novo vencimento após pagamento: <strong>{formatDate(newExpiry)}</strong>
-          </p>
+        <CardContent className="pt-6">
           <PixInlinePayment
-            qrCode={pixData.qr_code}
-            qrCodeBase64={pixData.qr_code_base64}
-            paymentId={pixData.payment_id}
-            amount={pixData.amount}
+            planKey={selectedPlan}
+            isRenewal
+            onBack={() => setSelectedPlan(null)}
             onPaymentConfirmed={() => {
-              toast.success("Pagamento confirmado! Seu acesso foi renovado com sucesso.");
-              setPixData(null);
+              setSelectedPlan(null);
             }}
           />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-3 w-full"
-            onClick={() => setPixData(null)}
-          >
-            Cancelar
-          </Button>
         </CardContent>
       </Card>
     );
@@ -155,8 +99,7 @@ const EarlyRenewal = () => {
                 key={key}
                 variant={key === planType ? "default" : "outline"}
                 className="w-full justify-between h-auto py-3"
-                disabled={loading !== null}
-                onClick={() => handleRenew(key)}
+                onClick={() => setSelectedPlan(key)}
               >
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4" />
