@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   Search, Plus, Check, Ban, BookOpen, Pencil, Trash2, Upload, Calendar,
   KeyRound, CheckSquare, Users, Filter, ChevronDown, Shield, ShieldOff, MessageCircle,
+  Eye,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
