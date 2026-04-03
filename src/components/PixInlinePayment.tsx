@@ -43,7 +43,7 @@ const PixInlinePayment = ({ planKey, couponCode, isRenewal, onBack, onPaymentCon
       setError(null);
       try {
         const { data, error: fnError } = await supabase.functions.invoke("create-pix-payment", {
-          body: { planKey, couponCode: couponCode || null },
+          body: { planKey, couponCode: couponCode || null, isRenewal: !!isRenewal },
         });
         if (fnError) throw fnError;
         if (data?.error) throw new Error(data.error);
