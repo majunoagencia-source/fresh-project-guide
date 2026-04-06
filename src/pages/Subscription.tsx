@@ -158,7 +158,7 @@ const Subscription = () => {
             </div>
           )}
 
-          {!isActive && isFreePlan ? (
+          {isFreePlan ? (
             <Card className="max-w-lg">
               <CardContent className="p-6 text-center space-y-4">
                 <CreditCard className="h-12 w-12 text-muted-foreground mx-auto" />
@@ -191,13 +191,11 @@ const Subscription = () => {
                 )}
                 <InfoRow icon={Calendar} label="Validade do plano" value={formatPlanDate(profile?.plan_expires_at)} />
 
-                {/* Renewal button */}
-                {(status.variant === "expired" || status.variant === "expiring" || status.variant === "warning") && (
-                  <Button className="w-full mt-4 gap-2" onClick={() => navigate("/planos")}>
-                    <RefreshCw className="h-4 w-4" />
-                    Renovar Acesso
-                  </Button>
-                )}
+                {/* Renewal button - always visible for non-free plans */}
+                <Button className="w-full mt-4 gap-2" onClick={() => navigate("/planos")}>
+                  <RefreshCw className="h-4 w-4" />
+                  Renovar Acesso
+                </Button>
               </CardContent>
             </Card>
           )}
