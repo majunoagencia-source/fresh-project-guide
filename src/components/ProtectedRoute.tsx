@@ -30,11 +30,8 @@ const ProtectedRoute = ({ children, requireAdmin = false, allowUnpaid = false }:
   }
 
   if (allowUnpaid) {
-    // allowUnpaid routes: require login + (approved/active profile OR valid individual purchase)
-    const hasAnyValidPurchaseForUnpaid = purchases.some(p => isCoursePurchaseValid(p));
-    if (!isApprovedActiveProfile(profile) && !hasAnyValidPurchaseForUnpaid && !isAdmin) {
-      return <Navigate to="/pending" replace />;
-    }
+    // allowUnpaid routes: any logged-in user can access (subscription, account, payment pages)
+    // This allows blocked/expired users to reach renewal pages
     return <>{children}</>;
   }
 

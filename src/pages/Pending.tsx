@@ -62,7 +62,7 @@ const Pending = () => {
 
         <div className="flex flex-col gap-3">
           <Button
-            onClick={() => navigate("/planos")}
+            onClick={() => navigate("/assinatura")}
             className="gap-2 w-full"
             size="lg"
           >
