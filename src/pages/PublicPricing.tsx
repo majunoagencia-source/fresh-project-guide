@@ -445,7 +445,7 @@ const PublicPricing = () => {
                           ? { background: '#fff', color: '#E91E63' }
                           : { background: '#ff4d8d', color: '#fff' }
                       }
-                      disabled={current || loadingPlan !== null}
+                      disabled={loadingPlan !== null && loadingPlan !== key}
                       onClick={() => handleCheckout(key)}
                     >
                       {loadingPlan === key ? (
