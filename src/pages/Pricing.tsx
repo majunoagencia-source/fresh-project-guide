@@ -219,9 +219,13 @@ const Pricing = () => {
           {(Object.keys(PLANS) as PlanKey[]).map((key) => {
             const plan = PLANS[key];
             const isCurrentPlan = isSubscribed && profile?.plan_type === key;
+            const isExpired = profile?.plan_expires_at ? new Date(profile.plan_expires_at) <= new Date() : false;
             const isHighlight = "highlight" in plan && plan.highlight;
             const couponValidForPlan = !appliedCoupon || appliedCoupon.applicable_plans.includes(key);
             const { finalAmount, discountAmount } = calculateDiscount(plan.priceAmount, couponValidForPlan ? appliedCoupon : null);
+
+            // Only disable if it's the current plan AND not expired — never block renewal
+            const shouldDisable = isCurrentPlan && !isExpired && loadingPlan === null ? false : loadingPlan !== null && loadingPlan !== key;
 
             return (
               <Card
@@ -230,7 +234,7 @@ const Pricing = () => {
                   isHighlight
                     ? "border-primary shadow-lg shadow-primary/20 scale-[1.02]"
                     : "border-border hover:border-primary/30"
-                } ${isCurrentPlan ? "ring-2 ring-primary" : ""}`}
+                } ${isCurrentPlan && !isExpired ? "ring-2 ring-primary" : ""}`}
               >
                 {"badge" in plan && plan.badge && (
                   <Badge className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground px-3">
@@ -238,7 +242,7 @@ const Pricing = () => {
                   </Badge>
                 )}
 
-                {isCurrentPlan && (
+                {isCurrentPlan && !isExpired && (
                   <Badge className="absolute -top-3 right-4 bg-accent text-accent-foreground px-3">
                     Seu Plano
                   </Badge>
@@ -282,13 +286,16 @@ const Pricing = () => {
                   <Button
                     className="w-full"
                     variant={isHighlight ? "default" : "outline"}
-                    disabled={isCurrentPlan || loadingPlan !== null}
+                    disabled={shouldDisable}
                     onClick={() => handleCheckout(key)}
                   >
                     {loadingPlan === key ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : isCurrentPlan ? (
-                      "Plano Atual"
+                    ) : isCurrentPlan && !isExpired ? (
+                      <>
+                        <Sparkles className="h-4 w-4" />
+                        Renovar Antecipado
+                      </>
                     ) : (
                       <>
                         {paymentMethod === "pix" ? <QrCode className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
