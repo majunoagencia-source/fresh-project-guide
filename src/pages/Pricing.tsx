@@ -224,8 +224,8 @@ const Pricing = () => {
             const couponValidForPlan = !appliedCoupon || appliedCoupon.applicable_plans.includes(key);
             const { finalAmount, discountAmount } = calculateDiscount(plan.priceAmount, couponValidForPlan ? appliedCoupon : null);
 
-            // Only disable if it's the current plan AND not expired — never block renewal
-            const shouldDisable = isCurrentPlan && !isExpired && loadingPlan === null ? false : loadingPlan !== null && loadingPlan !== key;
+            // Never block renewal — only disable other buttons while one is loading
+            const shouldDisable = loadingPlan !== null && loadingPlan !== key;
 
             return (
               <Card
