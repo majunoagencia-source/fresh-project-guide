@@ -145,13 +145,36 @@ const AdminCourses = ({ onManageModules }: Props) => {
       category: form.category.trim() || null,
     };
 
+    let savedCourseId: string | null = null;
+
     if (editing) {
       const { error } = await supabase.from("courses").update(payload).eq("id", editing.id);
-      if (error) toast.error("Erro ao atualizar"); else toast.success("Curso atualizado");
+      if (error) { toast.error("Erro ao atualizar"); setSaving(false); return; }
+      toast.success("Curso atualizado");
+      savedCourseId = editing.id;
     } else {
       const position = courses.length;
-      const { error } = await supabase.from("courses").insert({ ...payload, position });
-      if (error) toast.error("Erro ao criar"); else toast.success("Curso criado");
+      const { data, error } = await supabase.from("courses").insert({ ...payload, position }).select("id").single();
+      if (error) { toast.error("Erro ao criar"); setSaving(false); return; }
+      toast.success("Curso criado");
+      savedCourseId = data.id;
+    }
+
+    // Auto-enroll active members if toggled
+    if (form.autoEnroll && savedCourseId) {
+      toast.info("Matriculando membros ativos...");
+      try {
+        const { data: result, error } = await supabase.functions.invoke("auto-enroll-active", {
+          body: { course_id: savedCourseId },
+        });
+        if (error) {
+          toast.error("Erro ao matricular: " + error.message);
+        } else {
+          toast.success(`Matrícula automática: ${result.enrolled} novos, ${result.skipped} já matriculados (${result.total_active} ativos)`);
+        }
+      } catch (e: any) {
+        toast.error("Erro na matrícula automática");
+      }
     }
 
     setSaving(false);
