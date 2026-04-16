@@ -531,8 +531,16 @@ const AdminStudents = () => {
   // ── Enrollment dialog ──
   const openEnrollments = async (student: Student) => {
     setEnrollStudent(student);
-    const { data } = await supabase.from("enrollments").select("course_id").eq("user_id", student.id);
-    setEnrollments((data || []).map((e) => e.course_id));
+    // Merge enrollments + course_purchases to show all access sources
+    const [{ data: enrollData }, { data: purchaseData }] = await Promise.all([
+      supabase.from("enrollments").select("course_id").eq("user_id", student.id),
+      supabase.from("course_purchases").select("course_id").eq("user_id", student.id),
+    ]);
+    const courseIds = new Set([
+      ...(enrollData || []).map((e) => e.course_id),
+      ...(purchaseData || []).map((p) => p.course_id),
+    ]);
+    setEnrollments(Array.from(courseIds));
   };
 
   const toggleEnrollment = (courseId: string) => {
