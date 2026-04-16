@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon, AlertCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon, AlertCircle, Users } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
