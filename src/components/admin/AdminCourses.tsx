@@ -33,7 +33,7 @@ interface Props {
   onManageModules: (courseId: string) => void;
 }
 
-const FORM_DEFAULTS = { title: "", desc: "", image: "", category: "" };
+const FORM_DEFAULTS = { title: "", desc: "", image: "", category: "", autoEnroll: false };
 
 const SortableCourseRow = ({
   course, onEdit, onDelete, onModules,
