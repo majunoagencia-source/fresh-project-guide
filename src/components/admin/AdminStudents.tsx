@@ -561,8 +561,8 @@ const AdminStudents = () => {
       );
     }
 
-    // Sync course_purchases (individual access)
-    await supabase.from("course_purchases").delete().eq("user_id", enrollStudent.id).eq("purchase_type", "admin");
+    // Sync course_purchases — remove all admin/auto-enroll, then re-insert selected
+    await supabase.from("course_purchases").delete().eq("user_id", enrollStudent.id).in("purchase_type", ["admin", "auto-enroll"]);
     if (enrollments.length > 0) {
       await supabase.from("course_purchases").insert(
         enrollments.map((course_id) => ({
