@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon, AlertCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Layers, GripVertical, Upload, ImageIcon, AlertCircle, Users } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -32,7 +33,7 @@ interface Props {
   onManageModules: (courseId: string) => void;
 }
 
-const FORM_DEFAULTS = { title: "", desc: "", image: "", category: "" };
+const FORM_DEFAULTS = { title: "", desc: "", image: "", category: "", autoEnroll: false };
 
 const SortableCourseRow = ({
   course, onEdit, onDelete, onModules,
@@ -124,7 +125,7 @@ const AdminCourses = ({ onManageModules }: Props) => {
 
   const openEdit = (course: Course) => {
     setEditing(course);
-    resetForm({ title: course.title, desc: course.description || "", image: course.cover_image || "", category: course.category || "" });
+    resetForm({ title: course.title, desc: course.description || "", image: course.cover_image || "", category: course.category || "", autoEnroll: false });
     setShowForm(true);
   };
 
@@ -144,13 +145,36 @@ const AdminCourses = ({ onManageModules }: Props) => {
       category: form.category.trim() || null,
     };
 
+    let savedCourseId: string | null = null;
+
     if (editing) {
       const { error } = await supabase.from("courses").update(payload).eq("id", editing.id);
-      if (error) toast.error("Erro ao atualizar"); else toast.success("Curso atualizado");
+      if (error) { toast.error("Erro ao atualizar"); setSaving(false); return; }
+      toast.success("Curso atualizado");
+      savedCourseId = editing.id;
     } else {
       const position = courses.length;
-      const { error } = await supabase.from("courses").insert({ ...payload, position });
-      if (error) toast.error("Erro ao criar"); else toast.success("Curso criado");
+      const { data, error } = await supabase.from("courses").insert({ ...payload, position }).select("id").single();
+      if (error) { toast.error("Erro ao criar"); setSaving(false); return; }
+      toast.success("Curso criado");
+      savedCourseId = data.id;
+    }
+
+    // Auto-enroll active members if toggled
+    if (form.autoEnroll && savedCourseId) {
+      toast.info("Matriculando membros ativos...");
+      try {
+        const { data: result, error } = await supabase.functions.invoke("auto-enroll-active", {
+          body: { course_id: savedCourseId },
+        });
+        if (error) {
+          toast.error("Erro ao matricular: " + error.message);
+        } else {
+          toast.success(`Matrícula automática: ${result.enrolled} novos, ${result.skipped} já matriculados (${result.total_active} ativos)`);
+        }
+      } catch (e: any) {
+        toast.error("Erro na matrícula automática");
+      }
     }
 
     setSaving(false);
@@ -247,6 +271,16 @@ const AdminCourses = ({ onManageModules }: Props) => {
             <div>
               <Label>Categoria</Label>
               <Input value={form.category} onChange={(e) => setField("category", e.target.value)} className="bg-muted/30 border-border" />
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 bg-muted/20">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-primary" />
+                <div>
+                  <Label className="text-sm font-medium">Liberar para membros ativos</Label>
+                  <p className="text-xs text-muted-foreground">Matricula automaticamente todos os membros com plano ativo</p>
+                </div>
+              </div>
+              <Switch checked={form.autoEnroll} onCheckedChange={(v) => setField("autoEnroll", v)} />
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={handleCancel}>Cancelar</Button>
