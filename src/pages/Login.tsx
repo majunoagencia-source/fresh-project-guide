@@ -132,14 +132,6 @@ const Login = () => {
               Assine agora
             </Link>
           </p>
-          <Link
-            to="/curso-amor-de-mae"
-            className="mt-3 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold transition-transform hover:scale-105 active:scale-95 animate-pulse"
-            style={{ background: "linear-gradient(135deg, #EC4899, #BE185D)", color: "#fff", boxShadow: "0 4px 15px rgba(236,72,153,0.4)" }}
-          >
-            <Zap className="h-4 w-4 fill-current" />
-            ⚡ Promoção Relâmpago
-          </Link>
         </div>
       </div>
     </div>
