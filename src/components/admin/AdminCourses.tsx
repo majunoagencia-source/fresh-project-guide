@@ -110,11 +110,9 @@ const AdminCourses = ({ onManageModules }: Props) => {
 
   useEffect(() => { fetchCourses(); }, []);
 
-  // Restore draft on mount
+  // Clear any stale draft on mount instead of auto-opening the modal
   useEffect(() => {
-    if (hasDraft && !showForm) {
-      setShowForm(true);
-    }
+    resetForm(FORM_DEFAULTS);
   }, []);
 
   const openAdd = () => {
