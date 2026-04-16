@@ -1,7 +1,7 @@
 import { ShoppingCart } from "lucide-react";
 import { useLocation } from "react-router-dom";
 
-const HIDDEN_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password", "/planos", "/primeiro-acesso"];
+const HIDDEN_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password", "/planos", "/primeiro-acesso", "/curso-amor-de-mae"];
 
 const FloatingShopButton = () => {
   const location = useLocation();
