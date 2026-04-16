@@ -125,7 +125,7 @@ const AdminCourses = ({ onManageModules }: Props) => {
 
   const openEdit = (course: Course) => {
     setEditing(course);
-    resetForm({ title: course.title, desc: course.description || "", image: course.cover_image || "", category: course.category || "" });
+    resetForm({ title: course.title, desc: course.description || "", image: course.cover_image || "", category: course.category || "", autoEnroll: false });
     setShowForm(true);
   };
 
