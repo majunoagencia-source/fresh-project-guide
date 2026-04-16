@@ -272,6 +272,16 @@ const AdminCourses = ({ onManageModules }: Props) => {
               <Label>Categoria</Label>
               <Input value={form.category} onChange={(e) => setField("category", e.target.value)} className="bg-muted/30 border-border" />
             </div>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 bg-muted/20">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-primary" />
+                <div>
+                  <Label className="text-sm font-medium">Liberar para membros ativos</Label>
+                  <p className="text-xs text-muted-foreground">Matricula automaticamente todos os membros com plano ativo</p>
+                </div>
+              </div>
+              <Switch checked={form.autoEnroll} onCheckedChange={(v) => setField("autoEnroll", v)} />
+            </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={handleCancel}>Cancelar</Button>
               <Button className="flex-1" onClick={handleSave} disabled={saving}>
