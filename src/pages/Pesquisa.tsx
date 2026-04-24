@@ -355,7 +355,10 @@ const Pesquisa = () => {
       )}
 
       {/* Step content */}
-      <div className="flex-1 flex items-center justify-center px-4 py-6 relative z-10">
+      <div
+        className="flex-1 flex items-center justify-center px-4 py-6 relative z-10"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.5rem)" }}
+      >
         <div key={animKey} className={`w-full max-w-xl ${animClass}`}>
           {step.type === "intro" && (
             <div className="text-center space-y-8 px-2">
