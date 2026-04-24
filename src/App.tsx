@@ -64,8 +64,10 @@ const App = () => (
             <Route path="/index" element={<Navigate to="/" replace />} />
             <Route path="/index.html" element={<Navigate to="/" replace />} />
             <Route path="/planos" element={<PublicPricing />} />
-            <Route path="/curso-amor-de-mae" element={<CursoAmorDeMae />} />
+             <Route path="/curso-amor-de-mae" element={<CursoAmorDeMae />} />
+            <Route path="/pesquisa" element={<Pesquisa />} />
             <Route path="/signup" element={<AuthRedirect><Signup /></AuthRedirect>} />
+
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/primeiro-acesso" element={<FirstAccess />} />
             <Route path="/reset-password" element={<ResetPassword />} />
