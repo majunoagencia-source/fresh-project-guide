@@ -12,7 +12,9 @@ import {
   PanelLeft,
   ArrowLeft,
   Tag,
+  ClipboardList
 } from "lucide-react";
+
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import AdminDashboard from "@/components/admin/AdminDashboard";
