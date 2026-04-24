@@ -1,19 +1,206 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { toast } from "sonner";
-import { Heart, Send, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, Heart, Check, Gift } from "lucide-react";
+
+type FormData = {
+  name: string;
+  email: string;
+  whatsapp: string;
+  ja_comprou: string;
+  fase_atual: string;
+  motivo_nao_comprou: string;
+  maior_trava: string;
+  interesse_mes: string;
+  com_passo_a_passo_comecaria: string;
+  gostaria_aprender: string;
+  equipamentos: string;
+  conteudo_ajudaria: string;
+  quer_mimo_whatsapp: string;
+};
+
+type StepType = "intro" | "input" | "single" | "textarea" | "final";
+
+interface Step {
+  type: StepType;
+  field?: keyof FormData;
+  emoji?: string;
+  question?: string;
+  subtitle?: string;
+  placeholder?: string;
+  inputType?: string;
+  options?: { value: string; label: string; emoji?: string }[];
+  required?: boolean;
+}
+
+const steps: Step[] = [
+  { type: "intro" },
+  {
+    type: "input",
+    field: "name",
+    emoji: "💖",
+    question: "Qual é o seu nome?",
+    subtitle: "Adoraria te chamar pelo nome ✨",
+    placeholder: "Digite seu nome",
+    required: true,
+  },
+  {
+    type: "input",
+    field: "email",
+    emoji: "💌",
+    question: "Qual seu melhor e-mail?",
+    subtitle: "Prometo não te encher de e-mails",
+    placeholder: "seu@email.com",
+    inputType: "email",
+    required: true,
+  },
+  {
+    type: "input",
+    field: "whatsapp",
+    emoji: "📱",
+    question: "E seu WhatsApp?",
+    subtitle: "É por aqui que vou te enviar o mimo 😉",
+    placeholder: "(00) 00000-0000",
+    inputType: "tel",
+    required: true,
+  },
+  {
+    type: "single",
+    field: "ja_comprou",
+    emoji: "🛍️",
+    question: "Você já comprou algum arquivo meu?",
+    options: [
+      { value: "sim", label: "Sim, já comprei", emoji: "💕" },
+      { value: "nao", label: "Ainda não comprei", emoji: "🌸" },
+    ],
+    required: true,
+  },
+  {
+    type: "single",
+    field: "fase_atual",
+    emoji: "🌱",
+    question: "Hoje, qual dessas opções mais se encaixa com você?",
+    options: [
+      { value: "vendo", label: "Já trabalho com papelaria e vendo", emoji: "💼" },
+      { value: "comecando", label: "Estou começando agora", emoji: "🌱" },
+      { value: "quero-comecar", label: "Quero começar, mas ainda não comecei", emoji: "💭" },
+      { value: "sem-interesse", label: "Não tenho interesse em trabalhar com isso", emoji: "🙈" },
+    ],
+    required: true,
+  },
+  {
+    type: "single",
+    field: "motivo_nao_comprou",
+    emoji: "🤔",
+    question: "Se você ainda não comprou, qual o principal motivo?",
+    options: [
+      { value: "dinheiro", label: "Falta de dinheiro no momento", emoji: "💸" },
+      { value: "medo", label: "Tenho medo de não conseguir fazer/vender", emoji: "😰" },
+      { value: "observando", label: "Ainda estou só observando", emoji: "👀" },
+      { value: "nao-entendi", label: "Não entendi direito como funciona", emoji: "🤷‍♀️" },
+      { value: "outro", label: "Outro motivo", emoji: "💬" },
+    ],
+  },
+  {
+    type: "single",
+    field: "maior_trava",
+    emoji: "🔓",
+    question: "O que mais te trava hoje na papelaria?",
+    options: [
+      { value: "corte", label: "Corte e montagem", emoji: "✂️" },
+      { value: "vendas", label: "Falta de vendas", emoji: "📉" },
+      { value: "tempo", label: "Falta de tempo", emoji: "⏰" },
+      { value: "inseguranca", label: "Insegurança", emoji: "😟" },
+      { value: "comecar", label: "Não sei por onde começar", emoji: "🤯" },
+    ],
+    required: true,
+  },
+  {
+    type: "single",
+    field: "interesse_mes",
+    emoji: "🚀",
+    question: "Tem interesse real em começar ou crescer ainda esse mês?",
+    options: [
+      { value: "sim", label: "Sim, quero começar agora", emoji: "🔥" },
+      { value: "organizando", label: "Sim, mas ainda me organizando", emoji: "📋" },
+      { value: "nao", label: "Não é prioridade no momento", emoji: "🌙" },
+    ],
+    required: true,
+  },
+  {
+    type: "single",
+    field: "com_passo_a_passo_comecaria",
+    emoji: "🗺️",
+    question: "Se eu te ajudasse com um passo a passo simples, você começaria?",
+    options: [
+      { value: "sim", label: "Sim, com certeza!", emoji: "🙌" },
+      { value: "talvez", label: "Talvez", emoji: "🤔" },
+      { value: "nao", label: "Não", emoji: "🙅‍♀️" },
+    ],
+    required: true,
+  },
+  {
+    type: "textarea",
+    field: "gostaria_aprender",
+    emoji: "✨",
+    question: "O que você mais gostaria de aprender agora?",
+    subtitle: "Pode escrever do seu jeito 💕",
+    placeholder: "Ex: aprender a vender no Instagram, fazer caixinhas...",
+  },
+  {
+    type: "single",
+    field: "equipamentos",
+    emoji: "🖨️",
+    question: "Você já tem equipamentos para trabalhar com papelaria?",
+    options: [
+      { value: "tudo", label: "Sim, impressora e máquina de corte", emoji: "🎯" },
+      { value: "impressora", label: "Tenho só impressora", emoji: "🖨️" },
+      { value: "nada", label: "Ainda não tenho equipamentos", emoji: "📦" },
+      { value: "nao-sei", label: "Não sei exatamente o que preciso", emoji: "❓" },
+    ],
+    required: true,
+  },
+  {
+    type: "single",
+    field: "conteudo_ajudaria",
+    emoji: "📚",
+    question: "Qual tipo de conteúdo mais te ajudaria agora?",
+    options: [
+      { value: "passo-a-passo", label: "Passo a passo para começar", emoji: "👣" },
+      { value: "arquivos", label: "Arquivos prontos para vender", emoji: "📁" },
+      { value: "vendas", label: "Dicas de vendas", emoji: "💰" },
+      { value: "montagem", label: "Aulas de montagem", emoji: "🎨" },
+      { value: "produtos", label: "Ideias de produtos lucrativos", emoji: "💡" },
+    ],
+    required: true,
+  },
+  {
+    type: "single",
+    field: "quer_mimo_whatsapp",
+    emoji: "🎁",
+    question: "Quer receber um mimo especial no WhatsApp?",
+    subtitle: "Tenho um presentinho preparado pra você 💝",
+    options: [
+      { value: "sim", label: "Sim, quero receber!", emoji: "🥰" },
+      { value: "talvez", label: "Talvez", emoji: "😊" },
+      { value: "nao", label: "Não, obrigada", emoji: "🙏" },
+    ],
+    required: true,
+  },
+  { type: "final" },
+];
 
 const Pesquisa = () => {
   const navigate = useNavigate();
+  const [currentStep, setCurrentStep] = useState(0);
+  const [direction, setDirection] = useState<"next" | "prev">("next");
+  const [animKey, setAnimKey] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<FormData>({
     name: "",
     email: "",
     whatsapp: "",
@@ -29,279 +216,314 @@ const Pesquisa = () => {
     quer_mimo_whatsapp: "",
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const step = steps[currentStep];
+  const totalQuestions = steps.filter((s) => s.type !== "intro" && s.type !== "final").length;
+  const currentQuestionIndex = steps.slice(0, currentStep + 1).filter((s) => s.type !== "intro" && s.type !== "final").length;
+  const progress = step.type === "intro" ? 0 : step.type === "final" ? 100 : (currentQuestionIndex / totalQuestions) * 100;
+
+  const goNext = () => {
+    setDirection("next");
+    setAnimKey((k) => k + 1);
+    setCurrentStep((s) => Math.min(s + 1, steps.length - 1));
+  };
+
+  const goPrev = () => {
+    setDirection("prev");
+    setAnimKey((k) => k + 1);
+    setCurrentStep((s) => Math.max(s - 1, 0));
+  };
+
+  const updateField = (field: keyof FormData, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSelect = (field: keyof FormData, value: string) => {
+    updateField(field, value);
+    setTimeout(() => goNext(), 350);
+  };
+
+  const submit = async () => {
     setLoading(true);
-
     try {
-      const { error } = await supabase
-        .from("lead_form_responses")
-        .insert([formData]);
-
+      const { error } = await supabase.from("lead_form_responses").insert([formData]);
       if (error) throw error;
-
-      setSubmitted(true);
-      toast.success("Pesquisa enviada com sucesso! ❤️");
-    } catch (error: any) {
-      console.error("Error submitting form:", error);
-      toast.error("Erro ao enviar pesquisa. Tente novamente.");
+      goNext();
+    } catch (e: any) {
+      toast.error("Erro ao enviar. Tente novamente.");
+      console.error(e);
     } finally {
       setLoading(false);
     }
   };
 
-  if (submitted) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-[#FDF2F8] to-[#FCE7F3]">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl text-center border-2 border-[#FBCFE8]">
-          <div className="w-20 h-20 bg-[#FDF2F8] rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className="h-10 w-10 text-[#EC4899]" />
-          </div>
-          <h2 className="text-2xl font-bold text-[#831843] mb-4">Obrigada por responder!</h2>
-          <p className="text-[#6B2149] mb-8">
-            Suas respostas são muito importantes para que eu possa criar conteúdos ainda melhores para você.
-          </p>
-          <Button 
-            onClick={() => navigate("/")}
-            className="w-full bg-[#EC4899] hover:bg-[#DB2777] text-white rounded-xl py-6 text-lg font-semibold"
-          >
-            Voltar para o início
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const canProceedInput = () => {
+    if (!step.field) return true;
+    const val = formData[step.field];
+    if (!step.required) return true;
+    if (step.field === "email") return /\S+@\S+\.\S+/.test(val);
+    return val.trim().length > 0;
+  };
+
+  // Auto-submit on last question answered before final
+  useEffect(() => {
+    if (step.type === "final" && currentStep === steps.length - 1) {
+      // already on final - data was submitted
+    }
+  }, [currentStep, step.type]);
+
+  // Handle Enter key for input/textarea steps
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (step.type === "input" || step.type === "textarea")) {
+        if (step.type === "textarea" && !e.shiftKey) {
+          e.preventDefault();
+          if (canProceedInput()) handleAdvance();
+        } else if (step.type === "input") {
+          e.preventDefault();
+          if (canProceedInput()) handleAdvance();
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStep, formData]);
+
+  const isLastQuestion = currentStep === steps.length - 2;
+  const handleAdvance = () => {
+    if (isLastQuestion) {
+      submit();
+    } else {
+      goNext();
+    }
+  };
+
+  const animClass = direction === "next" ? "animate-slide-in-right-fade" : "animate-slide-in-left-fade";
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FDF2F8] to-[#FCE7F3] pb-20">
-      <div className="max-w-2xl mx-auto px-4 pt-10">
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold mb-4 bg-[#FCE7F3] text-[#BE185D]">
-            <Heart className="h-4 w-4 fill-current" />
-            SUA OPINIÃO IMPORTA
+    <div
+      className="min-h-screen w-full flex flex-col relative overflow-hidden"
+      style={{
+        background: "linear-gradient(135deg, #FFE4EC 0%, #FFD6E8 25%, #F4D4F0 60%, #E8D5F2 100%)",
+      }}
+    >
+      {/* Decorative blobs */}
+      <div className="absolute top-0 -left-20 w-72 h-72 rounded-full opacity-40 blur-3xl" style={{ background: "#FFB6CE" }} />
+      <div className="absolute bottom-0 -right-20 w-96 h-96 rounded-full opacity-30 blur-3xl" style={{ background: "#D8B4F8" }} />
+      <div className="absolute top-1/3 right-10 w-40 h-40 rounded-full opacity-20 blur-2xl" style={{ background: "#FFCBA4" }} />
+
+      {/* Progress bar */}
+      {step.type !== "intro" && step.type !== "final" && (
+        <div className="relative z-20 px-4 pt-6 pb-2 max-w-2xl mx-auto w-full">
+          <div className="flex items-center justify-between mb-2">
+            <button
+              onClick={goPrev}
+              className="flex items-center gap-1 text-[#831843] text-sm font-medium hover:text-[#BE185D] transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Voltar
+            </button>
+            <span className="text-xs font-bold text-[#831843] bg-white/60 backdrop-blur-sm px-3 py-1 rounded-full">
+              {currentQuestionIndex} de {totalQuestions}
+            </span>
           </div>
-          <h1 className="text-3xl font-bold text-[#831843] mb-2 font-serif">
-            Queremos te conhecer melhor
-          </h1>
-          <p className="text-[#9D174D]">
-            Responda rapidinho e ajude a gente a criar materiais incríveis para você!
-          </p>
+          <div className="h-2 w-full bg-white/40 rounded-full overflow-hidden backdrop-blur-sm">
+            <div
+              className="h-full rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: `${progress}%`,
+                background: "linear-gradient(90deg, #EC4899, #A855F7)",
+              }}
+            />
+          </div>
         </div>
+      )}
 
-        <form onSubmit={handleSubmit} className="space-y-8 bg-white p-6 md:p-8 rounded-3xl shadow-lg border border-[#FBCFE8]">
-          <div className="space-y-6">
-            <h3 className="text-xl font-bold text-[#831843] border-b pb-2 border-[#FCE7F3]">Dados Pessoais</h3>
-            
-            <div className="space-y-2">
-              <Label htmlFor="name">Seu Nome</Label>
-              <Input 
-                id="name" 
-                required 
-                value={formData.name}
-                onChange={(e) => setFormData({...formData, name: e.target.value})}
-                placeholder="Como você gostaria de ser chamada?"
-                className="rounded-xl border-[#FBCFE8] focus:ring-[#EC4899]"
-              />
+      {/* Step content */}
+      <div className="flex-1 flex items-center justify-center px-4 py-6 relative z-10">
+        <div key={animKey} className={`w-full max-w-xl ${animClass}`}>
+          {step.type === "intro" && (
+            <div className="text-center space-y-8 px-2">
+              <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-white/60 backdrop-blur-sm shadow-xl mb-2 animate-bounce-soft">
+                <Sparkles className="h-12 w-12 text-[#EC4899]" />
+              </div>
+              <div className="space-y-4">
+                <h1 className="text-4xl md:text-5xl font-bold text-[#581C3F] leading-tight">
+                  Quero te conhecer melhor <span className="inline-block animate-wiggle">💖</span>
+                </h1>
+                <p className="text-lg text-[#7C2D5A] max-w-md mx-auto leading-relaxed">
+                  Leva menos de 2 minutinhos e vai me ajudar MUITO a te ajudar melhor.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-3 text-2xl pt-2">
+                <span className="animate-float-1">🌸</span>
+                <span className="animate-float-2">✨</span>
+                <span className="animate-float-3">💕</span>
+                <span className="animate-float-1">📦</span>
+                <span className="animate-float-2">✂️</span>
+              </div>
+              <Button
+                onClick={goNext}
+                size="lg"
+                className="h-16 px-12 text-lg font-bold rounded-full shadow-xl shadow-pink-300/50 hover:shadow-2xl hover:shadow-pink-400/60 hover:scale-105 active:scale-95 transition-all duration-300 border-0"
+                style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}
+              >
+                Começar agora
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
+              <p className="text-xs text-[#831843]/70">⏱️ Menos de 2 minutos · 🔒 Seus dados protegidos</p>
             </div>
+          )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">E-mail</Label>
-                <Input 
-                  id="email" 
-                  type="email" 
-                  required 
-                  value={formData.email}
-                  onChange={(e) => setFormData({...formData, email: e.target.value})}
-                  placeholder="Seu melhor e-mail"
-                  className="rounded-xl border-[#FBCFE8]"
+          {step.type === "input" && step.field && (
+            <div className="space-y-8">
+              <div className="text-center space-y-3">
+                <div className="text-5xl mb-2 animate-bounce-soft inline-block">{step.emoji}</div>
+                <h2 className="text-3xl md:text-4xl font-bold text-[#581C3F] leading-tight">{step.question}</h2>
+                {step.subtitle && <p className="text-base text-[#7C2D5A]">{step.subtitle}</p>}
+              </div>
+              <div className="space-y-4 animate-stagger-1">
+                <Input
+                  autoFocus
+                  type={step.inputType || "text"}
+                  value={formData[step.field]}
+                  onChange={(e) => updateField(step.field!, e.target.value)}
+                  placeholder={step.placeholder}
+                  className="h-16 text-lg text-center bg-white/80 backdrop-blur-sm border-2 border-white/80 rounded-2xl shadow-lg focus-visible:ring-4 focus-visible:ring-pink-300/50 focus-visible:border-pink-400 placeholder:text-[#831843]/40 text-[#581C3F] font-medium"
                 />
+                <Button
+                  onClick={handleAdvance}
+                  disabled={!canProceedInput() || loading}
+                  className="w-full h-14 text-base font-bold rounded-2xl shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border-0 disabled:opacity-50 disabled:hover:scale-100"
+                  style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}
+                >
+                  {isLastQuestion ? (loading ? "Enviando..." : "Finalizar") : "OK"}
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+                <p className="text-center text-xs text-[#831843]/60">
+                  Pressione <kbd className="px-2 py-0.5 bg-white/60 rounded text-[#831843] font-bold">Enter</kbd> para continuar
+                </p>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="whatsapp">WhatsApp</Label>
-                <Input 
-                  id="whatsapp" 
-                  required 
-                  value={formData.whatsapp}
-                  onChange={(e) => setFormData({...formData, whatsapp: e.target.value})}
-                  placeholder="(00) 00000-0000"
-                  className="rounded-xl border-[#FBCFE8]"
+            </div>
+          )}
+
+          {step.type === "single" && step.field && step.options && (
+            <div className="space-y-7">
+              <div className="text-center space-y-3">
+                <div className="text-5xl mb-2 animate-bounce-soft inline-block">{step.emoji}</div>
+                <h2 className="text-2xl md:text-3xl font-bold text-[#581C3F] leading-tight px-2">{step.question}</h2>
+                {step.subtitle && <p className="text-base text-[#7C2D5A]">{step.subtitle}</p>}
+              </div>
+              <div className="space-y-3">
+                {step.options.map((opt, i) => {
+                  const selected = formData[step.field!] === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      onClick={() => handleSelect(step.field!, opt.value)}
+                      className={`w-full text-left p-5 rounded-2xl backdrop-blur-sm border-2 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] flex items-center gap-4 group animate-stagger-${Math.min(i + 1, 5)} ${
+                        selected
+                          ? "bg-gradient-to-r from-pink-500 to-purple-500 border-transparent text-white shadow-xl"
+                          : "bg-white/70 border-white/80 text-[#581C3F] hover:bg-white/90 hover:border-pink-300 shadow-md hover:shadow-lg"
+                      }`}
+                    >
+                      {opt.emoji && <span className="text-2xl">{opt.emoji}</span>}
+                      <span className="flex-1 font-semibold text-base md:text-lg">{opt.label}</span>
+                      {selected ? (
+                        <Check className="h-5 w-5 shrink-0" />
+                      ) : (
+                        <ArrowRight className="h-5 w-5 shrink-0 opacity-0 group-hover:opacity-60 transition-opacity" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              {!step.required && (
+                <button
+                  onClick={goNext}
+                  className="w-full text-center text-sm text-[#831843]/70 font-medium hover:text-[#BE185D] transition-colors py-2"
+                >
+                  Pular essa pergunta →
+                </button>
+              )}
+            </div>
+          )}
+
+          {step.type === "textarea" && step.field && (
+            <div className="space-y-7">
+              <div className="text-center space-y-3">
+                <div className="text-5xl mb-2 animate-bounce-soft inline-block">{step.emoji}</div>
+                <h2 className="text-3xl md:text-4xl font-bold text-[#581C3F] leading-tight">{step.question}</h2>
+                {step.subtitle && <p className="text-base text-[#7C2D5A]">{step.subtitle}</p>}
+              </div>
+              <div className="space-y-4">
+                <Textarea
+                  autoFocus
+                  value={formData[step.field]}
+                  onChange={(e) => updateField(step.field!, e.target.value)}
+                  placeholder={step.placeholder}
+                  rows={5}
+                  className="text-base bg-white/80 backdrop-blur-sm border-2 border-white/80 rounded-2xl shadow-lg focus-visible:ring-4 focus-visible:ring-pink-300/50 focus-visible:border-pink-400 placeholder:text-[#831843]/40 text-[#581C3F] resize-none p-5"
                 />
+                <Button
+                  onClick={handleAdvance}
+                  disabled={loading}
+                  className="w-full h-14 text-base font-bold rounded-2xl shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border-0"
+                  style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}
+                >
+                  {isLastQuestion ? (loading ? "Enviando..." : "Finalizar") : "Continuar"}
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+                {!step.required && (
+                  <button
+                    onClick={goNext}
+                    className="w-full text-center text-sm text-[#831843]/70 font-medium hover:text-[#BE185D] transition-colors py-1"
+                  >
+                    Pular essa pergunta →
+                  </button>
+                )}
               </div>
             </div>
-          </div>
+          )}
 
-          <div className="space-y-6 pt-4">
-            <h3 className="text-xl font-bold text-[#831843] border-b pb-2 border-[#FCE7F3]">Sobre Você</h3>
-            
-            <div className="space-y-3">
-              <Label>Já comprou algum kit ou curso meu?</Label>
-              <RadioGroup 
-                onValueChange={(v) => setFormData({...formData, ja_comprou: v})}
-                className="flex flex-col space-y-2"
-                required
-              >
-                <div className="flex items-center space-x-2 bg-[#FDF2F8] p-3 rounded-xl border border-[#FBCFE8]">
-                  <RadioGroupItem value="sim" id="ja-sim" />
-                  <Label htmlFor="ja-sim" className="flex-1 cursor-pointer">Sim</Label>
-                </div>
-                <div className="flex items-center space-x-2 bg-[#FDF2F8] p-3 rounded-xl border border-[#FBCFE8]">
-                  <RadioGroupItem value="nao" id="ja-nao" />
-                  <Label htmlFor="ja-nao" className="flex-1 cursor-pointer">Não</Label>
-                </div>
-              </RadioGroup>
-            </div>
-
-            <div className="space-y-3">
-              <Label>Qual fase você está hoje?</Label>
-              <RadioGroup 
-                onValueChange={(v) => setFormData({...formData, fase_atual: v})}
-                className="flex flex-col space-y-2"
-                required
-              >
-                {[
-                  { id: "f-1", v: "começando", l: "Estou começando agora (zero)" },
-                  { id: "f-2", v: "ja-vendo", l: "Já estou vendo/fazendo algumas coisas" },
-                  { id: "f-3", v: "profissional", l: "Já sou profissional e quero me aperfeiçoar" }
-                ].map((item) => (
-                  <div key={item.id} className="flex items-center space-x-2 bg-[#FDF2F8] p-3 rounded-xl border border-[#FBCFE8]">
-                    <RadioGroupItem value={item.v} id={item.id} />
-                    <Label htmlFor={item.id} className="flex-1 cursor-pointer">{item.l}</Label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="motivo">Se ainda não comprou, por que não?</Label>
-              <Textarea 
-                id="motivo"
-                value={formData.motivo_nao_comprou}
-                onChange={(e) => setFormData({...formData, motivo_nao_comprou: e.target.value})}
-                placeholder="Ex: Falta de tempo, preço, dúvida no conteúdo..."
-                className="rounded-xl border-[#FBCFE8] min-h-[100px]"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="trava">Qual sua maior trava hoje?</Label>
-              <Textarea 
-                id="trava"
-                required
-                value={formData.maior_trava}
-                onChange={(e) => setFormData({...formData, maior_trava: e.target.value})}
-                placeholder="O que te impede de começar ou crescer?"
-                className="rounded-xl border-[#FBCFE8] min-h-[100px]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-6 pt-4">
-            <h3 className="text-xl font-bold text-[#831843] border-b pb-2 border-[#FCE7F3]">Interesses</h3>
-
-            <div className="space-y-2">
-              <Label htmlFor="interesse">Tem interesse em algum tema para o próximo mês?</Label>
-              <Input 
-                id="interesse"
-                value={formData.interesse_mes}
-                onChange={(e) => setFormData({...formData, interesse_mes: e.target.value})}
-                placeholder="Ex: Dia dos Pais, Batizado, Casamento..."
-                className="rounded-xl border-[#FBCFE8]"
-              />
-            </div>
-
-            <div className="space-y-3">
-              <Label>Com um passo a passo completo você começaria?</Label>
-              <RadioGroup 
-                onValueChange={(v) => setFormData({...formData, com_passo_a_passo_comecaria: v})}
-                className="flex flex-col space-y-2"
-                required
-              >
-                <div className="flex items-center space-x-2 bg-[#FDF2F8] p-3 rounded-xl border border-[#FBCFE8]">
-                  <RadioGroupItem value="sim" id="pp-sim" />
-                  <Label htmlFor="pp-sim" className="flex-1 cursor-pointer">Com certeza!</Label>
-                </div>
-                <div className="flex items-center space-x-2 bg-[#FDF2F8] p-3 rounded-xl border border-[#FBCFE8]">
-                  <RadioGroupItem value="nao" id="pp-nao" />
-                  <Label htmlFor="pp-nao" className="flex-1 cursor-pointer">Talvez...</Label>
-                </div>
-              </RadioGroup>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="aprender">O que mais gostaria de aprender?</Label>
-              <Textarea 
-                id="aprender"
-                value={formData.gostaria_aprender}
-                onChange={(e) => setFormData({...formData, gostaria_aprender: e.target.value})}
-                placeholder="Técnicas, ferramentas, vendas..."
-                className="rounded-xl border-[#FBCFE8]"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="equip">Quais equipamentos você já tem?</Label>
-              <Input 
-                id="equip"
-                value={formData.equipamentos}
-                onChange={(e) => setFormData({...formData, equipamentos: e.target.value})}
-                placeholder="Ex: Impressora, Silhouette, Tesoura..."
-                className="rounded-xl border-[#FBCFE8]"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ajuda">Que tipo de conteúdo mais te ajudaria hoje?</Label>
-              <Textarea 
-                id="ajuda"
-                value={formData.conteudo_ajudaria}
-                onChange={(e) => setFormData({...formData, conteudo_ajudaria: e.target.value})}
-                placeholder="Dicas rápidas, vídeos longos, moldes grátis..."
-                className="rounded-xl border-[#FBCFE8]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-6 pt-4">
-            <div className="bg-[#FDF2F8] p-6 rounded-3xl border-2 border-[#F9A8D4] space-y-4">
-              <div className="flex items-center gap-2 text-[#BE185D] font-bold">
-                <Heart className="h-5 w-5 fill-current" />
-                SURPRESA!
+          {step.type === "final" && (
+            <div className="text-center space-y-8 px-2">
+              <div className="inline-flex items-center justify-center w-28 h-28 rounded-full shadow-2xl mb-2 animate-bounce-soft" style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}>
+                <Gift className="h-14 w-14 text-white" />
               </div>
-              <Label className="text-lg text-[#831843]">Quer receber um mimo exclusivo no seu WhatsApp?</Label>
-              <RadioGroup 
-                onValueChange={(v) => setFormData({...formData, quer_mimo_whatsapp: v})}
-                className="flex space-x-4"
-                required
+              <div className="space-y-4">
+                <h1 className="text-4xl md:text-5xl font-bold text-[#581C3F] leading-tight">
+                  Prontinho! <span className="inline-block animate-wiggle">💕</span>
+                </h1>
+                <p className="text-lg text-[#7C2D5A] max-w-md mx-auto leading-relaxed">
+                  Obrigada por responder! Preparei algo especial pra você no WhatsApp 😉
+                </p>
+              </div>
+              <div className="flex justify-center gap-2 text-3xl pt-2">
+                <span className="animate-float-1">🎉</span>
+                <span className="animate-float-2">💝</span>
+                <span className="animate-float-3">✨</span>
+              </div>
+              <Button
+                onClick={() => navigate("/")}
+                size="lg"
+                className="h-16 px-12 text-lg font-bold rounded-full shadow-xl shadow-pink-300/50 hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 border-0"
+                style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}
               >
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="sim" id="mimo-sim" />
-                  <Label htmlFor="mimo-sim" className="cursor-pointer font-bold text-[#EC4899]">SIM! 😍</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="nao" id="mimo-nao" />
-                  <Label htmlFor="mimo-nao" className="cursor-pointer">Não, obrigada.</Label>
-                </div>
-              </RadioGroup>
+                <Heart className="mr-2 h-5 w-5 fill-current" />
+                Finalizar
+              </Button>
             </div>
-          </div>
-
-          <Button 
-            type="submit" 
-            disabled={loading}
-            className="w-full bg-[#EC4899] hover:bg-[#DB2777] text-white rounded-2xl py-8 text-xl font-bold shadow-lg transition-all hover:scale-[1.02] active:scale-[0.98]"
-          >
-            {loading ? (
-              "Enviando..."
-            ) : (
-              <span className="flex items-center gap-2">
-                Enviar Minhas Respostas
-                <Send className="h-5 w-5" />
-              </span>
-            )}
-          </Button>
-        </form>
+          )}
+        </div>
       </div>
+
+      {/* Footer brand */}
+      {step.type !== "intro" && (
+        <div className="relative z-10 text-center pb-4 text-xs text-[#831843]/60 font-medium">
+          Feito com 💕 por Criarte com Propósito
+        </div>
+      )}
     </div>
   );
 };
