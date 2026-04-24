@@ -313,19 +313,23 @@ const Pesquisa = () => {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col relative overflow-hidden"
+      className="w-full flex flex-col relative overflow-x-hidden"
       style={{
         background: "linear-gradient(135deg, #FFE4EC 0%, #FFD6E8 25%, #F4D4F0 60%, #E8D5F2 100%)",
+        minHeight: "100svh",
       }}
     >
       {/* Decorative blobs */}
-      <div className="absolute top-0 -left-20 w-72 h-72 rounded-full opacity-40 blur-3xl" style={{ background: "#FFB6CE" }} />
-      <div className="absolute bottom-0 -right-20 w-96 h-96 rounded-full opacity-30 blur-3xl" style={{ background: "#D8B4F8" }} />
-      <div className="absolute top-1/3 right-10 w-40 h-40 rounded-full opacity-20 blur-2xl" style={{ background: "#FFCBA4" }} />
+      <div className="pointer-events-none absolute top-0 -left-20 w-72 h-72 rounded-full opacity-40 blur-3xl" style={{ background: "#FFB6CE" }} />
+      <div className="pointer-events-none absolute bottom-0 -right-20 w-96 h-96 rounded-full opacity-30 blur-3xl" style={{ background: "#D8B4F8" }} />
+      <div className="pointer-events-none absolute top-1/3 right-10 w-40 h-40 rounded-full opacity-20 blur-2xl" style={{ background: "#FFCBA4" }} />
 
       {/* Progress bar */}
       {step.type !== "intro" && step.type !== "final" && (
-        <div className="relative z-20 px-4 pt-6 pb-2 max-w-2xl mx-auto w-full">
+        <div
+          className="relative z-20 px-4 pb-2 max-w-2xl mx-auto w-full"
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+        >
           <div className="flex items-center justify-between mb-2">
             <button
               onClick={goPrev}
@@ -351,7 +355,10 @@ const Pesquisa = () => {
       )}
 
       {/* Step content */}
-      <div className="flex-1 flex items-center justify-center px-4 py-6 relative z-10">
+      <div
+        className="flex-1 flex items-center justify-center px-4 py-6 relative z-10"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.5rem)" }}
+      >
         <div key={animKey} className={`w-full max-w-xl ${animClass}`}>
           {step.type === "intro" && (
             <div className="text-center space-y-8 px-2">
