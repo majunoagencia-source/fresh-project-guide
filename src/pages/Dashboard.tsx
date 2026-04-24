@@ -222,6 +222,30 @@ const Dashboard = () => {
           </section>
 
           <SubscriptionBanner />
+          
+          <section className="px-4 py-4">
+            <Link 
+              to="/pesquisa" 
+              className="block rounded-3xl p-6 relative overflow-hidden transition-transform hover:scale-[1.01] active:scale-[0.99] border-2 border-[#FBCFE8] shadow-lg shadow-pink-100/50"
+              style={{ background: "linear-gradient(135deg, #FDF2F8, #FCE7F3)" }}
+            >
+              <div className="relative z-10 flex items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-[#EC4899] text-white">
+                    <Heart className="h-3 w-3 fill-current" />
+                    GANHE UM MIMO
+                  </div>
+                  <h3 className="text-lg font-bold text-[#831843]">Ajude a Criarte a melhorar!</h3>
+                  <p className="text-xs text-[#9D174D] max-w-[240px]">Responda nossa pesquisa rapidinho e receba um presente especial no seu WhatsApp.</p>
+                </div>
+                <div className="h-14 w-14 rounded-2xl bg-white/50 backdrop-blur-sm flex items-center justify-center shrink-0 border border-white/50">
+                  <Sparkles className="h-8 w-8 text-[#EC4899]" />
+                </div>
+              </div>
+              <div className="absolute top-0 right-0 -mr-4 -mt-4 h-24 w-24 bg-[#FBCFE8] rounded-full blur-3xl opacity-40" />
+              <div className="absolute bottom-0 left-0 -ml-4 -mb-4 h-20 w-20 bg-[#F9A8D4] rounded-full blur-3xl opacity-30" />
+            </Link>
+          </section>
 
           <main className="px-4 py-6 pb-24 lg:pb-8 space-y-8">
             {/* Greeting */}
