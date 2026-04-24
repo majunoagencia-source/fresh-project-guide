@@ -25,8 +25,10 @@ import AdminLessons from "@/components/admin/AdminLessons";
 import AdminAIStudents from "@/components/admin/AdminAIStudents";
 import AdminAICourses from "@/components/admin/AdminAICourses";
 import AdminCoupons from "@/components/admin/AdminCoupons";
+import AdminLeads from "@/components/admin/AdminLeads";
 
-type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "settings";
+type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "leads" | "settings";
+
 
 const ADMIN_NAV_KEY = "admin_nav_state";
 
