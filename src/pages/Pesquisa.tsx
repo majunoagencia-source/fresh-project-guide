@@ -238,18 +238,29 @@ const Pesquisa = () => {
   };
 
   const handleSelect = (field: keyof FormData, value: string) => {
-    updateField(field, value);
-    setTimeout(() => goNext(), 350);
+    const newData = { ...formData, [field]: value };
+    setFormData(newData);
+    setTimeout(() => {
+      if (currentStep === steps.length - 2) {
+        submit(newData);
+      } else {
+        goNext();
+      }
+    }, 350);
   };
 
-  const submit = async () => {
+  const submit = async (dataToSubmit?: FormData) => {
+    const payload = dataToSubmit || formData;
     setLoading(true);
     try {
-      const { error } = await supabase.from("lead_form_responses").insert([formData]);
-      if (error) throw error;
+      const { error } = await supabase.from("lead_form_responses").insert([payload]);
+      if (error) {
+        console.error("Supabase insert error:", error);
+        throw error;
+      }
       goNext();
     } catch (e: any) {
-      toast.error("Erro ao enviar. Tente novamente.");
+      toast.error("Erro ao enviar: " + (e?.message || "Tente novamente."));
       console.error(e);
     } finally {
       setLoading(false);
