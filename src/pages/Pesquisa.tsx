@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -196,6 +196,8 @@ const steps: Step[] = [
 
 const Pesquisa = () => {
   const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   const [animKey, setAnimKey] = useState(0);
@@ -300,7 +302,24 @@ const Pesquisa = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStep, formData]);
 
+  useEffect(() => {
+    if (step.type !== "input" && step.type !== "textarea") return;
+
+    const isSmallTouchDevice = window.innerWidth <= 768 && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
+    if (isSmallTouchDevice) return;
+
+    const targetRef = step.type === "input" ? inputRef : textareaRef;
+    const focusDelay = 120;
+
+    const timeout = window.setTimeout(() => {
+      targetRef.current?.focus({ preventScroll: true });
+    }, focusDelay);
+
+    return () => window.clearTimeout(timeout);
+  }, [animKey, step.type]);
+
   const isLastQuestion = currentStep === steps.length - 2;
+  const usesTextField = step.type === "input" || step.type === "textarea";
   const handleAdvance = () => {
     if (isLastQuestion) {
       submit();
@@ -356,10 +375,10 @@ const Pesquisa = () => {
 
       {/* Step content */}
       <div
-        className="flex-1 flex items-center justify-center px-4 py-6 relative z-10"
+        className={`flex-1 flex justify-center px-4 py-6 relative z-10 overflow-y-auto ${usesTextField ? "items-start pt-10 md:items-center md:pt-6" : "items-center"}`}
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.5rem)" }}
       >
-        <div key={animKey} className={`w-full max-w-xl ${animClass}`}>
+        <div key={animKey} className={`w-full max-w-xl mx-auto ${animClass}`}>
           {step.type === "intro" && (
             <div className="text-center space-y-8 px-2">
               <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-white/60 backdrop-blur-sm shadow-xl mb-2 animate-bounce-soft">
@@ -402,12 +421,16 @@ const Pesquisa = () => {
               </div>
               <div className="space-y-4 animate-stagger-1">
                 <Input
-                  autoFocus
+                  ref={inputRef}
                   type={step.inputType || "text"}
                   value={formData[step.field]}
                   onChange={(e) => updateField(step.field!, e.target.value)}
                   placeholder={step.placeholder}
-                  className="h-16 text-lg text-center bg-white/80 backdrop-blur-sm border-2 border-white/80 rounded-2xl shadow-lg focus-visible:ring-4 focus-visible:ring-pink-300/50 focus-visible:border-pink-400 placeholder:text-[#831843]/40 text-[#581C3F] font-medium"
+                  autoComplete={step.field === "email" ? "email" : step.field === "name" ? "name" : step.field === "whatsapp" ? "tel" : "off"}
+                  autoCapitalize={step.field === "email" ? "none" : "sentences"}
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="h-16 w-full max-w-full text-lg text-center bg-white/80 backdrop-blur-sm border-2 border-white/80 rounded-2xl shadow-lg focus-visible:ring-4 focus-visible:ring-pink-300/50 focus-visible:border-pink-400 placeholder:text-[#831843]/40 text-[#581C3F] font-medium"
                 />
                 <Button
                   onClick={handleAdvance}
@@ -476,7 +499,7 @@ const Pesquisa = () => {
               </div>
               <div className="space-y-4">
                 <Textarea
-                  autoFocus
+                  ref={textareaRef}
                   value={formData[step.field]}
                   onChange={(e) => updateField(step.field!, e.target.value)}
                   placeholder={step.placeholder}
