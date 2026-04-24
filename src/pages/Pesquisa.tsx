@@ -305,8 +305,11 @@ const Pesquisa = () => {
   useEffect(() => {
     if (step.type !== "input" && step.type !== "textarea") return;
 
+    const isSmallTouchDevice = window.innerWidth <= 768 && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
+    if (isSmallTouchDevice) return;
+
     const targetRef = step.type === "input" ? inputRef : textareaRef;
-    const focusDelay = window.innerWidth <= 480 ? 520 : 120;
+    const focusDelay = 120;
 
     const timeout = window.setTimeout(() => {
       targetRef.current?.focus({ preventScroll: true });
@@ -316,6 +319,7 @@ const Pesquisa = () => {
   }, [animKey, step.type]);
 
   const isLastQuestion = currentStep === steps.length - 2;
+  const usesTextField = step.type === "input" || step.type === "textarea";
   const handleAdvance = () => {
     if (isLastQuestion) {
       submit();
@@ -371,7 +375,7 @@ const Pesquisa = () => {
 
       {/* Step content */}
       <div
-        className="flex-1 flex items-center justify-center px-4 py-6 relative z-10"
+        className={`flex-1 flex justify-center px-4 py-6 relative z-10 overflow-y-auto ${usesTextField ? "items-start pt-10 md:items-center md:pt-6" : "items-center"}`}
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.5rem)" }}
       >
         <div key={animKey} className={`w-full max-w-xl mx-auto ${animClass}`}>
