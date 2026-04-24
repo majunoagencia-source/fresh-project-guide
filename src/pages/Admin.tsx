@@ -12,7 +12,9 @@ import {
   PanelLeft,
   ArrowLeft,
   Tag,
+  ClipboardList
 } from "lucide-react";
+
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import AdminDashboard from "@/components/admin/AdminDashboard";
@@ -23,8 +25,10 @@ import AdminLessons from "@/components/admin/AdminLessons";
 import AdminAIStudents from "@/components/admin/AdminAIStudents";
 import AdminAICourses from "@/components/admin/AdminAICourses";
 import AdminCoupons from "@/components/admin/AdminCoupons";
+import AdminLeads from "@/components/admin/AdminLeads";
 
-type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "settings";
+type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "leads" | "settings";
+
 
 const ADMIN_NAV_KEY = "admin_nav_state";
 
@@ -62,7 +66,9 @@ const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView 
   { icon: Bot, label: "IA Alunos", view: "ai-students" },
   { icon: Bot, label: "IA Cursos", view: "ai-courses" },
   { icon: Tag, label: "Cupons", view: "coupons" },
+  { icon: ClipboardList, label: "Leads/Pesquisas", view: "leads" },
 ];
+
 
 const Admin = () => {
   const { isAdmin } = useAuth();
@@ -148,6 +154,9 @@ const Admin = () => {
         return <AdminAICourses />;
       case "coupons":
         return <AdminCoupons />;
+      case "leads":
+        return <AdminLeads />;
+
       default:
         return <AdminDashboard />;
     }
