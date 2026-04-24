@@ -447,6 +447,60 @@ export type Database = {
           },
         ]
       }
+      lead_form_responses: {
+        Row: {
+          com_passo_a_passo_comecaria: string | null
+          conteudo_ajudaria: string | null
+          created_at: string
+          email: string
+          equipamentos: string | null
+          fase_atual: string | null
+          gostaria_aprender: string | null
+          id: string
+          interesse_mes: string | null
+          ja_comprou: string | null
+          maior_trava: string | null
+          motivo_nao_comprou: string | null
+          name: string
+          quer_mimo_whatsapp: string | null
+          whatsapp: string
+        }
+        Insert: {
+          com_passo_a_passo_comecaria?: string | null
+          conteudo_ajudaria?: string | null
+          created_at?: string
+          email: string
+          equipamentos?: string | null
+          fase_atual?: string | null
+          gostaria_aprender?: string | null
+          id?: string
+          interesse_mes?: string | null
+          ja_comprou?: string | null
+          maior_trava?: string | null
+          motivo_nao_comprou?: string | null
+          name: string
+          quer_mimo_whatsapp?: string | null
+          whatsapp: string
+        }
+        Update: {
+          com_passo_a_passo_comecaria?: string | null
+          conteudo_ajudaria?: string | null
+          created_at?: string
+          email?: string
+          equipamentos?: string | null
+          fase_atual?: string | null
+          gostaria_aprender?: string | null
+          id?: string
+          interesse_mes?: string | null
+          ja_comprou?: string | null
+          maior_trava?: string | null
+          motivo_nao_comprou?: string | null
+          name?: string
+          quer_mimo_whatsapp?: string | null
+          whatsapp?: string
+        }
+        Relationships: []
+      }
       lesson_comments: {
         Row: {
           comment_text: string
