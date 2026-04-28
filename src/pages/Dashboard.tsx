@@ -223,29 +223,34 @@ const Dashboard = () => {
 
           <SubscriptionBanner />
           
-          <section className="px-4 py-4">
-            <Link 
-              to="/pesquisa" 
-              className="block rounded-3xl p-6 relative overflow-hidden transition-transform hover:scale-[1.01] active:scale-[0.99] border-2 border-[#FBCFE8] shadow-lg shadow-pink-100/50"
-              style={{ background: "linear-gradient(135deg, #FDF2F8, #FCE7F3)" }}
-            >
-              <div className="relative z-10 flex items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-[#EC4899] text-white">
-                    <Heart className="h-3 w-3 fill-current" />
-                    GANHE UM MIMO
+          {isAdmin && (
+            <section className="px-4 py-4">
+              <Link
+                to="/pesquisa"
+                className="group block rounded-3xl p-5 relative overflow-hidden transition-all hover:scale-[1.01] active:scale-[0.99] border border-primary/30 shadow-xl shadow-primary/10"
+                style={{ background: "linear-gradient(135deg, hsl(var(--card)), hsl(var(--muted)))" }}
+              >
+                <div className="relative z-10 flex items-center justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/15 text-primary border border-primary/30 uppercase tracking-wider">
+                      <Sparkles className="h-3 w-3" />
+                      Admin · Pesquisa
+                    </div>
+                    <h3 className="text-base font-bold text-foreground leading-tight">
+                      Pré-visualizar formulário de leads
+                    </h3>
+                    <p className="text-xs text-muted-foreground max-w-[260px] leading-relaxed">
+                      Acesse a pesquisa pública para testar o fluxo. Apenas administradores enxergam este atalho.
+                    </p>
                   </div>
-                  <h3 className="text-lg font-bold text-[#831843]">Ajude a Criarte a melhorar!</h3>
-                  <p className="text-xs text-[#9D174D] max-w-[240px]">Responda nossa pesquisa rapidinho e receba um presente especial no seu WhatsApp.</p>
+                  <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0 border border-primary/30 group-hover:bg-primary/20 transition-colors">
+                    <Heart className="h-6 w-6 text-primary fill-primary/30" />
+                  </div>
                 </div>
-                <div className="h-14 w-14 rounded-2xl bg-white/50 backdrop-blur-sm flex items-center justify-center shrink-0 border border-white/50">
-                  <Sparkles className="h-8 w-8 text-[#EC4899]" />
-                </div>
-              </div>
-              <div className="absolute top-0 right-0 -mr-4 -mt-4 h-24 w-24 bg-[#FBCFE8] rounded-full blur-3xl opacity-40" />
-              <div className="absolute bottom-0 left-0 -ml-4 -mb-4 h-20 w-20 bg-[#F9A8D4] rounded-full blur-3xl opacity-30" />
-            </Link>
-          </section>
+                <div className="absolute top-0 right-0 -mr-8 -mt-8 h-32 w-32 bg-primary/20 rounded-full blur-3xl opacity-50" />
+              </Link>
+            </section>
+          )}
 
           <main className="px-4 py-6 pb-24 lg:pb-8 space-y-8">
             {/* Greeting */}
