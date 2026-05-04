@@ -528,32 +528,79 @@ const Pesquisa = () => {
           )}
 
           {step.type === "final" && (
-            <div className="text-center space-y-8 px-2">
-              <div className="inline-flex items-center justify-center w-28 h-28 rounded-full shadow-2xl mb-2 animate-bounce-soft" style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}>
-                <Gift className="h-14 w-14 text-white" />
-              </div>
-              <div className="space-y-4">
-                <h1 className="text-4xl md:text-5xl font-bold text-[#581C3F] leading-tight">
-                  Prontinho! <span className="inline-block animate-wiggle">💕</span>
+            <div className="text-center space-y-6 px-2 max-w-lg mx-auto">
+              <div className="space-y-3">
+                <div className="inline-flex items-center justify-center w-20 h-20 rounded-full shadow-2xl animate-bounce-soft" style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}>
+                  <Gift className="h-10 w-10 text-white" />
+                </div>
+                <h1 className="text-3xl md:text-4xl font-bold text-[#581C3F] leading-tight">
+                  Seu presente por ter chegado até aqui 🎁
                 </h1>
-                <p className="text-lg text-[#7C2D5A] max-w-md mx-auto leading-relaxed">
-                  Obrigada por responder! Preparei algo especial pra você no WhatsApp 😉
+              </div>
+
+              {/* Vídeo embed */}
+              <div className="relative w-full overflow-hidden rounded-2xl shadow-2xl bg-black" style={{ aspectRatio: "9 / 16", maxHeight: "60vh", margin: "0 auto" }}>
+                <iframe
+                  src="https://www.youtube.com/embed/RdrIDnwO5Es?modestbranding=1&rel=0&showinfo=0&controls=1&playsinline=1&iv_load_policy=3&fs=0&disablekb=1"
+                  title="Mensagem especial"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="absolute inset-0 w-full h-full border-0"
+                />
+              </div>
+
+              {/* Texto recompensa */}
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-xl p-6 text-left space-y-4 border-2 border-white/80">
+                <p className="text-base text-[#581C3F] leading-relaxed">
+                  Obrigada por responder 💖<br />
+                  Suas respostas são muito importantes pra mim.
+                </p>
+                <p className="text-base text-[#581C3F] leading-relaxed">
+                  Como forma de gratidão, preparei um presente:
+                </p>
+
+                <div className="rounded-xl p-4 text-center shadow-lg" style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}>
+                  <p className="text-white text-sm font-medium mb-1">💰 Cupom de R$10,00</p>
+                  <p className="text-white text-2xl font-bold tracking-wider">PRESENTE10</p>
+                </div>
+
+                <div className="text-[#581C3F] text-base leading-relaxed space-y-1">
+                  <p className="font-semibold">Você pode:</p>
+                  <p>✨ Escolher um arquivo gratuito</p>
+                  <p className="text-center text-[#7C2D5A] text-sm">ou</p>
+                  <p>✨ Usar como desconto em qualquer outro da loja</p>
+                </div>
+
+                <div className="bg-pink-100/70 border-l-4 border-pink-500 rounded-lg p-3">
+                  <p className="text-[#581C3F] text-sm font-bold">
+                    ⏳ ESSE CUPOM É VÁLIDO POR 24 HORAS
+                  </p>
+                  <p className="text-[#7C2D5A] text-sm mt-1">
+                    Já entra e escolhe algo que faça sentido pra você agora.
+                  </p>
+                </div>
+
+                <p className="text-sm text-[#7C2D5A] leading-relaxed">
+                  💡 Lá dentro você vai encontrar arquivos prontos, fáceis de produzir e que já ajudam muitas artesãs a vender todos os dias.
                 </p>
               </div>
-              <div className="flex justify-center gap-2 text-3xl pt-2">
-                <span className="animate-float-1">🎉</span>
-                <span className="animate-float-2">💝</span>
-                <span className="animate-float-3">✨</span>
-              </div>
-              <Button
-                onClick={() => navigate("/")}
-                size="lg"
-                className="h-16 px-12 text-lg font-bold rounded-full shadow-xl shadow-pink-300/50 hover:shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 border-0"
-                style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}
+
+              <p className="text-base font-semibold text-[#581C3F]">👇 Escolha seu presente:</p>
+
+              <a
+                href="https://criartecomproposito.lpqv.io/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block w-full"
               >
-                <Heart className="mr-2 h-5 w-5 fill-current" />
-                Finalizar
-              </Button>
+                <Button
+                  size="lg"
+                  className="w-full h-16 text-lg font-bold rounded-full shadow-xl shadow-pink-300/50 hover:shadow-2xl hover:scale-[1.02] active:scale-95 transition-all duration-300 border-0"
+                  style={{ background: "linear-gradient(135deg, #EC4899, #A855F7)" }}
+                >
+                  Quero meu presente 🎁
+                </Button>
+              </a>
             </div>
           )}
         </div>
