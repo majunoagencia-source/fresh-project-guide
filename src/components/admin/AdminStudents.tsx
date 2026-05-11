@@ -159,37 +159,39 @@ const AdminStudents = () => {
   const [accessStudent, setAccessStudent] = useState<Student | null>(null);
   const [accessPurchases, setAccessPurchases] = useState<{ course_id: string; lifetime: boolean; expires_at: string | null; purchase_type: string }[]>([]);
 
-  const fetchStudents = async () => {
+  const fetchStudents = async (isInitial = false) => {
     const nowIso = new Date().toISOString();
+    setLoading(true);
 
-    const [studentsRes, totalRes, activeRes, expiredRes, blockedRes] = await Promise.all([
-      supabase
+    try {
+      const currentPage = isInitial ? 0 : page;
+      const from = currentPage * pageSize;
+      const to = from + pageSize - 1;
+
+      let query = supabase
         .from("profiles")
         .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
-        .order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "aprovado")
-        .gte("plan_expires_at", nowIso),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "aprovado")
-        .lt("plan_expires_at", nowIso),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "bloqueado"),
-    ]);
+        .order("created_at", { ascending: false })
+        .range(from, to);
 
-    if (studentsRes.error) {
-      toast.error("Erro ao carregar alunos");
-      setStudents([]);
-    } else {
-      setStudents((studentsRes.data as Student[]) || []);
-    }
+      if (search) {
+        query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`);
+      }
+
+      const [studentsRes, totalRes, activeRes, expiredRes, blockedRes] = await Promise.all([
+        query,
+        supabase.from("profiles").select("id", { count: "exact", head: true }),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").gte("plan_expires_at", nowIso),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").lt("plan_expires_at", nowIso),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "bloqueado"),
+      ]);
+
+      if (studentsRes.error) throw studentsRes.error;
+
+      const newStudents = (studentsRes.data as Student[]) || [];
+      setStudents(isInitial ? newStudents : [...students, ...newStudents]);
+      setHasMore(newStudents.length === pageSize);
+      if (isInitial) setPage(0);
 
     const total = totalRes.count || 0;
     const active = activeRes.count || 0;
