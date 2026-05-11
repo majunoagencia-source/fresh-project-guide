@@ -516,7 +516,7 @@ const AdminStudents = () => {
         }
 
         toast.success("Aluno atualizado");
-        await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+        await Promise.all([fetchStudents(true), fetchAllEnrollments()]);
         setShowForm(false);
         return;
       }
