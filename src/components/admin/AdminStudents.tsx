@@ -542,7 +542,7 @@ const AdminStudents = () => {
       if (data?.error) throw new Error(data.error);
 
       toast.success("Aluno criado com sucesso!");
-      await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+      await Promise.all([fetchStudents(true), fetchAllEnrollments()]);
       setShowForm(false);
     } catch (err: any) {
       toast.error("Erro ao salvar: " + (err.message || "Tente novamente"));
