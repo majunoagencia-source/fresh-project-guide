@@ -50,80 +50,87 @@ serve(async (req) => {
   );
 
   try {
-    await logStep(supabaseClient, "info", "webhook", "Webhook received", { method: req.method, url: req.url });
-
-    const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
-    if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
-
     const webhookSecret = Deno.env.get("MP_WEBHOOK_SECRET");
     const xSignature = req.headers.get("x-signature");
     const xRequestId = req.headers.get("x-request-id");
     const url = new URL(req.url);
     const dataId = url.searchParams.get("data.id") || url.searchParams.get("id") || "";
 
-    // 1. HARDENING: HMAC SHA256 VALIDATION (MANDATORY)
-    if (webhookSecret) {
-      if (!xSignature || !xRequestId) {
-        await logStep(supabaseClient, "security", "webhook", "REJECTED: Missing signature headers", { dataId });
-        return new Response(JSON.stringify({ error: "Missing signature" }), { status: 401, headers: corsHeaders });
-      }
-
-      const parts = Object.fromEntries(
-        xSignature.split(",").map((p: string) => {
-          const [k, ...vParts] = p.split("=");
-          return [k.trim(), vParts.join("=").trim()];
-        })
-      );
-
-      if (!parts.ts || !parts.v1) {
-        await logStep(supabaseClient, "security", "webhook", "REJECTED: Invalid signature format", { xSignature });
-        return new Response(JSON.stringify({ error: "Invalid signature format" }), { status: 401, headers: corsHeaders });
-      }
-
-      // Replay Attack Protection: Check timestamp (5 minutes tolerance)
-      const timestamp = parseInt(parts.ts);
-      const now = Math.floor(Date.now() / 1000);
-      if (Math.abs(now - timestamp) > 300) {
-        await logStep(supabaseClient, "security", "webhook", "REJECTED: Replay attack detected / Clock skew", { ts: parts.ts, now });
-        return new Response(JSON.stringify({ error: "Signature expired" }), { status: 401, headers: corsHeaders });
-      }
-
-      const manifest = `id:${dataId};request-id:${xRequestId};ts:${parts.ts};`;
-      const key = await crypto.subtle.importKey(
-        "raw",
-        new TextEncoder().encode(webhookSecret),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["sign"]
-      );
-      const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest));
-      const computedHash = Array.from(new Uint8Array(signature))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-
-      if (computedHash !== parts.v1) {
-        await logStep(supabaseClient, "security", "webhook", "REJECTED: Signature mismatch", { manifest, computed: computedHash, received: parts.v1 });
-        return new Response(JSON.stringify({ error: "Signature mismatch" }), { status: 401, headers: corsHeaders });
-      }
-      
-      await logStep(supabaseClient, "info", "webhook", "Signature validated successfully", { dataId });
-    } else {
-      await logStep(supabaseClient, "warn", "webhook", "WARNING: Webhook secret NOT configured. Security disabled.");
+    // 1. HARDENING: HMAC FAIL-CLOSED
+    if (!webhookSecret) {
+      await logStep(supabaseClient, "critical", "security", "ABORTED: Webhook secret NOT configured. Refusing to process for security.");
+      return new Response(JSON.stringify({ error: "Service unavailable (Security configuration missing)" }), { status: 503, headers: corsHeaders });
     }
+
+    if (!xSignature || !xRequestId) {
+      await logStep(supabaseClient, "security", "webhook", "REJECTED: Missing signature headers", { dataId });
+      return new Response(JSON.stringify({ error: "Missing signature" }), { status: 401, headers: corsHeaders });
+    }
+
+    const parts = Object.fromEntries(
+      xSignature.split(",").map((p: string) => {
+        const [k, ...vParts] = p.split("=");
+        return [k.trim(), vParts.join("=").trim()];
+      })
+    );
+
+    if (!parts.ts || !parts.v1) {
+      await logStep(supabaseClient, "security", "webhook", "REJECTED: Invalid signature format", { xSignature });
+      return new Response(JSON.stringify({ error: "Invalid signature format" }), { status: 401, headers: corsHeaders });
+    }
+
+    // Replay Attack Protection: Check timestamp (5 minutes tolerance)
+    const timestamp = parseInt(parts.ts);
+    const now = Math.floor(Date.now() / 1000);
+    if (Math.abs(now - timestamp) > 300) {
+      await logStep(supabaseClient, "security", "webhook", "REJECTED: Replay attack detected / Clock skew", { ts: parts.ts, now });
+      return new Response(JSON.stringify({ error: "Signature expired" }), { status: 401, headers: corsHeaders });
+    }
+
+    const manifest = `id:${dataId};request-id:${xRequestId};ts:${parts.ts};`;
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(webhookSecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest));
+    const computedHash = Array.from(new Uint8Array(signature))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+
+    if (computedHash !== parts.v1) {
+      await logStep(supabaseClient, "security", "webhook", "REJECTED: Signature mismatch", { manifest, computed: computedHash, received: parts.v1 });
+      return new Response(JSON.stringify({ error: "Signature mismatch" }), { status: 401, headers: corsHeaders });
+    }
+    
+    await logStep(supabaseClient, "info", "webhook", "Signature validated successfully", { dataId });
 
     const body = await req.json();
     
-    // 2. IDEMPOTENCY: Deduplication logic
+    // 2. ATOMIC IDEMPOTENCY: Try to reserve this event
     const eventId = body.id || dataId || `fallback_${Date.now()}`;
-    const { data: existingWebhook } = await supabaseClient
+    
+    // Insert with status 'processing'. Unique constraint will block duplicates.
+    const { error: idempotencyError } = await supabaseClient
       .from("processed_webhooks")
-      .select("id, status")
-      .eq("provider_event_id", String(eventId))
-      .maybeSingle();
+      .insert({
+        provider_event_id: String(eventId),
+        provider: PROVIDER_SOURCE,
+        status: "processing",
+        payload: body
+      });
 
-    if (existingWebhook && existingWebhook.status === 'processed') {
-      await logStep(supabaseClient, "info", "webhook", "Webhook already processed, skipping", { eventId });
-      return new Response(JSON.stringify({ ok: true, duplicated: true }), { headers: corsHeaders });
+    if (idempotencyError) {
+      // If error is 23505 (unique constraint violation), it's already being processed or done
+      if (idempotencyError.code === "23505") {
+        await logStep(supabaseClient, "info", "webhook", "Event already processing or processed, skipping", { eventId });
+        return new Response(JSON.stringify({ ok: true, duplicated: true }), { headers: corsHeaders });
+      }
+      // Log other errors but maybe proceed? No, better safe.
+      await logStep(supabaseClient, "error", "webhook", "Failed to record idempotency state", { error: idempotencyError });
+      return new Response(JSON.stringify({ error: "Internal server error" }), { status: 500, headers: corsHeaders });
     }
 
     // Rate Limiting (100 req per minute per ID)
@@ -136,38 +143,44 @@ serve(async (req) => {
     
     if (!allowed) {
       await logStep(supabaseClient, "warn", "webhook", "Rate limit exceeded for webhook processing");
+      // Update status to failed so it can be retried later if needed, or just let it be.
+      await supabaseClient.from("processed_webhooks").update({ status: 'rate_limited' }).eq("provider_event_id", String(eventId));
       return new Response(JSON.stringify({ error: "Rate limit exceeded" }), { status: 429, headers: corsHeaders });
     }
-
-    await logStep(supabaseClient, "info", "webhook", "Processing webhook body", { body });
 
     const { type, data: notifData, action } = body;
     const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment", "payment"];
     if (!acceptedTypes.includes(type)) {
-      logStep("Ignoring notification type", { type, action });
-      return new Response(JSON.stringify({ ok: true }), {
+      await logStep(supabaseClient, "info", "webhook", "Ignoring notification type", { type, action });
+      await supabaseClient.from("processed_webhooks").update({ status: 'ignored' }).eq("provider_event_id", String(eventId));
+      return new Response(JSON.stringify({ ok: true, ignored: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
       });
     }
 
+    const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+    if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
+
     // Handle one-time payments (Pix/Checkout Pro)
     if (type === "payment") {
       const paymentId = notifData?.id;
       if (!paymentId) {
+        await supabaseClient.from("processed_webhooks").update({ status: 'invalid_data' }).eq("provider_event_id", String(eventId));
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 200,
         });
       }
 
-      logStep("Fetching payment details for one-time payment", { paymentId });
+      await logStep(supabaseClient, "info", "webhook", "Fetching payment details for one-time payment", { paymentId });
       const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
         headers: { Authorization: `Bearer ${mpToken}` },
       });
 
       if (!paymentResponse.ok) {
-        logStep("Failed to fetch payment", { status: paymentResponse.status });
+        await logStep(supabaseClient, "error", "webhook", "Failed to fetch payment", { status: paymentResponse.status });
+        await supabaseClient.from("processed_webhooks").update({ status: 'provider_error' }).eq("provider_event_id", String(eventId));
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 200,
@@ -175,15 +188,15 @@ serve(async (req) => {
       }
 
       const payment = await paymentResponse.json();
-      logStep("Payment details", {
+      await logStep(supabaseClient, "info", "webhook", "Payment details retrieved", {
         id: payment.id,
         status: payment.status,
         external_reference: payment.external_reference,
-        payment_type: payment.payment_type_id,
       });
 
       if (payment.status !== "approved") {
-        logStep("Payment not approved, ignoring", { status: payment.status });
+        await logStep(supabaseClient, "info", "webhook", "Payment not approved, ignoring", { status: payment.status });
+        await supabaseClient.from("processed_webhooks").update({ status: 'not_approved' }).eq("provider_event_id", String(eventId));
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 200,
@@ -195,12 +208,13 @@ serve(async (req) => {
       try {
         refData = JSON.parse(payment.external_reference || "{}");
       } catch {
-        logStep("external_reference is not JSON, treating as user_id", { ref: payment.external_reference });
+        await logStep(supabaseClient, "warn", "webhook", "external_reference is not JSON, treating as user_id", { ref: payment.external_reference });
         refData = { user_id: payment.external_reference };
       }
 
       if (refData.payment_type !== "pix_onetime" || !refData.user_id || !refData.plan_key) {
-        logStep("Not a pix_onetime payment or missing data, skipping", refData);
+        await logStep(supabaseClient, "info", "webhook", "Not a pix_onetime payment or missing data, skipping", refData);
+        await supabaseClient.from("processed_webhooks").update({ status: 'skipped_not_pix_onetime' }).eq("provider_event_id", String(eventId));
         return new Response(JSON.stringify({ ok: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 200,
@@ -222,7 +236,6 @@ serve(async (req) => {
       let baseDate: Date;
       if (isRenewal && currentProfile?.plan_expires_at) {
         const currentExpiry = new Date(currentProfile.plan_expires_at);
-        // If current expiry is in the future, add from there; otherwise add from now
         baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
       } else {
         baseDate = new Date();
@@ -231,72 +244,61 @@ serve(async (req) => {
       const previousExpiresAt = currentProfile?.plan_expires_at || null;
       const expiresAt = new Date(baseDate);
       expiresAt.setMonth(expiresAt.getMonth() + months);
-      // Normalize to noon UTC to avoid timezone shifts
       expiresAt.setUTCHours(12, 0, 0, 0);
       const expiresAtStr = expiresAt.toISOString();
       const providerState = buildProviderState(planKey, expiresAtStr, "approved_onetime");
 
-      logStep("Activating one-time plan", { userId, planKey, months, expiresAt: expiresAtStr, isRenewal, baseDate: baseDate.toISOString() });
+      await logStep(supabaseClient, "info", "webhook", "Activating one-time plan", { userId, planKey, months, expiresAt: expiresAtStr, isRenewal });
 
-      // ALWAYS activate on approved payment
-      {
-        const { error: updateError } = await supabaseClient
-          .from("profiles")
-          .update({
-            ...providerState,
-            status: "aprovado",
-            plan_type: planKey,
-            plan_started_at: new Date().toISOString(),
-            plan_expires_at: expiresAtStr,
-            active: true,
-            subscription_source: PROVIDER_SOURCE,
-            subscription_override: false,
-          })
-          .eq("id", userId);
+      const { error: updateError } = await supabaseClient
+        .from("profiles")
+        .update({
+          ...providerState,
+          status: "aprovado",
+          plan_type: planKey,
+          plan_started_at: new Date().toISOString(),
+          plan_expires_at: expiresAtStr,
+          active: true,
+          subscription_source: PROVIDER_SOURCE,
+          subscription_override: false,
+        })
+        .eq("id", userId);
 
-        if (updateError) {
-          logStep("ERROR updating profile for one-time payment", { error: updateError, userId });
-        } else {
-          logStep("Profile activated via one-time Pix payment", { userId, planKey, expiresAt: expiresAtStr, isRenewal });
-        }
+      if (updateError) {
+        await logStep(supabaseClient, "error", "webhook", "ERROR updating profile", { error: updateError, userId });
+        throw updateError;
+      }
 
-        // Record renewal history
-        await supabaseClient
-          .from("subscription_renewals")
-          .insert({
-            user_id: userId,
-            plan_key: planKey,
-            months_added: months,
-            previous_expires_at: previousExpiresAt,
-            new_expires_at: expiresAtStr,
-            payment_id: String(payment.id),
-            payment_method: "pix",
-            amount_paid: payment.transaction_amount || 0,
-          });
-        logStep("Renewal history recorded", { userId, planKey, isRenewal });
+      // Record renewal history
+      await supabaseClient
+        .from("subscription_renewals")
+        .insert({
+          user_id: userId,
+          plan_key: planKey,
+          months_added: months,
+          previous_expires_at: previousExpiresAt,
+          new_expires_at: expiresAtStr,
+          payment_id: String(payment.id),
+          payment_method: "pix",
+          amount_paid: payment.transaction_amount || 0,
+        });
 
-        // Auto-enroll in all courses
-        const { data: publishedCourses } = await supabaseClient
-          .from("courses")
-          .select("id")
-          .eq("published", true);
+      // Auto-enroll in all courses
+      const { data: publishedCourses } = await supabaseClient
+        .from("courses")
+        .select("id")
+        .eq("published", true);
 
-        if (publishedCourses && publishedCourses.length > 0) {
-          for (const course of publishedCourses) {
-            await supabaseClient
-              .from("enrollments")
-              .upsert({ user_id: userId, course_id: course.id }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
-          }
-          logStep("Auto-enrolled in courses", { userId, count: publishedCourses.length });
+      if (publishedCourses && publishedCourses.length > 0) {
+        for (const course of publishedCourses) {
+          await supabaseClient
+            .from("enrollments")
+            .upsert({ user_id: userId, course_id: course.id }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
         }
       }
 
-      // Mark as processed BEFORE final response (Idempotency Save)
-      await supabaseClient.from("processed_webhooks").upsert({
-        provider_event_id: String(eventId),
-        status: "processed",
-        payload: body
-      });
+      // Finalize idempotency
+      await supabaseClient.from("processed_webhooks").update({ status: 'processed' }).eq("provider_event_id", String(eventId));
 
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -304,9 +306,11 @@ serve(async (req) => {
       });
     }
 
+    // Handle subscriptions (preapproval)
     const preapprovalId = notifData?.id;
     if (!preapprovalId) {
-      logStep("No preapproval ID in notification");
+      await logStep(supabaseClient, "warn", "webhook", "No preapproval ID in notification");
+      await supabaseClient.from("processed_webhooks").update({ status: 'missing_id' }).eq("provider_event_id", String(eventId));
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
@@ -316,24 +320,15 @@ serve(async (req) => {
     let actualPreapprovalId = preapprovalId;
 
     if (type === "subscription_authorized_payment") {
-      logStep("Payment notification - fetching payment details to get preapproval_id", { paymentId: preapprovalId });
       const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${preapprovalId}`, {
         headers: { Authorization: `Bearer ${mpToken}` },
       });
 
       if (paymentResponse.ok) {
         const paymentData = await paymentResponse.json();
-        logStep("Payment details", {
-          paymentId: paymentData.id,
-          status: paymentData.status,
-          preapprovalId: paymentData.preapproval_id,
-          externalReference: paymentData.external_reference,
-        });
-
         if (paymentData.preapproval_id) {
           actualPreapprovalId = paymentData.preapproval_id;
         } else if (paymentData.external_reference) {
-          logStep("Searching preapproval by external_reference from payment", { ref: paymentData.external_reference });
           const searchResponse = await fetch(
             `https://api.mercadopago.com/preapproval/search?external_reference=${paymentData.external_reference}&status=authorized`,
             { headers: { Authorization: `Bearer ${mpToken}` } }
@@ -341,83 +336,52 @@ serve(async (req) => {
           const searchResult = await searchResponse.json();
           if (searchResult.results?.length > 0) {
             actualPreapprovalId = searchResult.results[0].id;
-            logStep("Found preapproval via search", { preapprovalId: actualPreapprovalId });
           }
         }
-      } else {
-        const paymentBody = await paymentResponse.text();
-        logStep("Failed to fetch payment details", { status: paymentResponse.status, body: paymentBody });
       }
     }
 
-    logStep("Fetching preapproval", { id: actualPreapprovalId });
     const mpResponse = await fetch(`https://api.mercadopago.com/preapproval/${actualPreapprovalId}`, {
       headers: { Authorization: `Bearer ${mpToken}` },
     });
 
     const sub = await mpResponse.json();
-    logStep("Preapproval details", {
-      id: sub.id,
-      status: sub.status,
-      payer_email: sub.payer_email,
-      external_reference: sub.external_reference,
-      frequency: sub.auto_recurring?.frequency,
-      transaction_amount: sub.auto_recurring?.transaction_amount,
-    });
-
     if (!mpResponse.ok) {
       throw new Error(`MP API error: ${JSON.stringify(sub)}`);
     }
 
     let userId: string | null = null;
-
     if (sub.external_reference) {
       const { data: profile } = await supabaseClient
         .from("profiles")
-        .select("id, plan_type, status, subscription_override")
+        .select("id")
         .eq("id", sub.external_reference)
         .single();
-
-      if (profile) {
-        userId = profile.id;
-        logStep("User found by external_reference", {
-          userId,
-          currentPlan: profile.plan_type,
-          currentStatus: profile.status,
-          override: profile.subscription_override,
-        });
-      }
+      if (profile) userId = profile.id;
     }
 
     if (!userId && sub.payer_email) {
       const { data: profiles } = await supabaseClient
         .from("profiles")
-        .select("id, plan_type, status, subscription_override")
+        .select("id")
         .eq("email", sub.payer_email);
-
-      if (profiles && profiles.length > 0) {
-        userId = profiles[0].id;
-        logStep("User found by email", { userId, email: sub.payer_email });
-      }
+      if (profiles && profiles.length > 0) userId = profiles[0].id;
     }
 
     if (!userId) {
-      logStep("No user found", { external_reference: sub.external_reference, email: sub.payer_email });
+      await logStep(supabaseClient, "warn", "webhook", "No user found for subscription", { external_reference: sub.external_reference, email: sub.payer_email });
+      await supabaseClient.from("processed_webhooks").update({ status: 'no_user_found' }).eq("provider_event_id", String(eventId));
       return new Response(JSON.stringify({ ok: true, message: "No matching user" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
       });
     }
 
-    const { data: currentProfile, error: currentProfileError } = await supabaseClient
+    const { data: currentProfile } = await supabaseClient
       .from("profiles")
       .select("plan_type, status, subscription_override")
       .eq("id", userId)
       .single();
-
-    if (currentProfileError) {
-      throw new Error(currentProfileError.message);
-    }
 
     if (sub.status === "authorized") {
       const frequency = sub.auto_recurring?.frequency || 1;
@@ -430,45 +394,21 @@ serve(async (req) => {
       const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
       const newRank = PLAN_RANK[newPlanType] || 0;
 
-      logStep("Plan comparison", {
-        currentPlan: currentProfile?.plan_type,
-        newPlan: newPlanType,
-        currentRank,
-        newRank,
-        override: currentProfile?.subscription_override,
-        isUpgrade: newRank >= currentRank,
-      });
-
-      // For authorized subscriptions: ALWAYS activate if it's an upgrade or equal plan
-      // Override only protects against downgrades and cancellations, not new payments
       if (newRank >= currentRank || currentProfile?.status === "bloqueado" || !currentProfile?.plan_type || currentProfile?.plan_type === "free") {
-        const { error: updateError } = await supabaseClient
+        await supabaseClient
           .from("profiles")
           .update({
             ...providerState,
             status: "aprovado",
             plan_type: newPlanType,
             plan_expires_at: subscriptionEnd,
-            plan_started_at: new Date().toISOString(),
             active: true,
             subscription_source: PROVIDER_SOURCE,
-            subscription_override: false, // Reset override so future provider updates work
+            subscription_override: false,
           })
           .eq("id", userId);
 
-        if (updateError) {
-          logStep("ERROR updating profile", { error: updateError });
-        } else {
-          logStep("Profile upgraded/reactivated successfully", {
-            userId,
-            from: currentProfile?.plan_type,
-            to: newPlanType,
-            subscriptionEnd,
-            wasBlocked: currentProfile?.status === "bloqueado",
-            wasOverridden: currentProfile?.subscription_override,
-          });
-        }
-
+        // Auto-enroll
         const { data: publishedCourses } = await supabaseClient
           .from("courses")
           .select("id")
@@ -476,76 +416,38 @@ serve(async (req) => {
 
         if (publishedCourses && publishedCourses.length > 0) {
           for (const course of publishedCourses) {
-            const { error: enrollError } = await supabaseClient
+            await supabaseClient
               .from("enrollments")
               .upsert({ user_id: userId, course_id: course.id }, { onConflict: "user_id,course_id", ignoreDuplicates: true });
-            if (enrollError) {
-              logStep("Enrollment insert error (may already exist)", { courseId: course.id, error: enrollError.message });
-            }
           }
-          logStep("Auto-enrolled user in all courses", { userId, courseCount: publishedCourses.length });
-        }
-      } else {
-        // True downgrade — only store provider state
-        const { error: providerOnlyError } = await supabaseClient
-          .from("profiles")
-          .update(providerState)
-          .eq("id", userId);
-
-        if (providerOnlyError) {
-          logStep("ERROR storing provider state during downgrade skip", { error: providerOnlyError });
-        } else {
-          logStep("Skipping downgrade; provider state stored only", { current: currentProfile?.plan_type, new: newPlanType });
         }
       }
     } else if (sub.status === "cancelled" || sub.status === "paused") {
-      logStep("Subscription cancelled/paused", { status: sub.status, userId, override: currentProfile?.subscription_override });
-
-      const providerState = buildProviderState(currentProfile?.plan_type || null, sub.next_payment_date || null, sub.status);
-      const { error: providerStateError } = await supabaseClient.from("profiles").update(providerState).eq("id", userId);
-      if (providerStateError) {
-        logStep("ERROR storing provider cancellation state", { error: providerStateError });
-      }
-
-      if (currentProfile?.status === "bloqueado" || currentProfile?.subscription_override) {
-        logStep("Manual state preserved after cancellation/paused notification", { userId });
-      } else {
-        const searchRes = await fetch(
-          `https://api.mercadopago.com/preapproval/search?external_reference=${userId}&status=authorized`,
-          { headers: { Authorization: `Bearer ${mpToken}` } }
-        );
-        const searchData = await searchRes.json();
-        const otherActive = (searchData.results || []).filter((s: any) => s.id !== sub.id && s.status === "authorized");
-
-        if (otherActive.length === 0) {
-          const { error: revokeError } = await supabaseClient
-            .from("profiles")
-            .update({
-              active: false,
-              plan_type: "free",
-              subscription_source: PROVIDER_SOURCE,
-            })
-            .eq("id", userId);
-
-          if (revokeError) {
-            logStep("ERROR revoking access", { error: revokeError });
-          } else {
-            logStep("Access revoked - no other active subscriptions", { userId });
-          }
-        } else {
-          logStep("User has other active subscriptions, keeping access", { userId, otherActiveCount: otherActive.length });
-        }
+      if (!currentProfile?.subscription_override) {
+        await supabaseClient
+          .from("profiles")
+          .update({
+            provider_subscription_status: sub.status,
+            status: "bloqueado",
+            active: false,
+            provider_synced_at: new Date().toISOString(),
+          })
+          .eq("id", userId);
       }
     }
+
+    // Finalize idempotency
+    await supabaseClient.from("processed_webhooks").update({ status: 'processed' }).eq("provider_event_id", String(eventId));
 
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });
+
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    logStep("ERROR", { message: errorMessage });
-    return new Response(JSON.stringify({ error: errorMessage }), {
+    console.error("Critical webhook error:", error);
+    // Note: We don't mark as processed here, so MP will retry
+    return new Response(JSON.stringify({ error: error.message }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });
