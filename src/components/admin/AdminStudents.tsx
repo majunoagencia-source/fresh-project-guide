@@ -108,6 +108,11 @@ const AdminStudents = () => {
   const [filterCourse, setFilterCourse] = useState("all");
   const [courseEnrollments, setCourseEnrollments] = useState<Record<string, string[]>>({});
 
+  // Pagination
+  const [page, setPage] = useState(0);
+  const [pageSize] = useState(50);
+  const [hasMore, setHasMore] = useState(true);
+
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
