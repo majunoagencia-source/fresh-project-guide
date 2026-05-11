@@ -229,10 +229,22 @@ const AdminStudents = () => {
   };
 
   useEffect(() => {
-    fetchStudents();
+    fetchStudents(true);
     fetchCourses();
     fetchAllEnrollments();
-  }, []);
+  }, [search]);
+
+  const loadMore = () => {
+    if (!loading && hasMore) {
+      setPage(prev => prev + 1);
+    }
+  };
+
+  useEffect(() => {
+    if (page > 0) {
+      fetchStudents(false);
+    }
+  }, [page]);
 
   const isExpired = (student: Student) => {
     if (student.status !== "aprovado" || !student.plan_expires_at) return false;
