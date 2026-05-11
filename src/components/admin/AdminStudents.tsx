@@ -193,20 +193,24 @@ const AdminStudents = () => {
       setHasMore(newStudents.length === pageSize);
       if (isInitial) setPage(0);
 
-    const total = totalRes.count || 0;
-    const active = activeRes.count || 0;
-    const expired = expiredRes.count || 0;
-    const blocked = blockedRes.count || 0;
+      const total = totalRes.count || 0;
+      const active = activeRes.count || 0;
+      const expired = expiredRes.count || 0;
+      const blocked = blockedRes.count || 0;
 
-    setStats({
-      total,
-      active,
-      expired,
-      blocked,
-      pending: Math.max(0, total - active - expired - blocked),
-    });
-
-    setLoading(false);
+      setStats({
+        total,
+        active,
+        expired,
+        blocked,
+        pending: Math.max(0, total - active - expired - blocked),
+      });
+    } catch (err) {
+      console.error("Error fetching students:", err);
+      toast.error("Erro ao carregar alunos");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fetchCourses = async () => {
