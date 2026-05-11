@@ -762,6 +762,33 @@ export type Database = {
           },
         ]
       }
+      processed_webhooks: {
+        Row: {
+          created_at: string | null
+          id: string
+          payload: Json | null
+          provider: string
+          provider_event_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          payload?: Json | null
+          provider?: string
+          provider_event_id: string
+          status: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          payload?: Json | null
+          provider?: string
+          provider_event_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           active: boolean
@@ -828,6 +855,30 @@ export type Database = {
         }
         Relationships: []
       }
+      rate_limit_logs: {
+        Row: {
+          endpoint: string
+          id: string
+          identifier: string
+          last_request: string | null
+          request_count: number | null
+        }
+        Insert: {
+          endpoint: string
+          id?: string
+          identifier: string
+          last_request?: string | null
+          request_count?: number | null
+        }
+        Update: {
+          endpoint?: string
+          id?: string
+          identifier?: string
+          last_request?: string | null
+          request_count?: number | null
+        }
+        Relationships: []
+      }
       subscription_renewals: {
         Row: {
           amount_paid: number
@@ -867,6 +918,36 @@ export type Database = {
         }
         Relationships: []
       }
+      system_logs: {
+        Row: {
+          category: string
+          created_at: string | null
+          id: string
+          level: string
+          message: string
+          metadata: Json | null
+          user_id: string | null
+        }
+        Insert: {
+          category: string
+          created_at?: string | null
+          id?: string
+          level: string
+          message: string
+          metadata?: Json | null
+          user_id?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string | null
+          id?: string
+          level?: string
+          message?: string
+          metadata?: Json | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -890,6 +971,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_rate_limit: {
+        Args: {
+          _endpoint: string
+          _identifier: string
+          _limit: number
+          _window_seconds: number
+        }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
