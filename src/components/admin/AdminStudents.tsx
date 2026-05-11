@@ -1017,6 +1017,20 @@ const AdminStudents = () => {
           {filtered.length === 0 && (
             <p className="text-center text-muted-foreground py-8">Nenhum aluno encontrado</p>
           )}
+
+          {hasMore && (
+            <div className="flex justify-center pt-4 pb-8">
+              <Button 
+                variant="outline" 
+                onClick={loadMore} 
+                disabled={loading}
+                className="gap-2"
+              >
+                {loading ? "Carregando..." : "Carregar mais alunos"}
+                {!loading && <ChevronDown className="h-4 w-4" />}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
