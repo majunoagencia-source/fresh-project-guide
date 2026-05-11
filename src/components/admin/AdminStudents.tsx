@@ -108,6 +108,11 @@ const AdminStudents = () => {
   const [filterCourse, setFilterCourse] = useState("all");
   const [courseEnrollments, setCourseEnrollments] = useState<Record<string, string[]>>({});
 
+  // Pagination
+  const [page, setPage] = useState(0);
+  const [pageSize] = useState(50);
+  const [hasMore, setHasMore] = useState(true);
+
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -154,52 +159,58 @@ const AdminStudents = () => {
   const [accessStudent, setAccessStudent] = useState<Student | null>(null);
   const [accessPurchases, setAccessPurchases] = useState<{ course_id: string; lifetime: boolean; expires_at: string | null; purchase_type: string }[]>([]);
 
-  const fetchStudents = async () => {
+  const fetchStudents = async (isInitial = false) => {
     const nowIso = new Date().toISOString();
+    setLoading(true);
 
-    const [studentsRes, totalRes, activeRes, expiredRes, blockedRes] = await Promise.all([
-      supabase
+    try {
+      const currentPage = isInitial ? 0 : page;
+      const from = currentPage * pageSize;
+      const to = from + pageSize - 1;
+
+      let query = supabase
         .from("profiles")
         .select("id, name, email, phone, whatsapp_number, status, active, plan_type, plan_expires_at, created_at")
-        .order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id", { count: "exact", head: true }),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "aprovado")
-        .gte("plan_expires_at", nowIso),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "aprovado")
-        .lt("plan_expires_at", nowIso),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "bloqueado"),
-    ]);
+        .order("created_at", { ascending: false })
+        .range(from, to);
 
-    if (studentsRes.error) {
+      if (search) {
+        query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`);
+      }
+
+      const [studentsRes, totalRes, activeRes, expiredRes, blockedRes] = await Promise.all([
+        query,
+        supabase.from("profiles").select("id", { count: "exact", head: true }),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").gte("plan_expires_at", nowIso),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").lt("plan_expires_at", nowIso),
+        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "bloqueado"),
+      ]);
+
+      if (studentsRes.error) throw studentsRes.error;
+
+      const newStudents = (studentsRes.data as Student[]) || [];
+      setStudents(isInitial ? newStudents : [...students, ...newStudents]);
+      setHasMore(newStudents.length === pageSize);
+      if (isInitial) setPage(0);
+
+      const total = totalRes.count || 0;
+      const active = activeRes.count || 0;
+      const expired = expiredRes.count || 0;
+      const blocked = blockedRes.count || 0;
+
+      setStats({
+        total,
+        active,
+        expired,
+        blocked,
+        pending: Math.max(0, total - active - expired - blocked),
+      });
+    } catch (err) {
+      console.error("Error fetching students:", err);
       toast.error("Erro ao carregar alunos");
-      setStudents([]);
-    } else {
-      setStudents((studentsRes.data as Student[]) || []);
+    } finally {
+      setLoading(false);
     }
-
-    const total = totalRes.count || 0;
-    const active = activeRes.count || 0;
-    const expired = expiredRes.count || 0;
-    const blocked = blockedRes.count || 0;
-
-    setStats({
-      total,
-      active,
-      expired,
-      blocked,
-      pending: Math.max(0, total - active - expired - blocked),
-    });
-
-    setLoading(false);
   };
 
   const fetchCourses = async () => {
@@ -218,10 +229,22 @@ const AdminStudents = () => {
   };
 
   useEffect(() => {
-    fetchStudents();
+    fetchStudents(true);
     fetchCourses();
     fetchAllEnrollments();
-  }, []);
+  }, [search]);
+
+  const loadMore = () => {
+    if (!loading && hasMore) {
+      setPage(prev => prev + 1);
+    }
+  };
+
+  useEffect(() => {
+    if (page > 0) {
+      fetchStudents(false);
+    }
+  }, [page]);
 
   const isExpired = (student: Student) => {
     if (student.status !== "aprovado" || !student.plan_expires_at) return false;
@@ -493,7 +516,7 @@ const AdminStudents = () => {
         }
 
         toast.success("Aluno atualizado");
-        await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+        await Promise.all([fetchStudents(true), fetchAllEnrollments()]);
         setShowForm(false);
         return;
       }
@@ -519,7 +542,7 @@ const AdminStudents = () => {
       if (data?.error) throw new Error(data.error);
 
       toast.success("Aluno criado com sucesso!");
-      await Promise.all([fetchStudents(), fetchAllEnrollments()]);
+      await Promise.all([fetchStudents(true), fetchAllEnrollments()]);
       setShowForm(false);
     } catch (err: any) {
       toast.error("Erro ao salvar: " + (err.message || "Tente novamente"));
@@ -993,6 +1016,20 @@ const AdminStudents = () => {
           ))}
           {filtered.length === 0 && (
             <p className="text-center text-muted-foreground py-8">Nenhum aluno encontrado</p>
+          )}
+
+          {hasMore && (
+            <div className="flex justify-center pt-4 pb-8">
+              <Button 
+                variant="outline" 
+                onClick={loadMore} 
+                disabled={loading}
+                className="gap-2"
+              >
+                {loading ? "Carregando..." : "Carregar mais alunos"}
+                {!loading && <ChevronDown className="h-4 w-4" />}
+              </Button>
+            </div>
           )}
         </div>
       )}

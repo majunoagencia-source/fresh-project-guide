@@ -8,9 +8,20 @@ const corsHeaders = {
 
 const PROVIDER_SOURCE = "mercado_pago";
 
-const logStep = (step: string, details?: unknown) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : "";
-  console.log(`[MP-WEBHOOK] ${step}${detailsStr}`);
+const logStep = async (supabase: any, level: string, category: string, message: string, metadata?: any) => {
+  const detailsStr = metadata ? ` - ${JSON.stringify(metadata)}` : "";
+  console.log(`[MP-WEBHOOK] [${level.toUpperCase()}] ${message}${detailsStr}`);
+  
+  try {
+    await supabase.from("system_logs").insert({
+      level,
+      category,
+      message,
+      metadata
+    });
+  } catch (e) {
+    console.error("Failed to write to system_logs:", e);
+  }
 };
 
 const PLAN_RANK: Record<string, number> = {
@@ -32,13 +43,6 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== "POST") {
-    return new Response(JSON.stringify({ ok: true, message: "Webhook endpoint active. Use POST." }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
-  }
-
   const supabaseClient = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -46,69 +50,96 @@ serve(async (req) => {
   );
 
   try {
-    logStep("Webhook received", { method: req.method, url: req.url });
+    await logStep(supabaseClient, "info", "webhook", "Webhook received", { method: req.method, url: req.url });
 
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
     if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
 
     const webhookSecret = Deno.env.get("MP_WEBHOOK_SECRET");
-    logStep("Webhook secret configured", { hasSecret: !!webhookSecret, secretLength: webhookSecret?.length || 0 });
+    const xSignature = req.headers.get("x-signature");
+    const xRequestId = req.headers.get("x-request-id");
+    const url = new URL(req.url);
+    const dataId = url.searchParams.get("data.id") || url.searchParams.get("id") || "";
 
+    // 1. HARDENING: HMAC SHA256 VALIDATION (MANDATORY)
     if (webhookSecret) {
-      const xSignature = req.headers.get("x-signature");
-      const xRequestId = req.headers.get("x-request-id");
-
-      if (xSignature && xRequestId) {
-        logStep("Signature headers received", {
-          xSignature: xSignature.substring(0, 30) + "...",
-          xRequestId,
-        });
-
-        const parts = Object.fromEntries(
-          xSignature.split(",").map((p: string) => {
-            const [k, ...vParts] = p.split("=");
-            return [k.trim(), vParts.join("=").trim()];
-          })
-        );
-
-        if (parts.ts && parts.v1) {
-          const url = new URL(req.url);
-          const dataId = url.searchParams.get("data.id") || "";
-          const manifest = `id:${dataId};request-id:${xRequestId};ts:${parts.ts};`;
-
-          logStep("Manifest built", { manifest, dataId });
-
-          const key = await crypto.subtle.importKey(
-            "raw",
-            new TextEncoder().encode(webhookSecret),
-            { name: "HMAC", hash: "SHA-256" },
-            false,
-            ["sign"]
-          );
-          const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest));
-          const computedHash = Array.from(new Uint8Array(signature))
-            .map((b) => b.toString(16).padStart(2, "0"))
-            .join("");
-
-          logStep("Signature comparison", {
-            computed: computedHash.substring(0, 16) + "...",
-            received: parts.v1.substring(0, 16) + "...",
-            match: computedHash === parts.v1,
-          });
-
-          if (computedHash !== parts.v1) {
-            logStep("WARNING: Signature mismatch - processing anyway for now");
-          } else {
-            logStep("Signature validated successfully");
-          }
-        }
-      } else {
-        logStep("No signature headers - processing without validation");
+      if (!xSignature || !xRequestId) {
+        await logStep(supabaseClient, "security", "webhook", "REJECTED: Missing signature headers", { dataId });
+        return new Response(JSON.stringify({ error: "Missing signature" }), { status: 401, headers: corsHeaders });
       }
+
+      const parts = Object.fromEntries(
+        xSignature.split(",").map((p: string) => {
+          const [k, ...vParts] = p.split("=");
+          return [k.trim(), vParts.join("=").trim()];
+        })
+      );
+
+      if (!parts.ts || !parts.v1) {
+        await logStep(supabaseClient, "security", "webhook", "REJECTED: Invalid signature format", { xSignature });
+        return new Response(JSON.stringify({ error: "Invalid signature format" }), { status: 401, headers: corsHeaders });
+      }
+
+      // Replay Attack Protection: Check timestamp (5 minutes tolerance)
+      const timestamp = parseInt(parts.ts);
+      const now = Math.floor(Date.now() / 1000);
+      if (Math.abs(now - timestamp) > 300) {
+        await logStep(supabaseClient, "security", "webhook", "REJECTED: Replay attack detected / Clock skew", { ts: parts.ts, now });
+        return new Response(JSON.stringify({ error: "Signature expired" }), { status: 401, headers: corsHeaders });
+      }
+
+      const manifest = `id:${dataId};request-id:${xRequestId};ts:${parts.ts};`;
+      const key = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(webhookSecret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest));
+      const computedHash = Array.from(new Uint8Array(signature))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      if (computedHash !== parts.v1) {
+        await logStep(supabaseClient, "security", "webhook", "REJECTED: Signature mismatch", { manifest, computed: computedHash, received: parts.v1 });
+        return new Response(JSON.stringify({ error: "Signature mismatch" }), { status: 401, headers: corsHeaders });
+      }
+      
+      await logStep(supabaseClient, "info", "webhook", "Signature validated successfully", { dataId });
+    } else {
+      await logStep(supabaseClient, "warn", "webhook", "WARNING: Webhook secret NOT configured. Security disabled.");
     }
 
     const body = await req.json();
-    logStep("Webhook body", body);
+    
+    // 2. IDEMPOTENCY: Deduplication logic
+    const eventId = body.id || dataId || `fallback_${Date.now()}`;
+    const { data: existingWebhook } = await supabaseClient
+      .from("processed_webhooks")
+      .select("id, status")
+      .eq("provider_event_id", String(eventId))
+      .maybeSingle();
+
+    if (existingWebhook && existingWebhook.status === 'processed') {
+      await logStep(supabaseClient, "info", "webhook", "Webhook already processed, skipping", { eventId });
+      return new Response(JSON.stringify({ ok: true, duplicated: true }), { headers: corsHeaders });
+    }
+
+    // Rate Limiting (100 req per minute per ID)
+    const { data: allowed } = await supabaseClient.rpc("check_rate_limit", {
+      _identifier: "mp_webhook",
+      _endpoint: "webhook_process",
+      _limit: 100,
+      _window_seconds: 60
+    });
+    
+    if (!allowed) {
+      await logStep(supabaseClient, "warn", "webhook", "Rate limit exceeded for webhook processing");
+      return new Response(JSON.stringify({ error: "Rate limit exceeded" }), { status: 429, headers: corsHeaders });
+    }
+
+    await logStep(supabaseClient, "info", "webhook", "Processing webhook body", { body });
 
     const { type, data: notifData, action } = body;
     const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment", "payment"];
@@ -259,6 +290,13 @@ serve(async (req) => {
           logStep("Auto-enrolled in courses", { userId, count: publishedCourses.length });
         }
       }
+
+      // Mark as processed BEFORE final response (Idempotency Save)
+      await supabaseClient.from("processed_webhooks").upsert({
+        provider_event_id: String(eventId),
+        status: "processed",
+        payload: body
+      });
 
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
