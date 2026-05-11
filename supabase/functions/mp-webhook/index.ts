@@ -8,9 +8,20 @@ const corsHeaders = {
 
 const PROVIDER_SOURCE = "mercado_pago";
 
-const logStep = (step: string, details?: unknown) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : "";
-  console.log(`[MP-WEBHOOK] ${step}${detailsStr}`);
+const logStep = async (supabase: any, level: string, category: string, message: string, metadata?: any) => {
+  const detailsStr = metadata ? ` - ${JSON.stringify(metadata)}` : "";
+  console.log(`[MP-WEBHOOK] [${level.toUpperCase()}] ${message}${detailsStr}`);
+  
+  try {
+    await supabase.from("system_logs").insert({
+      level,
+      category,
+      message,
+      metadata
+    });
+  } catch (e) {
+    console.error("Failed to write to system_logs:", e);
+  }
 };
 
 const PLAN_RANK: Record<string, number> = {
@@ -32,13 +43,6 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  if (req.method !== "POST") {
-    return new Response(JSON.stringify({ ok: true, message: "Webhook endpoint active. Use POST." }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
-  }
-
   const supabaseClient = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -46,7 +50,7 @@ serve(async (req) => {
   );
 
   try {
-    logStep("Webhook received", { method: req.method, url: req.url });
+    await logStep(supabaseClient, "info", "webhook", "Webhook received", { method: req.method, url: req.url });
 
     const mpToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
     if (!mpToken) throw new Error("MERCADOPAGO_ACCESS_TOKEN is not set");
