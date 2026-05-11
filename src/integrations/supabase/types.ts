@@ -968,7 +968,35 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      dashboard_business_metrics: {
+        Row: {
+          active_subscribers: number | null
+          blocked_users: number | null
+          expired_not_blocked_visual: number | null
+          renewals_last_30_days: number | null
+          revenue_last_30_days: number | null
+          total_users: number | null
+        }
+        Relationships: []
+      }
+      dashboard_payment_health: {
+        Row: {
+          count: number | null
+          day: string | null
+          status: string | null
+        }
+        Relationships: []
+      }
+      dashboard_security_alerts: {
+        Row: {
+          category: string | null
+          created_at: string | null
+          level: string | null
+          message: string | null
+          metadata: Json | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       check_rate_limit: {
