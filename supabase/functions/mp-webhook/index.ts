@@ -291,6 +291,13 @@ serve(async (req) => {
         }
       }
 
+      // Mark as processed BEFORE final response (Idempotency Save)
+      await supabaseClient.from("processed_webhooks").upsert({
+        provider_event_id: String(eventId),
+        status: "processed",
+        payload: body
+      });
+
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
