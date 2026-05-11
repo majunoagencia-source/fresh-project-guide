@@ -146,6 +146,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextProfile = await fetchProfile(user.id);
       if (!mountedRef.current) return;
       setProfile(nextProfile);
+      
+      // If profile exists but is not active/approved, log them out for security
+      if (nextProfile && (nextProfile.status === 'bloqueado' || !nextProfile.active)) {
+        console.log("Access revoked by backend status. Signing out...");
+        await signOut();
+        return;
+      }
+
       setIsSubscribed(Boolean(nextProfile?.plan_type && nextProfile.plan_type !== "free"));
     } catch (error) {
       console.error("Error refreshing profile:", error);
