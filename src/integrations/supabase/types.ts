@@ -897,6 +897,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_plan_valid: { Args: { _user_id: string }; Returns: boolean }
+      run_expired_users_cleanup: { Args: never; Returns: undefined }
       slugify: { Args: { input: string }; Returns: string }
     }
     Enums: {
