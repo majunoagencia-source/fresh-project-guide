@@ -69,6 +69,7 @@ const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView 
   { icon: Bot, label: "IA Cursos", view: "ai-courses" },
   { icon: Tag, label: "Cupons", view: "coupons" },
   { icon: ClipboardList, label: "Leads/Pesquisas", view: "leads" },
+  { icon: ShieldCheck, label: "Pagamentos (Resiliência)", view: "webhooks" },
 ];
 
 
