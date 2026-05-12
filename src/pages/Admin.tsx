@@ -12,7 +12,8 @@ import {
   PanelLeft,
   ArrowLeft,
   Tag,
-  ClipboardList
+  ClipboardList,
+  ShieldCheck
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
@@ -26,8 +27,9 @@ import AdminAIStudents from "@/components/admin/AdminAIStudents";
 import AdminAICourses from "@/components/admin/AdminAICourses";
 import AdminCoupons from "@/components/admin/AdminCoupons";
 import AdminLeads from "@/components/admin/AdminLeads";
+import AdminWebhooks from "@/components/admin/AdminWebhooks";
 
-type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "leads" | "settings";
+type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "leads" | "settings" | "webhooks";
 
 
 const ADMIN_NAV_KEY = "admin_nav_state";
