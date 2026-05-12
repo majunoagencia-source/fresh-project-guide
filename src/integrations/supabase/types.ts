@@ -936,6 +936,60 @@ export type Database = {
         }
         Relationships: []
       }
+      system_alerts: {
+        Row: {
+          created_at: string | null
+          id: string
+          message: string
+          metadata: Json | null
+          resolved: boolean | null
+          resolved_at: string | null
+          severity: string | null
+          type: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          message: string
+          metadata?: Json | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          severity?: string | null
+          type: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          message?: string
+          metadata?: Json | null
+          resolved?: boolean | null
+          resolved_at?: string | null
+          severity?: string | null
+          type?: string
+        }
+        Relationships: []
+      }
+      system_health: {
+        Row: {
+          id: string
+          last_run: string | null
+          metadata: Json | null
+          status: string | null
+        }
+        Insert: {
+          id: string
+          last_run?: string | null
+          metadata?: Json | null
+          status?: string | null
+        }
+        Update: {
+          id?: string
+          last_run?: string | null
+          metadata?: Json | null
+          status?: string | null
+        }
+        Relationships: []
+      }
       system_logs: {
         Row: {
           category: string
