@@ -19,18 +19,24 @@ serve(async (req) => {
   );
 
   try {
-    // 1. Fetch webhooks that need recovery
-    // - status = 'retrying' and next_retry_at <= now
-    // - status = 'pending' and created_at < now - 10 minutes (stuck)
-    // - status = 'processing' and updated_at < now - 20 minutes (stuck)
-    
+    // 1. Health Update
+    await supabaseClient
+      .from("system_health")
+      .upsert({ id: 'webhook_recovery', last_run: new Date().toISOString(), status: 'ok' });
+
+    // 2. Fetch webhooks that need recovery
     const now = new Date().toISOString();
     const tenMinsAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     
+    // Recovery Logic:
+    // - retrying: next_retry_at <= now
+    // - pending/processing: older than 15 mins (stuck)
+    const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+
     const { data: toRetry, error: fetchError } = await supabaseClient
       .from("processed_webhooks")
       .select("*")
-      .or(`status.eq.retrying,and(status.eq.pending,created_at.lt.${tenMinsAgo})`)
+      .or(`status.eq.retrying,and(status.in.(pending,processing),created_at.lt.${fifteenMinsAgo})`)
       .lte("next_retry_at", now)
       .limit(20);
 
@@ -41,8 +47,6 @@ serve(async (req) => {
     const results = [];
     for (const webhook of (toRetry || [])) {
       try {
-        console.log(`[WEBHOOK-RECOVERY] Reprocessing event ${webhook.provider_event_id} (Attempt ${webhook.attempts + 1})`);
-        
         await supabaseClient.from("processed_webhooks").update({ 
           status: 'processing', 
           attempts: webhook.attempts + 1 
@@ -52,8 +56,6 @@ serve(async (req) => {
         results.push({ id: webhook.id, status: 'success', result });
         
       } catch (error: any) {
-        console.error(`[WEBHOOK-RECOVERY] Failed to reprocess ${webhook.provider_event_id}:`, error);
-        
         const maxAttempts = 10;
         const attempts = webhook.attempts + 1;
 
@@ -72,9 +74,34 @@ serve(async (req) => {
             status: 'failed', 
             last_error: `Max attempts reached: ${error.message}` 
           }).eq("id", webhook.id);
+          
+          // CRITICAL ALERT: Max attempts reached
+          await supabaseClient.from("system_alerts").insert({
+            type: 'max_retries_reached',
+            severity: 'critical',
+            message: `Webhook ${webhook.provider_event_id} falhou definitivamente após ${maxAttempts} tentativas.`,
+            metadata: { event_id: webhook.provider_event_id, last_error: error.message }
+          });
         }
         results.push({ id: webhook.id, status: 'failed', error: error.message });
       }
+    }
+
+    // 3. Anomaly Detection
+    const oneHourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
+    const { count: failCount } = await supabaseClient
+      .from("processed_webhooks")
+      .select('*', { count: 'exact', head: true })
+      .in('status', ['failed', 'retrying'])
+      .gt('created_at', oneHourAgo);
+
+    if ((failCount || 0) > 10) {
+      await supabaseClient.from("system_alerts").insert({
+        type: 'high_error_rate',
+        severity: 'warning',
+        message: `Alta taxa de erro em webhooks: ${failCount} falhas na última hora.`,
+        metadata: { count: failCount }
+      });
     }
 
     return new Response(JSON.stringify({ processed: results.length, results }), {
