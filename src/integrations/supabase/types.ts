@@ -764,27 +764,45 @@ export type Database = {
       }
       processed_webhooks: {
         Row: {
+          attempts: number | null
           created_at: string | null
+          headers: Json | null
           id: string
+          last_error: string | null
+          next_retry_at: string | null
           payload: Json | null
+          processed_at: string | null
           provider: string
           provider_event_id: string
+          request_id: string | null
           status: string
         }
         Insert: {
+          attempts?: number | null
           created_at?: string | null
+          headers?: Json | null
           id?: string
+          last_error?: string | null
+          next_retry_at?: string | null
           payload?: Json | null
+          processed_at?: string | null
           provider?: string
           provider_event_id: string
+          request_id?: string | null
           status: string
         }
         Update: {
+          attempts?: number | null
           created_at?: string | null
+          headers?: Json | null
           id?: string
+          last_error?: string | null
+          next_retry_at?: string | null
           payload?: Json | null
+          processed_at?: string | null
           provider?: string
           provider_event_id?: string
+          request_id?: string | null
           status?: string
         }
         Relationships: []
@@ -994,6 +1012,16 @@ export type Database = {
           level: string | null
           message: string | null
           metadata: Json | null
+        }
+        Relationships: []
+      }
+      webhook_operations_summary: {
+        Row: {
+          avg_attempts: number | null
+          newest_event: string | null
+          oldest_event: string | null
+          status: string | null
+          total_count: number | null
         }
         Relationships: []
       }
