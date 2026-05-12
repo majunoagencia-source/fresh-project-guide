@@ -133,20 +133,24 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Internal server error" }), { status: 500, headers: corsHeaders });
     }
 
-    // Rate Limiting (100 req per minute per ID)
-    const { data: allowed } = await supabaseClient.rpc("check_rate_limit", {
+    // 3. Rate Limiting (DEACTIVATED for now as it's causing production blocking)
+    // We already have idempotency and signature validation.
+    /*
+    const { data: allowed, error: rateLimitError } = await supabaseClient.rpc("check_rate_limit", {
       _identifier: "mp_webhook",
       _endpoint: "webhook_process",
-      _limit: 100,
+      _limit: 500,
       _window_seconds: 60
     });
     
-    if (!allowed) {
+    if (rateLimitError) {
+      await logStep(supabaseClient, "warn", "webhook", "Rate limit check failed (RPC error), proceeding anyway", { error: rateLimitError });
+    } else if (allowed === false) {
       await logStep(supabaseClient, "warn", "webhook", "Rate limit exceeded for webhook processing");
-      // Update status to failed so it can be retried later if needed, or just let it be.
       await supabaseClient.from("processed_webhooks").update({ status: 'rate_limited' }).eq("provider_event_id", String(eventId));
       return new Response(JSON.stringify({ error: "Rate limit exceeded" }), { status: 429, headers: corsHeaders });
     }
+    */
 
     const { type, data: notifData, action } = body;
     const acceptedTypes = ["subscription_preapproval", "preapproval", "subscription_authorized_payment", "payment"];
