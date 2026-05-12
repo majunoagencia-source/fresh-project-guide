@@ -159,6 +159,8 @@ const Admin = () => {
         return <AdminCoupons />;
       case "leads":
         return <AdminLeads />;
+      case "webhooks":
+        return <AdminWebhooks />;
 
       default:
         return <AdminDashboard />;
