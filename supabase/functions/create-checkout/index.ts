@@ -41,6 +41,10 @@ serve(async (req) => {
     if (!planKey) throw new Error("planKey is required");
     logStep("Plan key received", { planKey, couponCode });
 
+    if (planKey === "mensal") {
+      throw new Error("O plano mensal está temporariamente indisponível para novas assinaturas.");
+    }
+
     // Plan configuration
     const plans: Record<string, { reason: string; amount: number; frequency: number; frequencyType: string }> = {
       mensal: { reason: "CriArte - Plano Mensal", amount: 29.90, frequency: 1, frequencyType: "months" },

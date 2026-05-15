@@ -216,7 +216,7 @@ const Pricing = () => {
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          {(Object.keys(PLANS) as PlanKey[]).map((key) => {
+          {(Object.keys(PLANS) as PlanKey[]).filter(k => k !== "mensal").map((key) => {
             const plan = PLANS[key];
             const isCurrentPlan = isSubscribed && profile?.plan_type === key;
             const isExpired = profile?.plan_expires_at ? new Date(profile.plan_expires_at) <= new Date() : false;
