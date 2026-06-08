@@ -175,6 +175,10 @@ const AdminWebhooks = () => {
               Auto-Recovery: {formatDistanceToNow(new Date(health.last_run), { addSuffix: true, locale: ptBR })}
             </div>
           )}
+          <Button onClick={handleCancelLegacyMonthly} variant="destructive" size="sm" disabled={cancelingLegacy} className="gap-2">
+            <XCircle className={`h-3 w-3 ${cancelingLegacy ? "animate-spin" : ""}`} />
+            Cancelar Mensais Legadas
+          </Button>
           <Button onClick={fetchData} variant="outline" size="sm" className="gap-2">
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             Atualizar
