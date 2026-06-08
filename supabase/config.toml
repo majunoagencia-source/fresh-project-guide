@@ -29,3 +29,6 @@ verify_jwt = false
 
 [functions.auto-enroll-active]
 verify_jwt = false
+
+[functions.cancel-legacy-monthly]
+verify_jwt = false
