@@ -109,6 +109,22 @@ const AdminWebhooks = () => {
     return () => clearInterval(interval);
   }, []);
 
+  const [cancelingLegacy, setCancelingLegacy] = useState(false);
+  const handleCancelLegacyMonthly = async () => {
+    if (!confirm("Cancelar TODAS as assinaturas mensais recorrentes legadas no Mercado Pago? Esta ação é irreversível.")) return;
+    setCancelingLegacy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("cancel-legacy-monthly");
+      if (error) throw error;
+      toast.success(`Concluído: ${data?.cancelled ?? 0} assinatura(s) cancelada(s).`);
+      fetchData();
+    } catch (error: any) {
+      toast.error("Erro: " + (error.message || error));
+    } finally {
+      setCancelingLegacy(false);
+    }
+  };
+
   const handleRetry = async (eventId: string) => {
     try {
       toast.loading("Iniciando reprocessamento...");
@@ -159,6 +175,10 @@ const AdminWebhooks = () => {
               Auto-Recovery: {formatDistanceToNow(new Date(health.last_run), { addSuffix: true, locale: ptBR })}
             </div>
           )}
+          <Button onClick={handleCancelLegacyMonthly} variant="destructive" size="sm" disabled={cancelingLegacy} className="gap-2">
+            <XCircle className={`h-3 w-3 ${cancelingLegacy ? "animate-spin" : ""}`} />
+            Cancelar Mensais Legadas
+          </Button>
           <Button onClick={fetchData} variant="outline" size="sm" className="gap-2">
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             Atualizar
