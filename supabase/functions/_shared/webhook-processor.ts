@@ -67,6 +67,22 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
     }
 
     const payment = await paymentResponse.json();
+
+    // STRONG IDEMPOTENCY: bail out if this payment was already processed (any prior webhook event)
+    const { data: existingRenewal } = await supabaseClient
+      .from("subscription_renewals")
+      .select("id")
+      .eq("payment_id", String(payment.id))
+      .maybeSingle();
+
+    if (existingRenewal) {
+      await logStep(supabaseClient, "info", "webhook", "Payment already processed, skipping (idempotent)", { paymentId: payment.id });
+      await supabaseClient.from("processed_webhooks").update({ status: 'duplicated_payment', processed_at: new Date().toISOString() }).eq("provider_event_id", String(eventId));
+      return { ok: true, duplicated: true };
+    }
+
+
+    const payment = await paymentResponse.json();
     await logStep(supabaseClient, "info", "webhook", "Payment details retrieved", {
       id: payment.id,
       status: payment.status,
