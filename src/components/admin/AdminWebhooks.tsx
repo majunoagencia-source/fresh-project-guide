@@ -116,7 +116,12 @@ const AdminWebhooks = () => {
     try {
       const { data, error } = await supabase.functions.invoke("cancel-legacy-monthly");
       if (error) throw error;
-      toast.success(`Concluído: ${data?.cancelled ?? 0} assinatura(s) cancelada(s).`);
+      const results: any[] = Array.isArray(data?.results) ? data.results : [];
+      const cancelledCount = results.reduce(
+        (acc, r) => acc + (Array.isArray(r.preapprovals) ? r.preapprovals.filter((p: any) => p.status === "cancelled").length : 0),
+        0
+      );
+      toast.success(`Concluído: ${cancelledCount} assinatura(s) cancelada(s) de ${results.length} conta(s).`);
       fetchData();
     } catch (error: any) {
       toast.error("Erro: " + (error.message || error));
