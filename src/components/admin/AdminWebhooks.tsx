@@ -109,6 +109,22 @@ const AdminWebhooks = () => {
     return () => clearInterval(interval);
   }, []);
 
+  const [cancelingLegacy, setCancelingLegacy] = useState(false);
+  const handleCancelLegacyMonthly = async () => {
+    if (!confirm("Cancelar TODAS as assinaturas mensais recorrentes legadas no Mercado Pago? Esta ação é irreversível.")) return;
+    setCancelingLegacy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("cancel-legacy-monthly");
+      if (error) throw error;
+      toast.success(`Concluído: ${data?.cancelled ?? 0} assinatura(s) cancelada(s).`);
+      fetchData();
+    } catch (error: any) {
+      toast.error("Erro: " + (error.message || error));
+    } finally {
+      setCancelingLegacy(false);
+    }
+  };
+
   const handleRetry = async (eventId: string) => {
     try {
       toast.loading("Iniciando reprocessamento...");
