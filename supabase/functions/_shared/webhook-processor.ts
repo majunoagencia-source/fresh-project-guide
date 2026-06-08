@@ -67,6 +67,17 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
     }
 
     const payment = await paymentResponse.json();
+    await logStep(supabaseClient, "info", "webhook", "Payment details retrieved", {
+      id: payment.id,
+      status: payment.status,
+      external_reference: payment.external_reference,
+    });
+
+    if (payment.status !== "approved") {
+      await logStep(supabaseClient, "info", "webhook", "Payment not approved, ignoring", { status: payment.status });
+      await supabaseClient.from("processed_webhooks").update({ status: 'not_approved', processed_at: new Date().toISOString() }).eq("provider_event_id", String(eventId));
+      return { ok: true };
+    }
 
     // STRONG IDEMPOTENCY: bail out if this payment was already processed (any prior webhook event)
     const { data: existingRenewal } = await supabaseClient
@@ -81,19 +92,6 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
       return { ok: true, duplicated: true };
     }
 
-
-    const payment = await paymentResponse.json();
-    await logStep(supabaseClient, "info", "webhook", "Payment details retrieved", {
-      id: payment.id,
-      status: payment.status,
-      external_reference: payment.external_reference,
-    });
-
-    if (payment.status !== "approved") {
-      await logStep(supabaseClient, "info", "webhook", "Payment not approved, ignoring", { status: payment.status });
-      await supabaseClient.from("processed_webhooks").update({ status: 'not_approved', processed_at: new Date().toISOString() }).eq("provider_event_id", String(eventId));
-      return { ok: true };
-    }
 
     // Parse external_reference to get user_id, plan_key, months
     let refData: { user_id?: string; plan_key?: string; months?: number; payment_type?: string; is_renewal?: boolean } = {};
