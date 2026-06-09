@@ -270,10 +270,40 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
     .single();
 
   if (sub.status === "authorized") {
-    const frequency = sub.auto_recurring?.frequency || 1;
-    let newPlanType = "mensal";
+    const frequency = sub.auto_recurring?.frequency;
+    let newPlanType: string | null = null;
     if (frequency === 6) newPlanType = "semestral";
     else if (frequency === 12) newPlanType = "anual";
+
+    if (!newPlanType) {
+      await logStep(supabaseClient, "warn", "webhook", "legacy_monthly_webhook_blocked", {
+        userId,
+        frequency,
+        preapprovalId: actualPreapprovalId,
+      });
+      await supabaseClient
+        .from("profiles")
+        .update({
+          provider_subscription_status: "cancelled",
+          provider_synced_at: new Date().toISOString(),
+        })
+        .eq("id", userId);
+      try {
+        await fetch(`https://api.mercadopago.com/preapproval/${actualPreapprovalId}`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${mpToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "cancelled" }),
+        });
+      } catch (e) {
+        await logStep(supabaseClient, "error", "webhook", "Failed to cancel legacy preapproval at MP", { error: String(e) });
+      }
+      await supabaseClient.from("processed_webhooks").update({
+        status: 'blocked_legacy_monthly',
+        processed_at: new Date().toISOString()
+      }).eq("provider_event_id", String(eventId));
+      return { ok: true, blocked: true };
+    }
+
 
     const subscriptionEnd = sub.next_payment_date || null;
     const providerState = buildProviderState(newPlanType, subscriptionEnd, "authorized");
