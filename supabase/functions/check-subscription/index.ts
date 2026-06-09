@@ -99,7 +99,7 @@ serve(async (req) => {
     let planType: string | null = null;
     let subscriptionEnd: string | null = null;
 
-    if (hasActiveSub && planType !== undefined) {
+    if (hasActiveSub) {
       const sub = activeSubscriptions.sort(
         (a: any, b: any) => (b.auto_recurring?.frequency || 1) - (a.auto_recurring?.frequency || 1)
       )[0];
