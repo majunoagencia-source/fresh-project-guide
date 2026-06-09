@@ -116,6 +116,10 @@ serve(async (req) => {
       subscriptionEnd = sub.next_payment_date || null;
 
       logStep("Active subscription found", { id: sub.id, planType, frequency, subscriptionEnd });
+    }
+
+    if (planType && subscriptionEnd) {
+
 
       const providerState = buildProviderState(planType, subscriptionEnd, "authorized");
       const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;
