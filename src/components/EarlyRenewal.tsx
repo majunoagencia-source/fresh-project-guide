@@ -178,7 +178,7 @@ const EarlyRenewal = () => {
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
             Escolha o plano para renovar
           </p>
-          {(Object.keys(PLANS) as PlanKey[]).map((key) => {
+          {ACTIVE_PLAN_KEYS.map((key) => {
             const plan = PLANS[key];
             const months = planMonths[key];
             const newExpiry = new Date(expiresAt);
