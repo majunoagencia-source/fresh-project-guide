@@ -10,6 +10,11 @@ const MANUAL_SUBSCRIPTION_SOURCE = "admin_manual";
 
 const buildManualProfileUpdates = (updates: Record<string, unknown>) => {
   const normalizedUpdates = { ...updates };
+
+  if (normalizedUpdates.plan_type === "mensal") {
+    throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+  }
+
   const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some((field) => field in normalizedUpdates);
 
   if (touchesSubscription) {
@@ -19,6 +24,7 @@ const buildManualProfileUpdates = (updates: Record<string, unknown>) => {
 
   return normalizedUpdates;
 };
+
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
