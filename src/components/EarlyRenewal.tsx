@@ -3,12 +3,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PLANS, PlanKey } from "@/lib/stripe";
+import { PLANS, PlanKey, ACTIVE_PLAN_KEYS } from "@/lib/stripe";
 import { CalendarClock, ShieldAlert, Zap, CreditCard, QrCode, Loader2 } from "lucide-react";
 import PixInlinePayment from "@/components/PixInlinePayment";
 import { toast } from "sonner";
 
-const planMonths: Record<string, number> = { mensal: 1, semestral: 6, anual: 12 };
+const planMonths: Record<string, number> = { semestral: 6, anual: 12 };
+
 
 const EarlyRenewal = () => {
   const { profile } = useAuth();
