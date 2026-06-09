@@ -72,8 +72,7 @@ const planLabels: Record<string, string> = {
 
 const calcExpiration = (planType: string): string | null => {
   const now = new Date();
-  if (planType === "mensal") now.setMonth(now.getMonth() + 1);
-  else if (planType === "semestral") now.setMonth(now.getMonth() + 6);
+  if (planType === "semestral") now.setMonth(now.getMonth() + 6);
   else if (planType === "anual") now.setFullYear(now.getFullYear() + 1);
   else return null;
   // Use noon UTC to avoid timezone day-shift
@@ -124,7 +123,7 @@ const AdminStudents = () => {
   const [formPhone, setFormPhone] = useState("");
   const [formWhatsapp, setFormWhatsapp] = useState("");
   const [formPassword, setFormPassword] = useState("");
-  const [formPlanType, setFormPlanType] = useState("mensal");
+  const [formPlanType, setFormPlanType] = useState("semestral");
   const [formPlanExpires, setFormPlanExpires] = useState("");
   const [formStatus, setFormStatus] = useState("aprovado");
   const [formEnrollCourses, setFormEnrollCourses] = useState<string[]>([]);
@@ -138,7 +137,7 @@ const AdminStudents = () => {
   // Bulk import dialog
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [bulkText, setBulkText] = useState("");
-  const [bulkPlanType, setBulkPlanType] = useState("mensal");
+  const [bulkPlanType, setBulkPlanType] = useState("semestral");
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [bulkDefaultPassword, setBulkDefaultPassword] = useState("CriArte2024!");
   const [bulkEnrollCourses, setBulkEnrollCourses] = useState<string[]>([]);
@@ -147,7 +146,7 @@ const AdminStudents = () => {
   // Bulk action dialogs
   const [bulkActionDialog, setBulkActionDialog] = useState<string | null>(null);
   const [bulkCourseId, setBulkCourseId] = useState("");
-  const [bulkPlanChange, setBulkPlanChange] = useState("mensal");
+  const [bulkPlanChange, setBulkPlanChange] = useState("semestral");
   const [bulkActing, setBulkActing] = useState(false);
 
   // Confirm dialogs
@@ -431,7 +430,7 @@ const AdminStudents = () => {
   const openAddForm = () => {
     setEditingStudent(null);
     setFormName(""); setFormEmail(""); setFormPhone(""); setFormWhatsapp(""); setFormPassword("");
-    setFormPlanType("mensal"); setFormPlanExpires(""); setFormStatus("aprovado");
+    setFormPlanType("semestral"); setFormPlanExpires(""); setFormStatus("aprovado");
     setFormEnrollCourses([]);
     setShowForm(true);
   };

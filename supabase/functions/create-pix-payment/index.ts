@@ -40,14 +40,16 @@ serve(async (req) => {
     if (!planKey) throw new Error("planKey is required");
     logStep("Plan key received", { planKey, couponCode, isRenewal });
 
+    if (planKey === "mensal") {
+      throw new Error("O plano mensal está temporariamente indisponível para renovações.");
+    }
+
     const plans: Record<string, { title: string; amount: number; months: number }> = {
-      mensal: { title: "CriArte - Mensal (Pix)", amount: 29.90, months: 1 },
       semestral: { title: "CriArte - Semestral (Pix)", amount: 149.90, months: 6 },
       anual: { title: "CriArte - Anual (Pix)", amount: 249.90, months: 12 },
     };
 
     const plan = plans[planKey];
-    if (!plan) throw new Error("Invalid plan key");
 
     let finalAmount = plan.amount;
     let couponId: string | null = null;
