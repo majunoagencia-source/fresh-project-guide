@@ -58,13 +58,19 @@ serve(async (req) => {
 
         const normalizedEmail = email.trim().toLowerCase();
         const resolvedName = name || normalizedEmail.split("@")[0];
-        const resolvedPlanType = planType || "mensal";
+        const resolvedPlanType = planType || "semestral";
         const resolvedStatus = status || "aprovado";
+
+        if (resolvedPlanType === "mensal") {
+          throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+        }
+        if (!["semestral", "anual"].includes(resolvedPlanType)) {
+          throw new Error(`Tipo de plano inválido: ${resolvedPlanType}. Use 'semestral' ou 'anual'.`);
+        }
 
         const calcExp = (pt: string): string | null => {
           const now = new Date();
-          if (pt === "mensal") now.setMonth(now.getMonth() + 1);
-          else if (pt === "semestral") now.setMonth(now.getMonth() + 6);
+          if (pt === "semestral") now.setMonth(now.getMonth() + 6);
           else if (pt === "anual") now.setFullYear(now.getFullYear() + 1);
           else return null;
           const yyyy = now.getFullYear();
@@ -72,6 +78,7 @@ serve(async (req) => {
           const dd = String(now.getDate()).padStart(2, "0");
           return `${yyyy}-${mm}-${dd}T12:00:00.000Z`;
         };
+
 
         const profilePayload = buildManualProfileUpdates({
           email: normalizedEmail,
