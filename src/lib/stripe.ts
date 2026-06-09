@@ -1,11 +1,4 @@
 export const PLANS = {
-  mensal: {
-    name: "Mensal",
-    price: "R$ 29,90",
-    priceAmount: 29.90,
-    interval: "mês",
-    highlight: false,
-  },
   semestral: {
     name: "Semestral",
     price: "R$ 149,90",
@@ -26,3 +19,6 @@ export const PLANS = {
 } as const;
 
 export type PlanKey = keyof typeof PLANS;
+
+// Allowlist used by every UI component. Never use Object.keys(PLANS) directly.
+export const ACTIVE_PLAN_KEYS: PlanKey[] = ["semestral", "anual"];

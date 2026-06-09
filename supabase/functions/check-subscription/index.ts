@@ -104,15 +104,22 @@ serve(async (req) => {
         (a: any, b: any) => (b.auto_recurring?.frequency || 1) - (a.auto_recurring?.frequency || 1)
       )[0];
 
-      const frequency = sub.auto_recurring?.frequency || 1;
-      if (frequency === 1) planType = "mensal";
-      else if (frequency === 6) planType = "semestral";
+      const frequency = sub.auto_recurring?.frequency;
+      if (frequency === 6) planType = "semestral";
       else if (frequency === 12) planType = "anual";
-      else planType = "mensal";
+      else {
+        logStep("legacy_monthly_blocked_in_check_subscription", { frequency, subId: sub.id });
+        planType = null;
+      }
+
 
       subscriptionEnd = sub.next_payment_date || null;
 
       logStep("Active subscription found", { id: sub.id, planType, frequency, subscriptionEnd });
+    }
+
+    if (planType && subscriptionEnd) {
+
 
       const providerState = buildProviderState(planType, subscriptionEnd, "authorized");
       const currentRank = PLAN_RANK[currentProfile?.plan_type || "free"] || 0;

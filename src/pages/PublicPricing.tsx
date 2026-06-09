@@ -295,7 +295,7 @@ const PublicPricing = () => {
             </div>
           ) : (
           <div className="grid gap-6 md:grid-cols-3 max-w-4xl mx-auto">
-            {(Object.keys(PLANS) as PlanKey[]).filter(k => k !== "mensal").map((key) => {
+            {(Object.keys(PLANS) as PlanKey[]).map((key) => {
               const plan = PLANS[key];
               const current = isCurrentPlan(key);
               const isHighlight = "highlight" in plan && plan.highlight;
