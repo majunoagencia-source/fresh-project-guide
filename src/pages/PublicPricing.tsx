@@ -34,15 +34,6 @@ const calculateDiscount = (amount: number, coupon: AppliedCoupon | null) => {
 };
 
 const planFeatures: Record<string, { features: string[]; hasCalculator: boolean }> = {
-  mensal: {
-    features: [
-      "Acesso à área de membros",
-      "Todos os cursos disponíveis",
-      "Materiais para download",
-      "Comunidade exclusiva",
-    ],
-    hasCalculator: false,
-  },
   semestral: {
     features: [
       "Acesso à área de membros",
