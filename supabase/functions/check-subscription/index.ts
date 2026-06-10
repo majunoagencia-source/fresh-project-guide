@@ -68,7 +68,17 @@ serve(async (req) => {
         { headers: { Authorization: `Bearer ${mpToken}` } }
       );
       result = await response.json();
-      logStep("MP search by email fallback", { status: response.status, total: result.results?.length });
+      // CRITICAL: filter by external_reference to avoid cross-pollination between
+      // platform users that happen to share the same Mercado Pago payer email/account.
+      if (Array.isArray(result.results)) {
+        const before = result.results.length;
+        result.results = result.results.filter((sub: any) => sub.external_reference === user.id);
+        logStep("MP search by email fallback (filtered by external_reference)", {
+          status: response.status, total_before: before, total_after: result.results.length,
+        });
+      } else {
+        logStep("MP search by email fallback", { status: response.status, total: 0 });
+      }
     }
 
     if (!result.results || result.results.length === 0) {
@@ -79,6 +89,7 @@ serve(async (req) => {
       result = await response.json();
       logStep("MP search pending by external_reference", { status: response.status, total: result.results?.length });
     }
+
 
     if (!response.ok) {
       throw new Error(`Mercado Pago error [${response.status}]: ${JSON.stringify(result)}`);
