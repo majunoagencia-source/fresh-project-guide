@@ -183,7 +183,14 @@ serve(async (req) => {
         const { userId, updates } = params;
         if (!userId || !updates) throw new Error("userId and updates required");
 
-        const normalizedUpdates = buildManualProfileUpdates(updates);
+        // Look up current plan_type so we can preserve legacy "mensal"
+        const { data: currentProfile } = await supabaseAdmin
+          .from("profiles")
+          .select("plan_type")
+          .eq("id", userId)
+          .single();
+
+        const normalizedUpdates = buildManualProfileUpdates(updates, currentProfile?.plan_type);
         const { data: profile, error } = await supabaseAdmin
           .from("profiles")
           .update(normalizedUpdates)
@@ -197,6 +204,7 @@ serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+
 
       case "reset_password": {
         const { email } = params;
