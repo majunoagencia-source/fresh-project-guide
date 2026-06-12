@@ -626,27 +626,42 @@ const WhatYouGetSection = () => {
   );
 };
 
-const FaqItem = ({ q, a }: { q: string; a: string }) => {
+const FaqItem = ({ q, a, index }: { q: string; a: string; index: number }) => {
   const [open, setOpen] = useState(false);
+  const palettes = [
+    { from: "#FCE4EC", to: "#F8BBD0", border: "#F48FB1", chevronBg: "#EC407A" },
+    { from: "#FFD6E3", to: "#F4B7C8", border: "#E89CB4", chevronBg: "#D97A9C" },
+    { from: "#FFE0EC", to: "#FFC1D9", border: "#FF8FB8", chevronBg: "#E91E63" },
+    { from: "#FBDCE7", to: "#F5A8C2", border: "#E8739A", chevronBg: "#C2185B" },
+  ];
+  const p = palettes[index % palettes.length];
   return (
     <div
-      className="rounded-2xl overflow-hidden transition-all"
-      style={{ background: C.white, border: `1px solid ${C.nude}` }}
+      className="rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
+      style={{
+        background: `linear-gradient(135deg, ${p.from} 0%, ${p.to} 100%)`,
+        border: `1.5px solid ${p.border}`,
+        boxShadow: `0 8px 24px -10px ${p.chevronBg}40`,
+      }}
     >
       <button
         onClick={() => setOpen((o) => !o)}
         className="w-full flex items-center justify-between gap-4 px-5 md:px-6 py-4 md:py-5 text-left"
       >
-        <span className="font-semibold text-base md:text-lg" style={{ color: C.text }}>
+        <span className="font-semibold text-base md:text-lg" style={{ color: "#1F1235" }}>
           {q}
         </span>
-        <ChevronDown
-          className="h-5 w-5 shrink-0 transition-transform"
+        <span
+          className="flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform"
           style={{
-            color: C.roseCta,
+            background: p.chevronBg,
+            color: "#FFFFFF",
             transform: open ? "rotate(180deg)" : "rotate(0)",
+            boxShadow: `0 4px 12px -4px ${p.chevronBg}80`,
           }}
-        />
+        >
+          <ChevronDown className="h-5 w-5" strokeWidth={2.5} />
+        </span>
       </button>
       <div
         className="grid transition-all duration-300 ease-out"
@@ -655,7 +670,7 @@ const FaqItem = ({ q, a }: { q: string; a: string }) => {
         <div className="overflow-hidden">
           <p
             className="px-5 md:px-6 pb-5 text-sm md:text-base leading-relaxed"
-            style={{ color: C.textSoft }}
+            style={{ color: "#3B2235" }}
           >
             {a}
           </p>
@@ -664,6 +679,7 @@ const FaqItem = ({ q, a }: { q: string; a: string }) => {
     </div>
   );
 };
+
 
 const FaqSection = () => {
   const faqs = [
