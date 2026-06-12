@@ -44,7 +44,7 @@ const BottomNav = () => {
   ];
 
   // Hide on certain pages
-  const hiddenPaths = ["/login", "/signup", "/forgot-password", "/reset-password", "/pending", "/expired", "/planos", "/admin", "/curso/", "/course/", "/curso-amor-de-mae", "/pesquisa"];
+  const hiddenPaths = ["/login", "/signup", "/forgot-password", "/reset-password", "/pending", "/expired", "/planos", "/admin", "/curso/", "/course/", "/curso-amor-de-mae", "/pesquisa", "/prospera-artesa"];
   if (hiddenPaths.some((p) => location.pathname.startsWith(p))) return null;
 
   return (
