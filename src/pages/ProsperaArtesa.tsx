@@ -708,8 +708,8 @@ const FaqSection = () => {
           title="Tudo o que você precisa saber"
         />
         <div className="space-y-3">
-          {faqs.map((f) => (
-            <FaqItem key={f.q} q={f.q} a={f.a} />
+          {faqs.map((f, i) => (
+            <FaqItem key={f.q} q={f.q} a={f.a} index={i} />
           ))}
         </div>
       </div>
