@@ -30,6 +30,8 @@ import { buildCoursePath } from "@/lib/course-routes";
 import FloatingShopButton from "@/components/FloatingShopButton";
 import CursoAmorDeMae from "./pages/CursoAmorDeMae";
 import Pesquisa from "./pages/Pesquisa";
+import ProsperaArtesa from "./pages/ProsperaArtesa";
+
 
 
 const queryClient = new QueryClient();
@@ -64,7 +66,9 @@ const App = () => (
             <Route path="/index" element={<Navigate to="/" replace />} />
             <Route path="/index.html" element={<Navigate to="/" replace />} />
             <Route path="/planos" element={<PublicPricing />} />
+            <Route path="/prospera-artesa" element={<ProsperaArtesa />} />
              <Route path="/curso-amor-de-mae" element={<CursoAmorDeMae />} />
+
             <Route path="/pesquisa" element={<Pesquisa />} />
             <Route path="/signup" element={<AuthRedirect><Signup /></AuthRedirect>} />
 
