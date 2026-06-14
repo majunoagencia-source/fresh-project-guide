@@ -74,32 +74,35 @@ serve(async (req) => {
         const resolvedStatus = status || "aprovado";
 
         if (resolvedPlanType === "mensal") {
-          throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+          throw new Error("O plano mensal foi descontinuado. Use 'semestral', 'anual' ou 'free'.");
         }
-        if (!["semestral", "anual"].includes(resolvedPlanType)) {
-          throw new Error(`Tipo de plano inválido: ${resolvedPlanType}. Use 'semestral' ou 'anual'.`);
+        if (!["semestral", "anual", "free"].includes(resolvedPlanType)) {
+          throw new Error(`Tipo de plano inválido: ${resolvedPlanType}. Use 'semestral', 'anual' ou 'free'.`);
         }
 
         const calcExp = (pt: string): string | null => {
           const now = new Date();
           if (pt === "semestral") now.setMonth(now.getMonth() + 6);
           else if (pt === "anual") now.setFullYear(now.getFullYear() + 1);
-          else return null;
+          else return null; // 'free' = no expiration
           const yyyy = now.getFullYear();
           const mm = String(now.getMonth() + 1).padStart(2, "0");
           const dd = String(now.getDate()).padStart(2, "0");
           return `${yyyy}-${mm}-${dd}T12:00:00.000Z`;
         };
 
-
-        const profilePayload = buildManualProfileUpdates({
+        // 'free' = sem assinatura, sem data, sem override.
+        // Para acesso temporário manual, usar Cortesia (semestral/anual + data + override) via update_user.
+        const isFree = resolvedPlanType === "free";
+        const basePayload = {
           email: normalizedEmail,
           name: resolvedName,
           plan_type: resolvedPlanType,
-          plan_expires_at: calcExp(resolvedPlanType),
+          plan_expires_at: isFree ? null : calcExp(resolvedPlanType),
           status: resolvedStatus,
           active: resolvedStatus === "aprovado",
-        });
+        };
+        const profilePayload = isFree ? basePayload : buildManualProfileUpdates(basePayload);
 
         const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
           email: normalizedEmail,
