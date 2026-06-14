@@ -461,6 +461,8 @@ const AdminStudents = () => {
     setFormPlanType(["mensal", "semestral", "anual", "free"].includes(latestStudent.plan_type) ? latestStudent.plan_type : "free");
       setFormPlanExpires(latestStudent.plan_expires_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "");
     setFormStatus(latestStudent.status);
+    setFormIsCortesia(false);
+    setFormCortesiaBase(latestStudent.plan_type === "anual" ? "anual" : "semestral");
     setFormEnrollCourses(courseEnrollments[latestStudent.id] || []);
     setShowForm(true);
   };
