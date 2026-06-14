@@ -207,6 +207,8 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
   }
 
   let actualPreapprovalId = preapprovalId;
+  let resolvedFromPayment = false;
+  let orphanPaymentMeta: any = null;
 
   if (type === "subscription_authorized_payment") {
     const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${preapprovalId}`, {
@@ -215,8 +217,14 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
 
     if (paymentResponse.ok) {
       const paymentData = await paymentResponse.json();
+      orphanPaymentMeta = {
+        payment_id: paymentData.id,
+        external_reference: paymentData.external_reference,
+        status: paymentData.status,
+      };
       if (paymentData.preapproval_id) {
         actualPreapprovalId = paymentData.preapproval_id;
+        resolvedFromPayment = true;
       } else if (paymentData.external_reference) {
         const searchResponse = await fetch(
           `https://api.mercadopago.com/preapproval/search?external_reference=${paymentData.external_reference}&status=authorized`,
@@ -225,8 +233,28 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
         const searchResult = await searchResponse.json();
         if (searchResult.results?.length > 0) {
           actualPreapprovalId = searchResult.results[0].id;
+          resolvedFromPayment = true;
         }
       }
+    }
+
+    // ORPHAN GUARD: if we couldn't resolve a real preapproval_id, the payment
+    // belongs to a cancelled/missing subscription. Mark as ignored to prevent
+    // infinite retry against /preapproval/{paymentId} (which returns 400).
+    if (!resolvedFromPayment) {
+      await logStep(supabaseClient, "warn", "webhook", "orphan_subscription_payment_ignored", {
+        payment_id: preapprovalId,
+        preapproval_id: null,
+        external_reference: orphanPaymentMeta?.external_reference ?? null,
+        reason: "no_linked_preapproval_found",
+        timestamp: new Date().toISOString(),
+      });
+      await supabaseClient.from("processed_webhooks").update({
+        status: 'ignored',
+        last_error: 'orphan_subscription_payment_ignored',
+        processed_at: new Date().toISOString(),
+      }).eq("provider_event_id", String(eventId));
+      return { ok: true, ignored: true, reason: "orphan_subscription_payment" };
     }
   }
 
@@ -236,6 +264,23 @@ export async function processWebhookEvent(supabaseClient: any, eventId: string, 
 
   const sub = await mpResponse.json();
   if (!mpResponse.ok) {
+    // Preapproval no longer exists or is malformed — do not retry forever.
+    if (mpResponse.status === 404 || mpResponse.status === 400) {
+      await logStep(supabaseClient, "warn", "webhook", "orphan_subscription_payment_ignored", {
+        payment_id: type === "subscription_authorized_payment" ? preapprovalId : null,
+        preapproval_id: actualPreapprovalId,
+        external_reference: orphanPaymentMeta?.external_reference ?? null,
+        reason: `preapproval_lookup_${mpResponse.status}`,
+        mp_response: sub,
+        timestamp: new Date().toISOString(),
+      });
+      await supabaseClient.from("processed_webhooks").update({
+        status: 'ignored',
+        last_error: `preapproval_${mpResponse.status}: ${JSON.stringify(sub).slice(0, 200)}`,
+        processed_at: new Date().toISOString(),
+      }).eq("provider_event_id", String(eventId));
+      return { ok: true, ignored: true, reason: "preapproval_not_found" };
+    }
     throw new Error(`MP API error: ${JSON.stringify(sub)}`);
   }
 
