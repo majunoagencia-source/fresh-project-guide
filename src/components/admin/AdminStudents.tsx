@@ -1092,27 +1092,71 @@ const AdminStudents = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label>Plano</Label>
-                <Select value={formPlanType} onValueChange={(v) => {
-                  setFormPlanType(v);
-                  if (!formPlanExpires) {
-                    const exp = calcExpiration(v);
-                    if (exp) setFormPlanExpires(exp.split("T")[0]);
-                  }
-                }}>
+                <Select
+                  value={formIsCortesia ? "cortesia" : formPlanType}
+                  onValueChange={(v) => {
+                    if (v === "cortesia") {
+                      setFormIsCortesia(true);
+                      setFormPlanType(formCortesiaBase);
+                      if (!formPlanExpires) {
+                        const exp = calcExpiration(formCortesiaBase);
+                        if (exp) setFormPlanExpires(exp.split("T")[0]);
+                      }
+                      return;
+                    }
+                    setFormIsCortesia(false);
+                    setFormPlanType(v);
+                    if (v === "free") {
+                      setFormPlanExpires("");
+                    } else if (!formPlanExpires) {
+                      const exp = calcExpiration(v);
+                      if (exp) setFormPlanExpires(exp.split("T")[0]);
+                    }
+                  }}
+                >
                   <SelectTrigger className="bg-muted/30 border-border"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="free">Sem plano</SelectItem>
-                    <SelectItem value="mensal">Mensal</SelectItem>
+                    <SelectItem value="cortesia">Cortesia / Acesso manual</SelectItem>
+                    <SelectItem value="mensal">Mensal (legado)</SelectItem>
                     <SelectItem value="semestral">Semestral</SelectItem>
                     <SelectItem value="anual">Anual</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label>Expira em</Label>
-                <Input type="date" value={formPlanExpires} onChange={(e) => setFormPlanExpires(e.target.value)} className="bg-muted/30 border-border" />
+                <Label>Expira em {formIsCortesia && <span className="text-primary">*</span>}</Label>
+                <Input
+                  type="date"
+                  value={formPlanType === "free" && !formIsCortesia ? "" : formPlanExpires}
+                  onChange={(e) => setFormPlanExpires(e.target.value)}
+                  disabled={formPlanType === "free" && !formIsCortesia}
+                  className="bg-muted/30 border-border disabled:opacity-50"
+                />
               </div>
             </div>
+            {formIsCortesia && (
+              <div className="rounded-md border border-primary/30 bg-primary/5 p-3 space-y-2">
+                <p className="text-xs text-foreground">
+                  <strong>Cortesia / Acesso manual:</strong> libera acesso pago temporário sem cobrança. Será gravado como plano <strong>{formCortesiaBase}</strong> com data customizada e marca <code>subscription_override=true</code> (não será bloqueado pelo cron automaticamente).
+                </p>
+                <div>
+                  <Label className="text-xs">Plano-base da cortesia</Label>
+                  <Select value={formCortesiaBase} onValueChange={(v: "semestral" | "anual") => { setFormCortesiaBase(v); setFormPlanType(v); }}>
+                    <SelectTrigger className="bg-muted/30 border-border h-8"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="semestral">Semestral</SelectItem>
+                      <SelectItem value="anual">Anual</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+            {formPlanType === "free" && !formIsCortesia && (
+              <p className="text-xs text-muted-foreground bg-muted/30 border border-border rounded-md p-2">
+                <strong>Sem plano</strong> não possui vencimento e não libera acesso por assinatura. Para liberar acesso temporário, use <strong>Cortesia / Acesso manual</strong>.
+              </p>
+            )}
             <div>
               <Label>Status</Label>
               <Select value={formStatus} onValueChange={setFormStatus}>
