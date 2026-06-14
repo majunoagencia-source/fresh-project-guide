@@ -1123,6 +1123,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      check_security_failed_webhooks: {
+        Args: { _threshold?: number }
+        Returns: Json
+      }
       get_admin_stats: { Args: never; Returns: Json }
       get_business_health_metrics: { Args: never; Returns: Json }
       has_role: {
