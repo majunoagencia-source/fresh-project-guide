@@ -433,6 +433,7 @@ const AdminStudents = () => {
     setEditingStudent(null);
     setFormName(""); setFormEmail(""); setFormPhone(""); setFormWhatsapp(""); setFormPassword("");
     setFormPlanType("semestral"); setFormPlanExpires(""); setFormStatus("aprovado");
+    setFormIsCortesia(false); setFormCortesiaBase("semestral");
     setFormEnrollCourses([]);
     setShowForm(true);
   };
