@@ -36,3 +36,13 @@ verify_jwt = false
 [functions.list-mp-preapprovals]
 verify_jwt = false
 
+[functions.webhook-recovery]
+verify_jwt = false
+
+[functions.daily-maintenance]
+verify_jwt = false
+
+[functions.health-check]
+verify_jwt = false
+
+
