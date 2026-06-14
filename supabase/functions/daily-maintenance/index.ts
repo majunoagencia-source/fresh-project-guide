@@ -17,27 +17,94 @@ serve(async (req) => {
     { auth: { persistSession: false } }
   );
 
+  const startedAt = new Date().toISOString();
+
   try {
     // 1. Snapshot critical metrics
-    const { data: metrics } = await supabase.rpc('get_business_health_metrics');
-    
-    // 2. Export to a dedicated table (for historical tracking/backup-lite)
-    await supabase.from('system_logs').insert({
-      level: 'info',
-      category: 'daily_snapshot',
-      message: 'Daily business health snapshot',
-      metadata: metrics
+    const { data: metrics, error: metricsError } = await supabase.rpc("get_business_health_metrics");
+
+    if (metricsError || metrics == null) {
+      // Never write a null snapshot — record the failure explicitly
+      const errMsg = metricsError?.message ?? "RPC returned null";
+      console.error("[daily-maintenance] get_business_health_metrics failed:", errMsg);
+
+      await supabase.from("system_logs").insert({
+        level: "error",
+        category: "daily_snapshot_error",
+        message: "Failed to capture daily business health snapshot",
+        metadata: {
+          error: errMsg,
+          rpc: "get_business_health_metrics",
+          started_at: startedAt,
+          metrics_was_null: metrics == null,
+        },
+      });
+
+      return new Response(
+        JSON.stringify({ ok: false, stage: "metrics", error: errMsg }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+      );
+    }
+
+    // 2. Persist the snapshot
+    const { error: insertError } = await supabase.from("system_logs").insert({
+      level: "info",
+      category: "daily_snapshot",
+      message: "Daily business health snapshot",
+      metadata: metrics,
     });
+
+    if (insertError) {
+      console.error("[daily-maintenance] snapshot insert failed:", insertError.message);
+      await supabase.from("system_logs").insert({
+        level: "error",
+        category: "daily_snapshot_error",
+        message: "Snapshot computed but insert failed",
+        metadata: { error: insertError.message, started_at: startedAt, metrics_preview: metrics },
+      });
+      return new Response(
+        JSON.stringify({ ok: false, stage: "insert", error: insertError.message, metrics }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 500 }
+      );
+    }
 
     // 3. Clean up old logs (retention: 30 days)
-    await supabase.from('system_logs').delete().lt('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const { error: cleanupError, count: cleanupCount } = await supabase
+      .from("system_logs")
+      .delete({ count: "exact" })
+      .lt("created_at", cutoff);
 
-    return new Response(JSON.stringify({ ok: true, metrics }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
+    if (cleanupError) {
+      console.error("[daily-maintenance] cleanup failed:", cleanupError.message);
+      await supabase.from("system_logs").insert({
+        level: "warn",
+        category: "daily_snapshot_error",
+        message: "Snapshot OK but log cleanup failed",
+        metadata: { error: cleanupError.message, cutoff, started_at: startedAt },
+      });
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        metrics,
+        cleanup: { deleted: cleanupCount ?? 0, cutoff, error: cleanupError?.message ?? null },
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
+    );
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("[daily-maintenance] uncaught:", msg);
+    try {
+      await supabase.from("system_logs").insert({
+        level: "error",
+        category: "daily_snapshot_error",
+        message: "Uncaught exception in daily-maintenance",
+        metadata: { error: msg, started_at: startedAt },
+      });
+    } catch (_) { /* swallow */ }
+    return new Response(JSON.stringify({ ok: false, error: msg }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });
