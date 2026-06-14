@@ -85,11 +85,20 @@ serve(async (req) => {
       });
     }
 
+    // 4. Check for security_failed webhook spikes (HMAC failures) — alert only, never reprocess
+    const { data: securityCheck, error: securityCheckError } = await supabase
+      .rpc("check_security_failed_webhooks", { _threshold: 5 });
+
+    if (securityCheckError) {
+      console.error("[daily-maintenance] security_failed check failed:", securityCheckError.message);
+    }
+
     return new Response(
       JSON.stringify({
         ok: true,
         metrics,
         cleanup: { deleted: cleanupCount ?? 0, cutoff, error: cleanupError?.message ?? null },
+        security_check: securityCheck ?? { error: securityCheckError?.message },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
     );
