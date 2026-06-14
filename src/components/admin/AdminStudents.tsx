@@ -543,7 +543,7 @@ const AdminStudents = () => {
           email: formEmail.trim(),
           password: formPassword,
           name: formName.trim(),
-          planType: formPlanType,
+          planType: effectivePlanType,
           status: formStatus,
           enrollCourseIds: formEnrollCourses,
         },
@@ -552,7 +552,20 @@ const AdminStudents = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      toast.success("Aluno criado com sucesso!");
+      // Cortesia: força a data customizada após criação (override já é aplicado pelo backend)
+      if (formIsCortesia && data?.userId && formPlanExpires) {
+        const expIso = `${formPlanExpires}T12:00:00.000Z`;
+        const { error: upErr } = await supabase.functions.invoke("admin-manage-user", {
+          body: {
+            action: "update_user",
+            userId: data.userId,
+            updates: { plan_type: effectivePlanType, plan_expires_at: expIso, status: formStatus, active: formStatus === "aprovado" },
+          },
+        });
+        if (upErr) throw upErr;
+      }
+
+      toast.success(formIsCortesia ? "Aluno criado como Cortesia!" : "Aluno criado com sucesso!");
       await Promise.all([fetchStudents(true), fetchAllEnrollments()]);
       setShowForm(false);
     } catch (err: any) {
