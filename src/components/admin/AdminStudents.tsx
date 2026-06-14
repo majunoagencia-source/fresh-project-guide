@@ -1059,8 +1059,13 @@ const AdminStudents = () => {
       )}
 
       {/* ── Add/Edit Dialog ── */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto">
+      <Dialog open={showForm} onOpenChange={(open) => { if (!open && !saving) setShowForm(false); }}>
+        <DialogContent
+          className="bg-card border-border max-w-md max-h-[90vh] overflow-y-auto"
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle className="text-foreground">
               {editingStudent ? "Editar Aluno" : "Adicionar Aluno"}
