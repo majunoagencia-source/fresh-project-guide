@@ -473,6 +473,13 @@ const AdminStudents = () => {
       return;
     }
 
+    // Resolve cortesia → plano-base + data obrigatória
+    const effectivePlanType = formIsCortesia ? formCortesiaBase : formPlanType;
+    if (formIsCortesia && !formPlanExpires) {
+      toast.error("Cortesia / Acesso manual exige uma data de expiração.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -481,8 +488,8 @@ const AdminStudents = () => {
           name: formName.trim(),
           phone: formPhone.trim() || null,
           whatsapp_number: formWhatsapp.trim() || null,
-          plan_type: formPlanType,
-          plan_expires_at: formPlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(formPlanType)),
+          plan_type: effectivePlanType,
+          plan_expires_at: effectivePlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(effectivePlanType)),
           status: formStatus,
           active: formStatus === "aprovado",
         };
