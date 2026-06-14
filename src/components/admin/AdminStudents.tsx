@@ -125,6 +125,8 @@ const AdminStudents = () => {
   const [formPassword, setFormPassword] = useState("");
   const [formPlanType, setFormPlanType] = useState("semestral");
   const [formPlanExpires, setFormPlanExpires] = useState("");
+  const [formIsCortesia, setFormIsCortesia] = useState(false);
+  const [formCortesiaBase, setFormCortesiaBase] = useState<"semestral" | "anual">("semestral");
   const [formStatus, setFormStatus] = useState("aprovado");
   const [formEnrollCourses, setFormEnrollCourses] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
