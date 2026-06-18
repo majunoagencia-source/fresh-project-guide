@@ -23,7 +23,7 @@ import {
 
 const CTA_URL = "https://pay.kiwify.com.br/JTVdCzH";
 const LOGO_URL = "https://i.ibb.co/HLpY6BcQ/Whats-App-Image-2026-06-12-at-17-30-00.jpg";
-const MOCKUP_1 = "https://i.ibb.co/YBLq3v5T/Whats-App-Image-2026-06-12-at-17-29-59.jpg";
+const MOCKUP_1 = "https://i.ibb.co/JwH7LGDh/Whats-App-Image-2026-06-12-at-18-01-22.jpg";
 const MOCKUP_2 = "https://i.ibb.co/KHbPDqY/Whats-App-Image-2026-06-12-at-17-29-58.jpg";
 const APP_HERO = "https://i.ibb.co/N4PdM3C/bb91f34f-f24e-4d25-adec-819068868cb7.png";
 const YT_ID = "NDBbXTZNRzE";
