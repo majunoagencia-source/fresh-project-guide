@@ -14,13 +14,20 @@ const buildManualProfileUpdates = (
 ) => {
   const normalizedUpdates = { ...updates };
 
-  // Allow preserving legacy "mensal" for users that ALREADY have it.
-  // Only block transitions TO "mensal" from any other plan (or unknown current).
-  if (normalizedUpdates.plan_type === "mensal" && currentPlanType !== "mensal") {
-    throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+  // Mensal foi descontinuado para NOVOS planos.
+  // Legados (currentPlanType === "mensal") podem ser preservados:
+  // se vier plan_type="mensal" e o atual também é "mensal", tratar como no-op (remove do payload).
+  if (normalizedUpdates.plan_type === "mensal") {
+    if (currentPlanType === "mensal") {
+      delete normalizedUpdates.plan_type;
+    } else {
+      throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+    }
   }
 
-  const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some((field) => field in normalizedUpdates);
+  const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some(
+    (field) => field in normalizedUpdates,
+  );
 
   if (touchesSubscription) {
     normalizedUpdates.subscription_override = true;
