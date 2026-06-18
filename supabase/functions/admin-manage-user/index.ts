@@ -14,13 +14,20 @@ const buildManualProfileUpdates = (
 ) => {
   const normalizedUpdates = { ...updates };
 
-  // Allow preserving legacy "mensal" for users that ALREADY have it.
-  // Only block transitions TO "mensal" from any other plan (or unknown current).
-  if (normalizedUpdates.plan_type === "mensal" && currentPlanType !== "mensal") {
-    throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+  // Mensal foi descontinuado para NOVOS planos.
+  // Legados (currentPlanType === "mensal") podem ser preservados:
+  // se vier plan_type="mensal" e o atual também é "mensal", tratar como no-op (remove do payload).
+  if (normalizedUpdates.plan_type === "mensal") {
+    if (currentPlanType === "mensal") {
+      delete normalizedUpdates.plan_type;
+    } else {
+      throw new Error("O plano mensal foi descontinuado. Use 'semestral' ou 'anual'.");
+    }
   }
 
-  const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some((field) => field in normalizedUpdates);
+  const touchesSubscription = ["plan_type", "plan_expires_at", "status", "active"].some(
+    (field) => field in normalizedUpdates,
+  );
 
   if (touchesSubscription) {
     normalizedUpdates.subscription_override = true;
@@ -249,12 +256,22 @@ serve(async (req) => {
         const { userIds, updates } = params;
         if (!userIds?.length || !updates) throw new Error("userIds and updates required");
 
-        const normalizedUpdates = buildManualProfileUpdates(updates);
         const results = { updated: 0, errors: [] as string[] };
         for (const uid of userIds) {
-          const { error } = await supabaseAdmin.from("profiles").update(normalizedUpdates).eq("id", uid);
-          if (error) results.errors.push(`${uid}: ${error.message}`);
-          else results.updated++;
+          try {
+            // Look up current plan_type por usuário para preservar mensais legados
+            const { data: current } = await supabaseAdmin
+              .from("profiles")
+              .select("plan_type")
+              .eq("id", uid)
+              .single();
+            const normalizedUpdates = buildManualProfileUpdates(updates, current?.plan_type);
+            const { error } = await supabaseAdmin.from("profiles").update(normalizedUpdates).eq("id", uid);
+            if (error) results.errors.push(`${uid}: ${error.message}`);
+            else results.updated++;
+          } catch (e: any) {
+            results.errors.push(`${uid}: ${e.message}`);
+          }
         }
 
         return new Response(JSON.stringify(results), {
@@ -300,6 +317,8 @@ serve(async (req) => {
     }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error ? error.stack : undefined;
+    console.error("[admin-manage-user] error:", msg, stack);
     return new Response(JSON.stringify({ error: msg }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,

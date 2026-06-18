@@ -488,11 +488,25 @@ const AdminStudents = () => {
           name: formName.trim(),
           phone: formPhone.trim() || null,
           whatsapp_number: formWhatsapp.trim() || null,
-          plan_type: effectivePlanType,
-          plan_expires_at: effectivePlanType === "free" ? null : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(effectivePlanType)),
           status: formStatus,
           active: formStatus === "aprovado",
         };
+
+        // Só envia plan_type/plan_expires_at quando o admin de fato alterou.
+        // Preserva mensal legado sem reenviar plan_type="mensal".
+        const originalPlan = editingStudent.plan_type;
+        const originalDate = editingStudent.plan_expires_at?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "";
+        const planChanged = effectivePlanType !== originalPlan;
+        const dateChanged = (formPlanExpires || "") !== originalDate;
+
+        if (planChanged) {
+          updates.plan_type = effectivePlanType;
+          updates.plan_expires_at = effectivePlanType === "free"
+            ? null
+            : (formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : calcExpiration(effectivePlanType));
+        } else if (dateChanged && effectivePlanType !== "free") {
+          updates.plan_expires_at = formPlanExpires ? `${formPlanExpires}T12:00:00.000Z` : null;
+        }
 
         const { data, error } = await supabase.functions.invoke("admin-manage-user", {
           body: {
@@ -502,7 +516,19 @@ const AdminStudents = () => {
           },
         });
 
-        if (error) throw error;
+        // Surface real error message instead of "non-2xx"
+        if (error) {
+          let detail = error.message;
+          try {
+            const ctx: any = (error as any).context;
+            const txt = ctx?.body ? (typeof ctx.body === "string" ? ctx.body : await ctx.text?.()) : null;
+            if (txt) {
+              const j = JSON.parse(txt);
+              if (j?.error) detail = j.error;
+            }
+          } catch {}
+          throw new Error(detail);
+        }
         if (data?.error) throw new Error(data.error);
 
         // Sync enrollments
