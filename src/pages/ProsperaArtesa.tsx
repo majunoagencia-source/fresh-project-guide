@@ -193,6 +193,18 @@ const Hero = () => (
               <Sparkles className="h-5 w-5" />
               Quero começar agora
             </CtaButton>
+            <div
+              className="inline-flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-full"
+              style={{ background: C.nude, color: C.textSoft }}
+            >
+              <span>Acesse as aulas pela</span>
+              <img
+                src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Kiwify_logo_horizontal.svg/1280px-Kiwify_logo_horizontal.svg.png"
+                alt="Kiwify"
+                className="h-4 w-auto"
+                loading="lazy"
+              />
+            </div>
             <div className="flex items-center gap-2 text-sm" style={{ color: C.gray }}>
               <div className="flex" style={{ color: "#F5B400" }}>
                 {[...Array(5)].map((_, i) => (
