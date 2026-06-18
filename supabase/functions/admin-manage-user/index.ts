@@ -256,12 +256,22 @@ serve(async (req) => {
         const { userIds, updates } = params;
         if (!userIds?.length || !updates) throw new Error("userIds and updates required");
 
-        const normalizedUpdates = buildManualProfileUpdates(updates);
         const results = { updated: 0, errors: [] as string[] };
         for (const uid of userIds) {
-          const { error } = await supabaseAdmin.from("profiles").update(normalizedUpdates).eq("id", uid);
-          if (error) results.errors.push(`${uid}: ${error.message}`);
-          else results.updated++;
+          try {
+            // Look up current plan_type por usuário para preservar mensais legados
+            const { data: current } = await supabaseAdmin
+              .from("profiles")
+              .select("plan_type")
+              .eq("id", uid)
+              .single();
+            const normalizedUpdates = buildManualProfileUpdates(updates, current?.plan_type);
+            const { error } = await supabaseAdmin.from("profiles").update(normalizedUpdates).eq("id", uid);
+            if (error) results.errors.push(`${uid}: ${error.message}`);
+            else results.updated++;
+          } catch (e: any) {
+            results.errors.push(`${uid}: ${e.message}`);
+          }
         }
 
         return new Response(JSON.stringify(results), {
