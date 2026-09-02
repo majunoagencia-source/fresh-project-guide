@@ -16,6 +16,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { buildCoursePath } from "@/lib/course-routes";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
+import LazyImage from "@/components/LazyImage";
 import { useCoursePurchases } from "@/hooks/useCoursePurchases";
 import { canAccessProtectedContent, hasValidCoursePurchase } from "@/lib/access";
 
@@ -376,11 +377,11 @@ const CourseCarousel = ({
                   {/* Image */}
                   <div className="relative w-full overflow-hidden">
                     {course.cover_image ? (
-                      <img
+                      <LazyImage
                         src={course.cover_image}
                         alt={course.title}
                         className={`w-full h-auto object-contain transition-transform duration-300 ${locked ? "grayscale blur-[1px]" : ""}`}
-                        loading="lazy"
+                        placeholderClassName="aspect-[326/693]"
                       />
                     ) : (
                       <div className={`w-full aspect-[326/693] flex items-center justify-center ${locked ? "bg-muted" : "bg-gradient-to-br from-primary/20 to-primary/5"}`}>
