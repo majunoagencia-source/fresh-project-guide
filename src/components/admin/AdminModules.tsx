@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadOptimizedImage } from "@/lib/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -101,12 +102,8 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingCover(true);
-    const ext = file.name.split('.').pop();
-    const fileName = `${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
-    if (error) { toast.error("Erro ao enviar imagem"); setUploadingCover(false); return; }
-    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
-    const url = urlData.publicUrl;
+    const { url, error } = await uploadOptimizedImage(file);
+    if (error || !url) { toast.error("Erro ao enviar imagem"); setUploadingCover(false); return; }
     await supabase.from("courses").update({ cover_image: url }).eq("id", courseId!);
     setCourseCover(url);
     setCoverInput(url);
@@ -118,12 +115,9 @@ const AdminModules = ({ courseId, onBack, onManageLessons }: Props) => {
   const handleModCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !pendingModCoverId) return;
-    const ext = file.name.split('.').pop();
-    const fileName = `module-${pendingModCoverId}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
-    if (error) { toast.error("Erro ao enviar imagem"); return; }
-    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
-    await supabase.from("course_modules").update({ cover_image: urlData.publicUrl } as any).eq("id", pendingModCoverId);
+    const { url, error } = await uploadOptimizedImage(file, `module-${pendingModCoverId}-`);
+    if (error || !url) { toast.error("Erro ao enviar imagem"); return; }
+    await supabase.from("course_modules").update({ cover_image: url } as any).eq("id", pendingModCoverId);
     toast.success("Capa do módulo atualizada!");
     setPendingModCoverId(null);
     fetchData();

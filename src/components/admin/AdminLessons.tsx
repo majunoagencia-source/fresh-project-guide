@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadOptimizedImage, uploadFileWithCache } from "@/lib/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -214,12 +215,9 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
   const handleLessonCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !pendingCoverLessonId) return;
-    const ext = file.name.split('.').pop();
-    const fileName = `lesson-${pendingCoverLessonId}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
-    if (error) { toast.error("Erro ao enviar imagem"); return; }
-    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
-    await supabase.from("lessons").update({ cover_image: urlData.publicUrl } as any).eq("id", pendingCoverLessonId);
+    const { url, error } = await uploadOptimizedImage(file, `lesson-${pendingCoverLessonId}-`);
+    if (error || !url) { toast.error("Erro ao enviar imagem"); return; }
+    await supabase.from("lessons").update({ cover_image: url } as any).eq("id", pendingCoverLessonId);
     toast.success("Capa da aula atualizada!");
     setPendingCoverLessonId(null);
     fetchData();
@@ -243,10 +241,9 @@ const AdminLessons = ({ moduleId, courseId, onBack }: Props) => {
     if (!file || !materialsLessonId) return;
     const ext = file.name.split('.').pop();
     const fileName = `material-${materialsLessonId}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
-    if (error) { toast.error("Erro ao enviar arquivo"); return; }
-    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
-    await supabase.from("lesson_materials").insert({ lesson_id: materialsLessonId, file_name: file.name, file_url: urlData.publicUrl });
+    const { url, error } = await uploadFileWithCache(file, fileName);
+    if (error || !url) { toast.error("Erro ao enviar arquivo"); return; }
+    await supabase.from("lesson_materials").insert({ lesson_id: materialsLessonId, file_name: file.name, file_url: url });
     toast.success("Material enviado!");
     openMaterials(materialsLessonId);
   };

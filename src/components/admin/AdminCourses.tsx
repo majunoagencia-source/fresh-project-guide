@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadOptimizedImage } from "@/lib/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -90,12 +91,9 @@ const AdminCourses = ({ onManageModules }: Props) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const ext = file.name.split('.').pop();
-    const fileName = `${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("course-covers").upload(fileName, file);
-    if (error) { toast.error("Erro ao enviar imagem"); setUploading(false); return; }
-    const { data: urlData } = supabase.storage.from("course-covers").getPublicUrl(fileName);
-    setField("image", urlData.publicUrl);
+    const { url, error } = await uploadOptimizedImage(file);
+    if (error || !url) { toast.error("Erro ao enviar imagem"); setUploading(false); return; }
+    setField("image", url);
     setUploading(false);
     toast.success("Imagem enviada!");
   };
