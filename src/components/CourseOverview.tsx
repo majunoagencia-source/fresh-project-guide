@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import LazyImage from "@/components/LazyImage";
 import { ArrowLeft, ChevronLeft, ChevronRight, CheckCircle2, Sparkles, BookOpen } from "lucide-react";
 
 interface Module {
@@ -27,7 +28,7 @@ const ModuleCard = ({ mod, isCompleted, onClick }: { mod: Module; isCompleted: b
   >
     <div className="relative w-full overflow-hidden">
       {mod.cover_image ? (
-        <img src={mod.cover_image} alt={mod.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+        <LazyImage src={mod.cover_image} alt={mod.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" placeholderClassName="aspect-square" />
       ) : (
         <div className="w-full aspect-square flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
           <BookOpen className="h-10 w-10 text-primary/50" />
