@@ -163,8 +163,8 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
   }, [courseId]);
 
   useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || visibleCount >= modules.length) return;
+    const els = [sentinelRef.current, sentinelRefDesktop.current].filter(Boolean) as HTMLDivElement[];
+    if (els.length === 0 || visibleCount >= modules.length) return;
     if (typeof IntersectionObserver === "undefined") {
       setVisibleCount(modules.length);
       return;
@@ -177,9 +177,10 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
       },
       { rootMargin: "200px" }
     );
-    io.observe(el);
+    els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [modules.length, visibleCount]);
+
 
   const visibleModules = modules.slice(0, visibleCount);
 
