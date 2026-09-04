@@ -21,14 +21,15 @@ interface CourseOverviewProps {
   onSelectModule: (moduleId: string) => void;
 }
 
-const ModuleCard = ({ mod, isCompleted, onClick }: { mod: Module; isCompleted: boolean; onClick: () => void }) => (
+const ModuleCard = ({ mod, isCompleted, onClick, eager = false }: { mod: Module; isCompleted: boolean; onClick: () => void; eager?: boolean }) => (
   <button
     onClick={onClick}
     className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left focus:outline-none focus:ring-2 focus:ring-primary/50 w-full"
   >
     <div className="relative w-full overflow-hidden">
       {mod.cover_image ? (
-        <LazyImage src={mod.cover_image} alt={mod.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" placeholderClassName="aspect-square" />
+        <LazyImage src={mod.cover_image} alt={mod.title} rootMargin={eager ? "300px" : "100px"} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" placeholderClassName="aspect-square" />
+
       ) : (
         <div className="w-full aspect-square flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
           <BookOpen className="h-10 w-10 text-primary/50" />
