@@ -156,6 +156,33 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
     };
   }, [modules]);
 
+  // Carrega os módulos em lotes de 8 conforme o usuário se aproxima do fim da lista.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [courseId]);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || visibleCount >= modules.length) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisibleCount(modules.length);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((c) => Math.min(c + PAGE_SIZE, modules.length));
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [modules.length, visibleCount]);
+
+  const visibleModules = modules.slice(0, visibleCount);
+
+
   const scroll = (dir: "left" | "right") => {
     const el = scrollRef.current;
     if (!el) return;
