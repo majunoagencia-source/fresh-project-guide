@@ -235,10 +235,11 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
 
         {/* Mobile: grid 2 cols */}
         <div className="md:hidden grid grid-cols-2 gap-3">
-          {modules.map((mod) => (
-            <ModuleCard key={mod.id} mod={mod} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
+          {visibleModules.map((mod, i) => (
+            <ModuleCard key={mod.id} mod={mod} eager={i < PAGE_SIZE} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
           ))}
         </div>
+        <div ref={sentinelRef} className="md:hidden h-8" aria-hidden />
 
         {/* Desktop: single-row carousel */}
         <div className="hidden md:block relative group/carousel">
@@ -254,13 +255,16 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
           )}
           <div ref={scrollRef} className="overflow-x-auto scrollbar-hide pb-2">
             <div className="flex gap-4" style={{ width: "max-content" }}>
-              {modules.map((mod) => (
+              {visibleModules.map((mod, i) => (
                 <div key={mod.id} className="w-[220px] shrink-0">
-                  <ModuleCard mod={mod} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
+                  <ModuleCard mod={mod} eager={i < PAGE_SIZE} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
                 </div>
               ))}
+              <div ref={sentinelRefDesktop} className="w-4 shrink-0" aria-hidden />
             </div>
           </div>
+        </div>
+
         </div>
       </main>
     </div>
