@@ -21,14 +21,15 @@ interface CourseOverviewProps {
   onSelectModule: (moduleId: string) => void;
 }
 
-const ModuleCard = ({ mod, isCompleted, onClick }: { mod: Module; isCompleted: boolean; onClick: () => void }) => (
+const ModuleCard = ({ mod, isCompleted, onClick, eager = false }: { mod: Module; isCompleted: boolean; onClick: () => void; eager?: boolean }) => (
   <button
     onClick={onClick}
     className="group relative rounded-2xl overflow-hidden bg-card border border-border transition-all duration-300 hover:scale-[1.03] hover:shadow-xl hover:shadow-primary/15 hover:border-primary/30 text-left focus:outline-none focus:ring-2 focus:ring-primary/50 w-full"
   >
     <div className="relative w-full overflow-hidden">
       {mod.cover_image ? (
-        <LazyImage src={mod.cover_image} alt={mod.title} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" placeholderClassName="aspect-square" />
+        <LazyImage src={mod.cover_image} alt={mod.title} rootMargin={eager ? "300px" : "100px"} className="w-full h-auto object-contain transition-transform duration-300 group-hover:scale-105" placeholderClassName="aspect-square" />
+
       ) : (
         <div className="w-full aspect-square flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
           <BookOpen className="h-10 w-10 text-primary/50" />
@@ -51,6 +52,8 @@ const ModuleCard = ({ mod, isCompleted, onClick }: { mod: Module; isCompleted: b
   </button>
 );
 
+const PAGE_SIZE = 8;
+
 const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOverviewProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -60,8 +63,12 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
   const [completedTotal, setCompletedTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const sentinelRefDesktop = useRef<HTMLDivElement>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+
 
   useEffect(() => {
     if (!courseId || !user) {
@@ -150,6 +157,34 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
     };
   }, [modules]);
 
+  // Carrega os módulos em lotes de 8 conforme o usuário se aproxima do fim da lista.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [courseId]);
+
+  useEffect(() => {
+    const els = [sentinelRef.current, sentinelRefDesktop.current].filter(Boolean) as HTMLDivElement[];
+    if (els.length === 0 || visibleCount >= modules.length) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisibleCount(modules.length);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((c) => Math.min(c + PAGE_SIZE, modules.length));
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [modules.length, visibleCount]);
+
+
+  const visibleModules = modules.slice(0, visibleCount);
+
+
   const scroll = (dir: "left" | "right") => {
     const el = scrollRef.current;
     if (!el) return;
@@ -202,10 +237,11 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
 
         {/* Mobile: grid 2 cols */}
         <div className="md:hidden grid grid-cols-2 gap-3">
-          {modules.map((mod) => (
-            <ModuleCard key={mod.id} mod={mod} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
+          {visibleModules.map((mod, i) => (
+            <ModuleCard key={mod.id} mod={mod} eager={i < PAGE_SIZE} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
           ))}
         </div>
+        <div ref={sentinelRef} className="md:hidden h-8" aria-hidden />
 
         {/* Desktop: single-row carousel */}
         <div className="hidden md:block relative group/carousel">
@@ -221,11 +257,12 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
           )}
           <div ref={scrollRef} className="overflow-x-auto scrollbar-hide pb-2">
             <div className="flex gap-4" style={{ width: "max-content" }}>
-              {modules.map((mod) => (
+              {visibleModules.map((mod, i) => (
                 <div key={mod.id} className="w-[220px] shrink-0">
-                  <ModuleCard mod={mod} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
+                  <ModuleCard mod={mod} eager={i < PAGE_SIZE} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
                 </div>
               ))}
+              <div ref={sentinelRefDesktop} className="w-4 shrink-0" aria-hidden />
             </div>
           </div>
         </div>
