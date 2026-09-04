@@ -266,8 +266,6 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
             </div>
           </div>
         </div>
-
-        </div>
       </main>
     </div>
   );
