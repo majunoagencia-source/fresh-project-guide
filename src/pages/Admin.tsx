@@ -13,7 +13,8 @@ import {
   ArrowLeft,
   Tag,
   ClipboardList,
-  ShieldCheck
+  ShieldCheck,
+  ImageIcon
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
@@ -28,8 +29,9 @@ import AdminAICourses from "@/components/admin/AdminAICourses";
 import AdminCoupons from "@/components/admin/AdminCoupons";
 import AdminLeads from "@/components/admin/AdminLeads";
 import AdminWebhooks from "@/components/admin/AdminWebhooks";
+import AdminCoverOptimizer from "@/components/admin/AdminCoverOptimizer";
 
-type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "leads" | "settings" | "webhooks";
+type AdminView = "dashboard" | "students" | "courses" | "modules" | "lessons" | "ai-students" | "ai-courses" | "coupons" | "leads" | "settings" | "webhooks" | "covers";
 
 
 const ADMIN_NAV_KEY = "admin_nav_state";
@@ -70,6 +72,7 @@ const menuItems: { icon: typeof LayoutDashboard; label: string; view: AdminView 
   { icon: Tag, label: "Cupons", view: "coupons" },
   { icon: ClipboardList, label: "Leads/Pesquisas", view: "leads" },
   { icon: ShieldCheck, label: "Pagamentos (Resiliência)", view: "webhooks" },
+  { icon: ImageIcon, label: "Otimizar capas", view: "covers" },
 ];
 
 
@@ -161,6 +164,8 @@ const Admin = () => {
         return <AdminLeads />;
       case "webhooks":
         return <AdminWebhooks />;
+      case "covers":
+        return <AdminCoverOptimizer />;
 
       default:
         return <AdminDashboard />;
