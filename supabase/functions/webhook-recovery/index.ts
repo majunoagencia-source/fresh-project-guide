@@ -33,12 +33,21 @@ serve(async (req) => {
     // - pending/processing: older than 15 mins (stuck)
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
 
-    const { data: toRetry, error: fetchError } = await supabaseClient
+    // Passo leve: só busca os IDs. A leitura completa (com payload) só acontece se houver algo a reprocessar.
+    const { data: candidates, error: probeError } = await supabaseClient
       .from("processed_webhooks")
-      .select("*")
+      .select("id")
       .or(`status.eq.retrying,and(status.in.(pending,processing),created_at.lt.${fifteenMinsAgo})`)
       .lte("next_retry_at", now)
       .limit(20);
+    if (probeError) throw probeError;
+
+    const { data: toRetry, error: fetchError } = (candidates?.length ?? 0) === 0
+      ? { data: [] as any[], error: null }
+      : await supabaseClient
+      .from("processed_webhooks")
+      .select("*")
+      .in("id", candidates!.map((c: any) => c.id));
 
     if (fetchError) throw fetchError;
 
@@ -91,7 +100,7 @@ serve(async (req) => {
     const oneHourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
     const { count: failCount } = await supabaseClient
       .from("processed_webhooks")
-      .select('*', { count: 'exact', head: true })
+      .select('id', { count: 'exact', head: true })
       .in('status', ['failed', 'retrying'])
       .gt('created_at', oneHourAgo);
 

@@ -20,6 +20,15 @@ const PLAN_RANK: Record<string, number> = {
   anual: 3,
 };
 
+// Evita gravar no banco quando o estado do provedor não mudou (só provider_synced_at mudaria).
+const sameTs = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null);
+const providerUnchanged = (current: any, next: { provider_plan_type: string | null; provider_plan_expires_at: string | null; provider_subscription_status: string }) =>
+  !!current &&
+  (current.provider_plan_type ?? null) === next.provider_plan_type &&
+  sameTs(current.provider_plan_expires_at, next.provider_plan_expires_at) &&
+  (current.provider_subscription_status ?? null) === next.provider_subscription_status;
+
 const buildProviderState = (planType: string | null, subscriptionEnd: string | null, subscriptionStatus: string) => ({
   provider_plan_type: planType,
   provider_plan_expires_at: subscriptionEnd,
@@ -97,7 +106,7 @@ serve(async (req) => {
 
     const { data: currentProfile, error: currentProfileError } = await supabaseAdmin
       .from("profiles")
-      .select("plan_type, status, subscription_override")
+      .select("plan_type, status, subscription_override, plan_expires_at, active, subscription_source, provider_plan_type, provider_plan_expires_at, provider_subscription_status")
       .eq("id", user.id)
       .single();
 
@@ -144,7 +153,20 @@ serve(async (req) => {
         override: currentProfile?.subscription_override,
       });
 
-      if (currentProfile?.status === "bloqueado") {
+      const providerSame = providerUnchanged(currentProfile, providerState);
+      const officialSame =
+        providerSame &&
+        currentProfile?.status === "aprovado" &&
+        currentProfile?.active === true &&
+        currentProfile?.plan_type === planType &&
+        currentProfile?.subscription_source === PROVIDER_SOURCE &&
+        sameTs(currentProfile?.plan_expires_at, subscriptionEnd);
+
+      if (currentProfile?.status !== "bloqueado" && !currentProfile?.subscription_override && newRank >= currentRank && officialSame) {
+        logStep("Profile already in sync, skipped write");
+      } else if (providerSame && (currentProfile?.status === "bloqueado" || currentProfile?.subscription_override || newRank < currentRank)) {
+        logStep("Provider state unchanged, skipped write");
+      } else if (currentProfile?.status === "bloqueado") {
         const { error: providerOnlyError } = await supabaseAdmin
           .from("profiles")
           .update(providerState)
@@ -206,14 +228,15 @@ serve(async (req) => {
         .eq("published", true);
 
       if (publishedCourses && publishedCourses.length > 0) {
-        for (const course of publishedCourses) {
-          await supabaseAdmin.from("enrollments").upsert(
-            { user_id: user.id, course_id: course.id },
-            { onConflict: "user_id,course_id", ignoreDuplicates: true }
-          );
-        }
+        // Uma única gravação em lote em vez de uma por curso.
+        await supabaseAdmin.from("enrollments").upsert(
+          publishedCourses.map((course) => ({ user_id: user.id, course_id: course.id })),
+          { onConflict: "user_id,course_id", ignoreDuplicates: true }
+        );
         logStep("Auto-enrolled user in all courses", { userId: user.id, courseCount: publishedCourses.length });
       }
+    } else if (providerUnchanged(currentProfile, buildProviderState(null, null, "none"))) {
+      logStep("No active subscription found (provider state unchanged, skipped write)");
     } else {
       const { error: providerStateError } = await supabaseAdmin
         .from("profiles")

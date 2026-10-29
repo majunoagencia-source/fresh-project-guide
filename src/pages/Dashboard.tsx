@@ -55,11 +55,16 @@ const Dashboard = () => {
     toast.success("Pagamento iniciado! Verificando seu acesso...");
     let attempts = 0;
     const maxAttempts = 24;
+    let interval: ReturnType<typeof setInterval> | undefined;
 
     const poll = async () => {
       attempts++;
       try {
-        await checkSubscription();
+        // Para de consultar assim que o acesso for confirmado.
+        if (await checkSubscription()) {
+          clearInterval(interval);
+          return;
+        }
       } catch (e) {
         console.error("Polling error:", e);
       }
@@ -69,8 +74,8 @@ const Dashboard = () => {
       }
     };
 
-    poll();
-    const interval = setInterval(poll, 5000);
+    interval = setInterval(poll, 5000);
+    void poll();
 
     return () => clearInterval(interval);
   }, []);
