@@ -63,9 +63,6 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
   const [completedTotal, setCompletedTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const sentinelRefDesktop = useRef<HTMLDivElement>(null);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
@@ -157,32 +154,8 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
     };
   }, [modules]);
 
-  // Carrega os módulos em lotes de 8 conforme o usuário se aproxima do fim da lista.
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [courseId]);
-
-  useEffect(() => {
-    const els = [sentinelRef.current, sentinelRefDesktop.current].filter(Boolean) as HTMLDivElement[];
-    if (els.length === 0 || visibleCount >= modules.length) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setVisibleCount(modules.length);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisibleCount((c) => Math.min(c + PAGE_SIZE, modules.length));
-        }
-      },
-      { rootMargin: "200px" }
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [modules.length, visibleCount]);
-
-
-  const visibleModules = modules.slice(0, visibleCount);
+  // Todos os módulos são exibidos; as capas só baixam quando chegam perto da tela (LazyImage).
+  const visibleModules = modules;
 
 
   const scroll = (dir: "left" | "right") => {
@@ -241,7 +214,6 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
             <ModuleCard key={mod.id} mod={mod} eager={i < PAGE_SIZE} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
           ))}
         </div>
-        <div ref={sentinelRef} className="md:hidden h-8" aria-hidden />
 
         {/* Desktop: single-row carousel */}
         <div className="hidden md:block relative group/carousel">
@@ -262,7 +234,6 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
                   <ModuleCard mod={mod} eager={i < PAGE_SIZE} isCompleted={completedModules.has(mod.id)} onClick={() => onSelectModule(mod.id)} />
                 </div>
               ))}
-              <div ref={sentinelRefDesktop} className="w-4 shrink-0" aria-hidden />
             </div>
           </div>
         </div>
