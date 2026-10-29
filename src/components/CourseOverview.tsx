@@ -152,7 +152,7 @@ const CourseOverview = ({ courseId, courseTitle, onSelectModule }: CourseOvervie
       el.removeEventListener("scroll", updateScrollButtons);
       window.removeEventListener("resize", updateScrollButtons);
     };
-  }, [modules]);
+  }, [modules, loading]);
 
   // Todos os módulos são exibidos; as capas só baixam quando chegam perto da tela (LazyImage).
   const visibleModules = modules;
