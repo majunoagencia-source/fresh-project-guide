@@ -37,8 +37,8 @@ const PaymentProcessing = () => {
         attemptRef.current++;
 
         try {
+          // checkSubscription já atualiza o perfil quando há assinatura; evita leitura duplicada.
           await checkSubscription();
-          await refreshProfile();
 
           const { data } = await supabase
             .from("profiles")

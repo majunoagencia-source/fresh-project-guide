@@ -160,22 +160,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [fetchProfile, user]);
 
-  const checkSubscription = useCallback(async () => {
-    if (!user) return;
+  const checkSubscription = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
 
     try {
       const { data, error } = await supabase.functions.invoke("check-subscription");
       if (error) throw error;
 
       const subscribed = !!data?.subscribed;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return subscribed;
 
       setIsSubscribed(subscribed);
       if (subscribed) {
         await refreshProfile();
       }
+      return subscribed;
     } catch (err) {
       console.error("Error checking subscription:", err);
+      return false;
     }
   }, [refreshProfile, user]);
 

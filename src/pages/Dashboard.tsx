@@ -59,7 +59,11 @@ const Dashboard = () => {
     const poll = async () => {
       attempts++;
       try {
-        await checkSubscription();
+        // Para de consultar assim que o acesso for confirmado.
+        if (await checkSubscription()) {
+          clearInterval(interval);
+          return;
+        }
       } catch (e) {
         console.error("Polling error:", e);
       }
