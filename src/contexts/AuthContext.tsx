@@ -22,7 +22,7 @@ interface AuthContextType {
   isSubscribed: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
-  checkSubscription: () => Promise<void>;
+  checkSubscription: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -34,7 +34,7 @@ const AuthContext = createContext<AuthContextType>({
   isSubscribed: false,
   signOut: async () => {},
   refreshProfile: async () => {},
-  checkSubscription: async () => {},
+  checkSubscription: async () => false,
 });
 
 export const useAuth = () => useContext(AuthContext);
