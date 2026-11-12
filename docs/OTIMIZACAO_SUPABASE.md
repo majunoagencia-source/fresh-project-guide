@@ -26,9 +26,12 @@ Confirmado no código: `check-subscription` gravava o perfil em TODA chamada (me
 
 Nada de RLS, autenticação, dados ou estrutura do banco foi alterado.
 
+## Etapa 2 — concluída (12/11/2026)
+- `src/components/admin/AdminStudents.tsx`: as 4 contagens de alunos só rodam na primeira página sem busca (antes: a cada letra digitada e a cada "carregar mais"); cursos e matrículas carregam uma vez ao abrir a tela, não a cada busca. Não testado logado (sem sessão de admin aqui).
+
 ## Pendente (próximas etapas, por prioridade)
 1. Testar `check-subscription` logado (pagamento e retorno do checkout).
-2. Painel admin: `enrollments` e `profiles` lidos inteiros/contados — trocar por RPC `get_admin_stats` ou paginação.
+2. (parcial) Painel admin: matrículas ainda lidas inteiras uma vez por abertura da tela.
 3. Cache em memória de `course_purchases`/`courses`/`lessons` entre páginas (hoje refeitos a cada navegação).
 4. Revisar índices para `lesson_progress (user_id, completed)` e `course_purchases (user_id)` com EXPLAIN.
 5. Limite de tentativas/backoff quando o banco estiver lento (login travando).
