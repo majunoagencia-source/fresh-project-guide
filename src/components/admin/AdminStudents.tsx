@@ -179,12 +179,15 @@ const AdminStudents = () => {
         query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`);
       }
 
+      // Contadores globais só na primeira página e sem busca (não mudam ao paginar/buscar).
+      const needStats = isInitial && !search;
+      const none = Promise.resolve({ count: null as number | null });
       const [studentsRes, totalRes, activeRes, expiredRes, blockedRes] = await Promise.all([
         query,
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").gte("plan_expires_at", nowIso),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").lt("plan_expires_at", nowIso),
-        supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "bloqueado"),
+        !needStats ? none : supabase.from("profiles").select("id", { count: "exact", head: true }),
+        !needStats ? none : supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").gte("plan_expires_at", nowIso),
+        !needStats ? none : supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "aprovado").lt("plan_expires_at", nowIso),
+        !needStats ? none : supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "bloqueado"),
       ]);
 
       if (studentsRes.error) throw studentsRes.error;
@@ -194,6 +197,7 @@ const AdminStudents = () => {
       setHasMore(newStudents.length === pageSize);
       if (isInitial) setPage(0);
 
+      if (needStats) {
       const total = totalRes.count || 0;
       const active = activeRes.count || 0;
       const expired = expiredRes.count || 0;
@@ -206,6 +210,7 @@ const AdminStudents = () => {
         blocked,
         pending: Math.max(0, total - active - expired - blocked),
       });
+      }
     } catch (err) {
       console.error("Error fetching students:", err);
       toast.error("Erro ao carregar alunos");
@@ -229,10 +234,14 @@ const AdminStudents = () => {
     setCourseEnrollments(map);
   };
 
+  // Cursos e matrículas não dependem da busca: carregar uma vez (e após edições).
   useEffect(() => {
-    fetchStudents(true);
     fetchCourses();
     fetchAllEnrollments();
+  }, []);
+
+  useEffect(() => {
+    fetchStudents(true);
   }, [search]);
 
   const loadMore = () => {
