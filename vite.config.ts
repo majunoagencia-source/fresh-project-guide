@@ -76,7 +76,7 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       injectRegister: false,
       registerType: "autoUpdate",
-      includeAssets: ["favicon-v2.png", "pwa-icon-192-v2.png", "pwa-icon-512-v2.png"],
+      includeAssets: ["favicon-v3.png", "pwa-icon-192-v3.png", "pwa-icon-512-v3.png", "pwa-icon-512-maskable-v3.png"],
       manifest: {
         name: "Criarte com Propósito",
         short_name: "Criarte",
@@ -88,17 +88,17 @@ export default defineConfig(({ mode }) => ({
         start_url: "/",
         icons: [
           {
-            src: "/pwa-icon-192-v2.png",
+            src: "/pwa-icon-192-v3.png",
             sizes: "192x192",
             type: "image/png",
           },
           {
-            src: "/pwa-icon-512-v2.png",
+            src: "/pwa-icon-512-v3.png",
             sizes: "512x512",
             type: "image/png",
           },
           {
-            src: "/pwa-icon-512-v2.png",
+            src: "/pwa-icon-512-maskable-v3.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
